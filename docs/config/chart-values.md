@@ -170,6 +170,13 @@ rbac:
 | `service.ipDualStack.ipFamilies`     | Service IP families (empty: cluster default) | `[]`              |
 | `service.ipDualStack.ipFamilyPolicy` | Service IP family policy                     | `PreferDualStack` |
 
+## TLS Configuration
+
+| Parameter        | Description                                                                              | Default |
+| ---------------- | ---------------------------------------------------------------------------------------- | ------- |
+| `tls.enabled`    | Serve HTTPS directly from Kite; probes switch to HTTPS automatically                     | `false` |
+| `tls.secretName` | Name of a `kubernetes.io/tls` Secret (`tls.crt`, `tls.key`); required when `tls.enabled` | `""`    |
+
 ## Ingress Configuration
 
 | Parameter             | Description                | Default           |
