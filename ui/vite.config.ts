@@ -119,6 +119,8 @@ export default defineConfig(({ command }) => ({
       [devSubPath + '/api/']: {
         changeOrigin: true,
         target: 'http://localhost:8080',
+        ws: true,
+        rewriteWsOrigin: true,
       },
       [devSubPath + '/plugin-assets/']: {
         target: 'http://localhost:8080',
