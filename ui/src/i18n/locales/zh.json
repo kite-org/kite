@@ -850,6 +850,15 @@
       "description": "用于浏览和安装插件的 Catalog 地址。留空时使用 Kite 官方 Catalog。",
       "url": "Catalog URL"
     },
+    "allowedImageRegistries": {
+      "title": "允许的内网镜像仓库",
+      "description": "允许在查询镜像标签时访问的内网或私有镜像仓库（每行一个，如 harbor.internal、10.0.0.5:5000、*.corp.local）。公网镜像仓库默认允许。",
+      "managedByConfig": "允许的镜像仓库由配置文件管理，在此处只读。",
+      "form": {
+        "registries": "仓库地址列表",
+        "placeholder": "harbor.internal\n10.0.0.5:5000\n*.corp.local"
+      }
+    },
     "runtime": {
       "title": "运行时",
       "description": "配置数据统计和版本检查。",

@@ -59,6 +59,7 @@ type GeneralSetting struct {
 	NodeTerminalImage       string       `json:"nodeTerminalImage" gorm:"column:node_terminal_image;type:varchar(255);not null;default:'busybox:latest'"`
 	ClusterAgentImage       string       `json:"clusterAgentImage" gorm:"column:cluster_agent_image;type:varchar(255);not null;default:'ghcr.io/kite-org/kite:latest'"`
 	PluginCatalogURL        string       `json:"pluginCatalogUrl" gorm:"column:plugin_catalog_url;type:varchar(2048)"`
+	AllowedImageRegistries  SliceString  `json:"allowedImageRegistries" gorm:"column:allowed_image_registries;type:text"`
 	EnableAnalytics         bool         `json:"enableAnalytics" gorm:"column:enable_analytics;type:boolean;not null;default:false"`
 	AnalyticsInstallationID string       `json:"-" gorm:"type:varchar(32)"`
 	AnalyticsLastAttemptAt  *time.Time   `json:"-"`
@@ -186,6 +187,9 @@ func applyRuntimeGeneralSetting(setting *GeneralSetting) {
 	}
 	common.EnableAnalytics = setting.EnableAnalytics
 	common.EnableVersionCheck = setting.EnableVersionCheck
+	registries, _ := common.NormalizeAllowedImageRegistries(setting.AllowedImageRegistries)
+	setting.AllowedImageRegistries = SliceString(registries)
+	common.SetAllowedImageRegistries(registries)
 }
 
 func ensureJWTSecret(setting *GeneralSetting, updates map[string]interface{}) error {
