@@ -49,58 +49,83 @@ func checkOrigin(r *http.Request) bool {
 		return true
 	}
 
-	origin, ok := parseCanonicalOrigin(rawOrigin)
+	originFull, originHost, ok := parseOrigin(rawOrigin)
 	if !ok {
+		klog.Warningf("WebSocket origin rejected: invalid origin=%q request_host=%q", rawOrigin, r.Host)
 		return false
 	}
 
 	for _, allowed := range common.CORSAllowedOrigins {
-		if allowedOrigin, ok := parseCanonicalOrigin(allowed); ok && origin == allowedOrigin {
+		if allowedOrigin, _, ok := parseOrigin(allowed); ok && originFull == allowedOrigin {
 			return true
 		}
 	}
 
-	trustedProxy := isTrustedProxyAddr(r.RemoteAddr)
-	scheme := requestScheme(r, trustedProxy)
-
+	var expectedHost string
 	if configuredHost := strings.TrimSpace(common.Host); configuredHost != "" {
-		configuredOrigin := configuredHost
-		if !strings.Contains(configuredOrigin, "://") {
-			configuredOrigin = scheme + "://" + configuredOrigin
-		}
-		if expected, ok := parseCanonicalOrigin(configuredOrigin); ok && origin == expected {
-			return true
+		if normalizedConfigured, ok := normalizeHostOrURL(configuredHost); ok {
+			if originHost == normalizedConfigured {
+				return true
+			}
+			expectedHost = normalizedConfigured
 		}
 	}
 
-	host := r.Host
-	if trustedProxy {
+	reqHost := r.Host
+	if isTrustedProxyAddr(r.RemoteAddr) {
 		if forwardedHost := firstHeaderValue(r.Header.Get("X-Forwarded-Host")); forwardedHost != "" {
-			host = forwardedHost
+			reqHost = forwardedHost
 		}
 	}
 
-	expected, ok := canonicalOrigin(scheme, host)
-	return ok && origin == expected
+	normalizedReqHost, ok := normalizeHost(reqHost, "")
+	if ok && originHost == normalizedReqHost {
+		return true
+	}
+	if expectedHost == "" {
+		expectedHost = normalizedReqHost
+	}
+
+	klog.Warningf("WebSocket origin rejected: origin=%q expected_host=%q request_host=%q", rawOrigin, expectedHost, r.Host)
+	return false
 }
 
-func parseCanonicalOrigin(raw string) (string, bool) {
+func parseOrigin(raw string) (fullOrigin string, host string, ok bool) {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" {
+		return "", "", false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return "", "", false
+	}
+	scheme := strings.ToLower(strings.TrimSpace(u.Scheme))
+	if scheme != "http" && scheme != "https" {
+		return "", "", false
+	}
+	normalizedHost, ok := normalizeHost(u.Host, scheme)
+	if !ok {
+		return "", "", false
+	}
+	return scheme + "://" + normalizedHost, normalizedHost, true
+}
+
+func normalizeHostOrURL(raw string) (string, bool) {
 	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
 	if trimmed == "" {
 		return "", false
 	}
-	u, err := url.Parse(trimmed)
-	if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
-		return "", false
+	if strings.Contains(trimmed, "://") {
+		u, err := url.Parse(trimmed)
+		if err != nil || u.Host == "" {
+			return "", false
+		}
+		return normalizeHost(u.Host, strings.ToLower(u.Scheme))
 	}
-	return canonicalOrigin(u.Scheme, u.Host)
+	return normalizeHost(trimmed, "")
 }
 
-func canonicalOrigin(scheme, host string) (string, bool) {
-	scheme = strings.ToLower(strings.TrimSpace(scheme))
-	if scheme != "http" && scheme != "https" {
-		return "", false
-	}
+func normalizeHost(host, scheme string) (string, bool) {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if host == "" {
 		return "", false
@@ -118,29 +143,27 @@ func canonicalOrigin(scheme, host string) (string, bool) {
 	if hostname == "" {
 		return "", false
 	}
-	if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
-		port = ""
-	}
-	if port != "" {
-		return scheme + "://" + net.JoinHostPort(hostname, port), true
-	}
-	if strings.Contains(hostname, ":") {
-		return scheme + "://[" + hostname + "]", true
-	}
-	return scheme + "://" + hostname, true
-}
-
-func requestScheme(r *http.Request, trustedProxy bool) string {
-	if trustedProxy {
-		proto := strings.ToLower(firstHeaderValue(r.Header.Get("X-Forwarded-Proto")))
-		if proto == "http" || proto == "https" {
-			return proto
+	switch scheme {
+	case "http":
+		if port == "80" {
+			port = ""
+		}
+	case "https":
+		if port == "443" {
+			port = ""
+		}
+	default:
+		if port == "80" || port == "443" {
+			port = ""
 		}
 	}
-	if r.TLS != nil {
-		return "https"
+	if port != "" {
+		return net.JoinHostPort(hostname, port), true
 	}
-	return "http"
+	if strings.Contains(hostname, ":") {
+		return "[" + hostname + "]", true
+	}
+	return hostname, true
 }
 
 func firstHeaderValue(val string) string {
