@@ -18,8 +18,8 @@ type Client struct {
 }
 
 type promAPI interface {
-	Query(ctx context.Context, query string, ts time.Time, opts ...v1.Option) (model.Value, v1.Warnings, error)
-	QueryRange(ctx context.Context, query string, r v1.Range, opts ...v1.Option) (model.Value, v1.Warnings, error)
+	Query(ctx context.Context, query string, ts time.Time, opts ...v1.Option) (model.Value, v1.Warnings, v1.Infos, error)
+	QueryRange(ctx context.Context, query string, r v1.Range, opts ...v1.Option) (model.Value, v1.Warnings, v1.Infos, error)
 }
 
 // UsageDataPoint represents a single time point in usage metrics
@@ -166,7 +166,7 @@ func (c *Client) queryRange(ctx context.Context, query string, start, end time.T
 		Step:  step,
 	}
 
-	result, warnings, err := c.client.QueryRange(ctx, query, r)
+	result, warnings, _, err := c.client.QueryRange(ctx, query, r)
 	if err != nil {
 		klog.Error("queryRange", "error", err)
 		return nil, err
@@ -197,12 +197,14 @@ func (c *Client) queryRange(ctx context.Context, query string, start, end time.T
 
 // Query executes an instant query against Prometheus
 func (c *Client) Query(ctx context.Context, query string, ts time.Time, opts ...v1.Option) (model.Value, v1.Warnings, error) {
-	return c.client.Query(ctx, query, ts, opts...)
+	result, warnings, _, err := c.client.Query(ctx, query, ts, opts...)
+	return result, warnings, err
 }
 
 // QueryRange executes a range query against Prometheus
 func (c *Client) QueryRange(ctx context.Context, query string, r v1.Range, opts ...v1.Option) (model.Value, v1.Warnings, error) {
-	return c.client.QueryRange(ctx, query, r, opts...)
+	result, warnings, _, err := c.client.QueryRange(ctx, query, r, opts...)
+	return result, warnings, err
 }
 
 func (c *Client) GetCPUUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {

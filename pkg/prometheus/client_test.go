@@ -21,17 +21,17 @@ func (f *fakePromAPI) Config(context.Context) (v1.ConfigResult, error) {
 	return v1.ConfigResult{}, nil
 }
 
-func (f *fakePromAPI) Query(context.Context, string, time.Time, ...v1.Option) (model.Value, v1.Warnings, error) {
-	return &model.String{}, nil, nil
+func (f *fakePromAPI) Query(context.Context, string, time.Time, ...v1.Option) (model.Value, v1.Warnings, v1.Infos, error) {
+	return &model.String{}, nil, nil, nil
 }
 
-func (f *fakePromAPI) QueryRange(_ context.Context, query string, r v1.Range, _ ...v1.Option) (model.Value, v1.Warnings, error) {
+func (f *fakePromAPI) QueryRange(_ context.Context, query string, r v1.Range, _ ...v1.Option) (model.Value, v1.Warnings, v1.Infos, error) {
 	f.queryRangeCalls = append(f.queryRangeCalls, r)
 	f.queryRangeQueries = append(f.queryRangeQueries, query)
 	if value, ok := f.queryRangeResponses[query]; ok {
-		return value, nil, nil
+		return value, nil, nil, nil
 	}
-	return nil, nil, fmt.Errorf("unexpected query: %s", query)
+	return nil, nil, nil, fmt.Errorf("unexpected query: %s", query)
 }
 
 func matrixValue(ts time.Time, value float64) model.Value {
