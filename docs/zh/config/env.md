@@ -14,9 +14,9 @@ Kite 默认支持一些环境变量，来改变一些配置项的默认值。
 - **JWT_SECRET**：用于签名和验证 JWT 的密钥
 - **KITE_ENCRYPT_KEY**：用于加密敏感数据的密钥, 例如用户密码，OAuth 的 clientSecret ，kubeconfig 等。
 
-- **HOST**: 用户 OAuth 2.0 授权回调地址生成，默认会从请求头获取，如果您发现结果不及预期可以手动配置此环境变量。
+- **HOST**：外部访问地址，用于 OAuth 2.0 授权回调地址生成以及 WebSocket（日志、终端）的 `Origin` 校验。默认会从请求头获取；如果反向代理改写了 `Host` 且未透传可信的 `X-Forwarded-Host`，需要手动配置此环境变量，否则 OAuth 回调或 WebSocket 连接会被拒绝。
 
-- **TRUSTED_PROXIES**：以逗号分隔的反向代理、Ingress 或负载均衡器 IP/CIDR 列表；只有这些直连 Kite 的上一跳才会被信任，Kite 才会读取其转发的 `X-Forwarded-For` / `X-Real-IP` 来判断客户端 IP。默认信任本地和常见私网网段（`127.0.0.0/8`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`::1`、`fc00::/7`），方便常见 Ingress 部署拿到真实用户 IP。生产环境建议配置为更窄的范围，例如 `TRUSTED_PROXIES=10.42.0.0/16,192.168.1.10`；如需忽略所有客户端转发头，可设置 `TRUSTED_PROXIES=none`。
+- **TRUSTED_PROXIES**：以逗号分隔的反向代理、Ingress 或负载均衡器 IP/CIDR 列表；只有这些直连 Kite 的上一跳才会被信任，Kite 才会读取其转发的 `X-Forwarded-For` / `X-Real-IP`（判断客户端 IP）以及 `X-Forwarded-Host`（校验 WebSocket `Origin`）。默认信任本地和常见私网网段（`127.0.0.0/8`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`::1`、`fc00::/7`），方便常见 Ingress 部署开箱即用。生产环境建议配置为更窄的范围，例如 `TRUSTED_PROXIES=10.42.0.0/16,192.168.1.10`；如需忽略所有转发头，可设置 `TRUSTED_PROXIES=none`（若代理同时改写了 `Host`，请额外配置 `HOST`）。
 
 - **KUBECTL_TERMINAL_IMAGE**: 用于 kubectl 终端的 Docker 镜像。
 

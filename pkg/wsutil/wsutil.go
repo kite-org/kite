@@ -2,11 +2,16 @@ package wsutil
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/zxh326/kite/pkg/common"
 	"k8s.io/klog/v2"
 )
 
@@ -34,9 +39,172 @@ type Session struct {
 }
 
 var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
+	CheckOrigin: checkOrigin,
+}
+
+func checkOrigin(r *http.Request) bool {
+	rawOrigin := strings.TrimSpace(r.Header.Get("Origin"))
+	if rawOrigin == "" {
+		// Non-browser clients do not send an Origin header.
 		return true
-	},
+	}
+
+	originFull, originHost, ok := parseOrigin(rawOrigin)
+	if !ok {
+		klog.Warningf("WebSocket origin rejected: invalid origin=%q request_host=%q", rawOrigin, r.Host)
+		return false
+	}
+
+	for _, allowed := range common.CORSAllowedOrigins {
+		if allowedOrigin, _, ok := parseOrigin(allowed); ok && originFull == allowedOrigin {
+			return true
+		}
+	}
+
+	var expectedHost string
+	if configuredHost := strings.TrimSpace(common.Host); configuredHost != "" {
+		if normalizedConfigured, ok := normalizeHostOrURL(configuredHost); ok {
+			if originHost == normalizedConfigured {
+				return true
+			}
+			expectedHost = normalizedConfigured
+		}
+	}
+
+	reqHost := r.Host
+	if isTrustedProxyAddr(r.RemoteAddr) {
+		if forwardedHost := firstHeaderValue(r.Header.Get("X-Forwarded-Host")); forwardedHost != "" {
+			reqHost = forwardedHost
+		}
+	}
+
+	normalizedReqHost, ok := normalizeHost(reqHost, "")
+	if ok && originHost == normalizedReqHost {
+		return true
+	}
+	if expectedHost == "" {
+		expectedHost = normalizedReqHost
+	}
+
+	klog.Warningf("WebSocket origin rejected: origin=%q expected_host=%q request_host=%q", rawOrigin, expectedHost, r.Host)
+	return false
+}
+
+func parseOrigin(raw string) (fullOrigin string, host string, ok bool) {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" {
+		return "", "", false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return "", "", false
+	}
+	scheme := strings.ToLower(strings.TrimSpace(u.Scheme))
+	if scheme != "http" && scheme != "https" {
+		return "", "", false
+	}
+	normalizedHost, ok := normalizeHost(u.Host, scheme)
+	if !ok {
+		return "", "", false
+	}
+	return scheme + "://" + normalizedHost, normalizedHost, true
+}
+
+func normalizeHostOrURL(raw string) (string, bool) {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" {
+		return "", false
+	}
+	if strings.Contains(trimmed, "://") {
+		u, err := url.Parse(trimmed)
+		if err != nil || u.Host == "" {
+			return "", false
+		}
+		return normalizeHost(u.Host, strings.ToLower(u.Scheme))
+	}
+	return normalizeHost(trimmed, "")
+}
+
+func normalizeHost(host, scheme string) (string, bool) {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" {
+		return "", false
+	}
+
+	hostname := host
+	port := ""
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		hostname = h
+		port = p
+	} else if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		hostname = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	}
+
+	if hostname == "" {
+		return "", false
+	}
+	switch scheme {
+	case "http":
+		if port == "80" {
+			port = ""
+		}
+	case "https":
+		if port == "443" {
+			port = ""
+		}
+	default:
+		if port == "80" || port == "443" {
+			port = ""
+		}
+	}
+	if port != "" {
+		return net.JoinHostPort(hostname, port), true
+	}
+	if strings.Contains(hostname, ":") {
+		return "[" + hostname + "]", true
+	}
+	return hostname, true
+}
+
+func firstHeaderValue(val string) string {
+	if idx := strings.Index(val, ","); idx >= 0 {
+		val = val[:idx]
+	}
+	return strings.TrimSpace(val)
+}
+
+func isTrustedProxyAddr(remoteAddr string) bool {
+	if len(common.TrustedProxies) == 0 {
+		return false
+	}
+	host := strings.TrimSpace(remoteAddr)
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+
+	for _, entry := range common.TrustedProxies {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		if prefix, err := netip.ParsePrefix(entry); err == nil {
+			if prefix.Contains(addr) {
+				return true
+			}
+			continue
+		}
+		if trustedIP, err := netip.ParseAddr(entry); err == nil {
+			if trustedIP.Unmap() == addr {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func Serve(w http.ResponseWriter, r *http.Request, handle func(*Session)) {
