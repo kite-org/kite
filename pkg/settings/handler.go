@@ -19,46 +19,49 @@ func HandleGetGeneralSetting(c *gin.Context) {
 	}
 	hasAIAPIKey := strings.TrimSpace(string(setting.AIAPIKey)) != ""
 	c.JSON(http.StatusOK, gin.H{
-		"aiManaged":             common.IsSectionManaged("ai"),
-		"aiAgentEnabled":        setting.AIAgentEnabled,
-		"aiProvider":            setting.AIProvider,
-		"aiModel":               setting.AIModel,
-		"aiApiKey":              "",
-		"aiApiKeyConfigured":    hasAIAPIKey,
-		"aiBaseUrl":             setting.AIBaseURL,
-		"aiMaxTokens":           setting.AIMaxTokens,
-		"kubectlEnabled":        setting.KubectlEnabled,
-		"kubectlImage":          setting.KubectlImage,
-		"nodeTerminalImage":     setting.NodeTerminalImage,
-		"clusterAgentImage":     setting.ClusterAgentImage,
-		"pluginCatalogUrl":      setting.PluginCatalogURL,
-		"enableAnalytics":       setting.EnableAnalytics,
-		"enableVersionCheck":    setting.EnableVersionCheck,
-		"passwordLoginDisabled": setting.PasswordLoginDisabled,
-		"enableMFA":             setting.EnableMFA,
-		"enablePasskeyLogin":    setting.EnablePasskeyLogin,
-		"loginPrompt":           setting.LoginPrompt,
+		"aiManaged":                     common.IsSectionManaged("ai"),
+		"aiAgentEnabled":                setting.AIAgentEnabled,
+		"aiProvider":                    setting.AIProvider,
+		"aiModel":                       setting.AIModel,
+		"aiApiKey":                      "",
+		"aiApiKeyConfigured":            hasAIAPIKey,
+		"aiBaseUrl":                     setting.AIBaseURL,
+		"aiMaxTokens":                   setting.AIMaxTokens,
+		"kubectlEnabled":                setting.KubectlEnabled,
+		"kubectlImage":                  setting.KubectlImage,
+		"nodeTerminalImage":             setting.NodeTerminalImage,
+		"clusterAgentImage":             setting.ClusterAgentImage,
+		"pluginCatalogUrl":              setting.PluginCatalogURL,
+		"allowedImageRegistriesManaged": common.IsSectionManaged("allowedImageRegistries"),
+		"allowedImageRegistries":        []string(setting.AllowedImageRegistries),
+		"enableAnalytics":               setting.EnableAnalytics,
+		"enableVersionCheck":            setting.EnableVersionCheck,
+		"passwordLoginDisabled":         setting.PasswordLoginDisabled,
+		"enableMFA":                     setting.EnableMFA,
+		"enablePasskeyLogin":            setting.EnablePasskeyLogin,
+		"loginPrompt":                   setting.LoginPrompt,
 	})
 }
 
 type UpdateGeneralSettingRequest struct {
-	AIAgentEnabled        *bool   `json:"aiAgentEnabled"`
-	AIProvider            *string `json:"aiProvider"`
-	AIModel               *string `json:"aiModel"`
-	AIAPIKey              *string `json:"aiApiKey"`
-	AIBaseURL             *string `json:"aiBaseUrl"`
-	AIMaxTokens           *int    `json:"aiMaxTokens"`
-	KubectlEnabled        *bool   `json:"kubectlEnabled"`
-	KubectlImage          *string `json:"kubectlImage"`
-	NodeTerminalImage     *string `json:"nodeTerminalImage"`
-	ClusterAgentImage     *string `json:"clusterAgentImage"`
-	PluginCatalogURL      *string `json:"pluginCatalogUrl"`
-	EnableAnalytics       *bool   `json:"enableAnalytics"`
-	EnableVersionCheck    *bool   `json:"enableVersionCheck"`
-	PasswordLoginDisabled *bool   `json:"passwordLoginDisabled"`
-	EnableMFA             *bool   `json:"enableMFA"`
-	EnablePasskeyLogin    *bool   `json:"enablePasskeyLogin"`
-	LoginPrompt           *string `json:"loginPrompt"`
+	AIAgentEnabled         *bool     `json:"aiAgentEnabled"`
+	AIProvider             *string   `json:"aiProvider"`
+	AIModel                *string   `json:"aiModel"`
+	AIAPIKey               *string   `json:"aiApiKey"`
+	AIBaseURL              *string   `json:"aiBaseUrl"`
+	AIMaxTokens            *int      `json:"aiMaxTokens"`
+	KubectlEnabled         *bool     `json:"kubectlEnabled"`
+	KubectlImage           *string   `json:"kubectlImage"`
+	NodeTerminalImage      *string   `json:"nodeTerminalImage"`
+	ClusterAgentImage      *string   `json:"clusterAgentImage"`
+	PluginCatalogURL       *string   `json:"pluginCatalogUrl"`
+	AllowedImageRegistries *[]string `json:"allowedImageRegistries"`
+	EnableAnalytics        *bool     `json:"enableAnalytics"`
+	EnableVersionCheck     *bool     `json:"enableVersionCheck"`
+	PasswordLoginDisabled  *bool     `json:"passwordLoginDisabled"`
+	EnableMFA              *bool     `json:"enableMFA"`
+	EnablePasskeyLogin     *bool     `json:"enablePasskeyLogin"`
+	LoginPrompt            *string   `json:"loginPrompt"`
 }
 
 func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
@@ -69,6 +72,10 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 	}
 	if common.IsSectionManaged("ai") && (req.AIAgentEnabled != nil || req.AIProvider != nil ||
 		req.AIModel != nil || req.AIAPIKey != nil || req.AIBaseURL != nil || req.AIMaxTokens != nil) {
+		c.JSON(http.StatusForbidden, gin.H{"error": common.ManagedSectionError})
+		return
+	}
+	if common.IsSectionManaged("allowedImageRegistries") && req.AllowedImageRegistries != nil {
 		c.JSON(http.StatusForbidden, gin.H{"error": common.ManagedSectionError})
 		return
 	}
@@ -192,6 +199,14 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 		}
 		updates["plugin_catalog_url"] = address
 	}
+	if req.AllowedImageRegistries != nil {
+		normalized, err := common.NormalizeAllowedImageRegistries(*req.AllowedImageRegistries)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		updates["allowed_image_registries"] = model.SliceString(normalized)
+	}
 	if req.EnableAnalytics != nil {
 		updates["enable_analytics"] = *req.EnableAnalytics
 	}
@@ -222,24 +237,26 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 
 	hasAIAPIKey := strings.TrimSpace(string(updated.AIAPIKey)) != ""
 	c.JSON(http.StatusOK, gin.H{
-		"aiManaged":             common.IsSectionManaged("ai"),
-		"aiAgentEnabled":        updated.AIAgentEnabled,
-		"aiProvider":            updated.AIProvider,
-		"aiModel":               updated.AIModel,
-		"aiApiKey":              "",
-		"aiApiKeyConfigured":    hasAIAPIKey,
-		"aiBaseUrl":             updated.AIBaseURL,
-		"aiMaxTokens":           updated.AIMaxTokens,
-		"kubectlEnabled":        updated.KubectlEnabled,
-		"kubectlImage":          updated.KubectlImage,
-		"nodeTerminalImage":     updated.NodeTerminalImage,
-		"clusterAgentImage":     updated.ClusterAgentImage,
-		"pluginCatalogUrl":      updated.PluginCatalogURL,
-		"enableAnalytics":       updated.EnableAnalytics,
-		"enableVersionCheck":    updated.EnableVersionCheck,
-		"passwordLoginDisabled": updated.PasswordLoginDisabled,
-		"enableMFA":             updated.EnableMFA,
-		"enablePasskeyLogin":    updated.EnablePasskeyLogin,
-		"loginPrompt":           updated.LoginPrompt,
+		"aiManaged":                     common.IsSectionManaged("ai"),
+		"aiAgentEnabled":                updated.AIAgentEnabled,
+		"aiProvider":                    updated.AIProvider,
+		"aiModel":                       updated.AIModel,
+		"aiApiKey":                      "",
+		"aiApiKeyConfigured":            hasAIAPIKey,
+		"aiBaseUrl":                     updated.AIBaseURL,
+		"aiMaxTokens":                   updated.AIMaxTokens,
+		"kubectlEnabled":                updated.KubectlEnabled,
+		"kubectlImage":                  updated.KubectlImage,
+		"nodeTerminalImage":             updated.NodeTerminalImage,
+		"clusterAgentImage":             updated.ClusterAgentImage,
+		"pluginCatalogUrl":              updated.PluginCatalogURL,
+		"allowedImageRegistriesManaged": common.IsSectionManaged("allowedImageRegistries"),
+		"allowedImageRegistries":        []string(updated.AllowedImageRegistries),
+		"enableAnalytics":               updated.EnableAnalytics,
+		"enableVersionCheck":            updated.EnableVersionCheck,
+		"passwordLoginDisabled":         updated.PasswordLoginDisabled,
+		"enableMFA":                     updated.EnableMFA,
+		"enablePasskeyLogin":            updated.EnablePasskeyLogin,
+		"loginPrompt":                   updated.LoginPrompt,
 	})
 }

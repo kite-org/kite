@@ -4,6 +4,7 @@ import {
   IconMessage,
   IconPuzzle,
   IconRobot,
+  IconServer,
   IconSettings,
   IconTerminal2,
 } from '@tabler/icons-react'
@@ -50,6 +51,7 @@ interface GeneralSettingsFormData {
   nodeTerminalImage: string
   clusterAgentImage: string
   pluginCatalogUrl: string
+  allowedImageRegistries: string
   enableAnalytics: boolean
   enableVersionCheck: boolean
   loginPrompt: string
@@ -64,6 +66,8 @@ export function GeneralManagement({
   const queryClient = useQueryClient()
   const { data, isLoading } = useGeneralSetting()
   const isAIManaged = data?.aiManaged ?? false
+  const isAllowedImageRegistriesManaged =
+    data?.allowedImageRegistriesManaged ?? false
   const [formData, setFormData] = useState<GeneralSettingsFormData>({
     aiAgentEnabled: false,
     aiProvider: 'openai',
@@ -77,6 +81,7 @@ export function GeneralManagement({
     nodeTerminalImage: DEFAULT_NODE_TERMINAL_IMAGE,
     clusterAgentImage: DEFAULT_CLUSTER_AGENT_IMAGE,
     pluginCatalogUrl: '',
+    allowedImageRegistries: '',
     enableAnalytics: true,
     enableVersionCheck: true,
     loginPrompt: '',
@@ -97,6 +102,7 @@ export function GeneralManagement({
       nodeTerminalImage: data.nodeTerminalImage || DEFAULT_NODE_TERMINAL_IMAGE,
       clusterAgentImage: data.clusterAgentImage || DEFAULT_CLUSTER_AGENT_IMAGE,
       pluginCatalogUrl: data.pluginCatalogUrl,
+      allowedImageRegistries: (data.allowedImageRegistries || []).join('\n'),
       enableAnalytics: data.enableAnalytics ?? false,
       enableVersionCheck: data.enableVersionCheck ?? true,
       loginPrompt: data.loginPrompt || '',
@@ -192,6 +198,12 @@ export function GeneralManagement({
       if (formData.aiApiKey.trim()) {
         payload.aiApiKey = formData.aiApiKey.trim()
       }
+    }
+    if (!isAllowedImageRegistriesManaged) {
+      payload.allowedImageRegistries = formData.allowedImageRegistries
+        .split(/[\n,]+/)
+        .map((entry) => entry.trim())
+        .filter(Boolean)
     }
 
     mutation.mutate(payload)
@@ -507,6 +519,56 @@ export function GeneralManagement({
               }
               placeholder="https://plugins.kitehq.dev/catalog.json"
               aria-describedby="general-plugin-catalog-description"
+            />
+          </div>
+        </div>
+
+        <div className="rounded-lg border p-3">
+          <div className="space-y-1">
+            <Label className="flex items-center gap-2 text-sm font-medium">
+              <IconServer className="h-4 w-4" />
+              {t(
+                'generalManagement.allowedImageRegistries.title',
+                'Allowed Private Image Registries'
+              )}
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'generalManagement.allowedImageRegistries.description',
+                'Allow image tag lookups against private or internal registries (one per line, e.g. harbor.internal, 10.0.0.5:5000, *.corp.local). Public registries are allowed by default.'
+              )}
+            </p>
+            {isAllowedImageRegistriesManaged && (
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'generalManagement.allowedImageRegistries.managedByConfig',
+                  'Allowed image registries are managed by the configuration file and are read-only here.'
+                )}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-3 space-y-2">
+            <Label htmlFor="general-allowed-image-registries">
+              {t(
+                'generalManagement.allowedImageRegistries.form.registries',
+                'Registries'
+              )}
+            </Label>
+            <Textarea
+              id="general-allowed-image-registries"
+              disabled={isAllowedImageRegistriesManaged}
+              value={formData.allowedImageRegistries}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  allowedImageRegistries: e.target.value,
+                }))
+              }
+              placeholder={t(
+                'generalManagement.allowedImageRegistries.form.placeholder',
+                'harbor.internal\n10.0.0.5:5000\n*.corp.local'
+              )}
             />
           </div>
         </div>

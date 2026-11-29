@@ -17,12 +17,13 @@ import (
 
 // KiteConfig represents the external configuration file structure.
 type KiteConfig struct {
-	SuperUser *SuperUserConfig `yaml:"superUser"`
-	Clusters  []ClusterConfig  `yaml:"clusters"`
-	OAuth     []OAuthConfig    `yaml:"oauth"`
-	LDAP      *LDAPConfig      `yaml:"ldap"`
-	AI        *AIConfig        `yaml:"ai"`
-	RBAC      *RBACConfig      `yaml:"rbac"`
+	SuperUser              *SuperUserConfig `yaml:"superUser"`
+	Clusters               []ClusterConfig  `yaml:"clusters"`
+	OAuth                  []OAuthConfig    `yaml:"oauth"`
+	LDAP                   *LDAPConfig      `yaml:"ldap"`
+	AI                     *AIConfig        `yaml:"ai"`
+	RBAC                   *RBACConfig      `yaml:"rbac"`
+	AllowedImageRegistries []string         `yaml:"allowedImageRegistries"`
 }
 
 type AppliedSections map[string]bool
@@ -172,6 +173,15 @@ func applyConfig(path string, cfg *KiteConfig) AppliedSections {
 		} else {
 			sections["ai"] = true
 			klog.Info("Applied AI settings from config file")
+		}
+	}
+
+	if cfg.AllowedImageRegistries != nil {
+		if err := applyAllowedImageRegistries(cfg.AllowedImageRegistries); err != nil {
+			klog.Errorf("Failed to apply allowed image registries config: %v", err)
+		} else {
+			sections["allowedImageRegistries"] = true
+			klog.Infof("Applied %d allowed image registry rule(s) from config file", len(cfg.AllowedImageRegistries))
 		}
 	}
 
@@ -359,6 +369,17 @@ func applyAI(cfg *AIConfig) error {
 		"ai_api_key":       model.SecretString(apiKey),
 		"ai_base_url":      strings.TrimSpace(cfg.BaseURL),
 		"ai_max_tokens":    maxTokens,
+	})
+	return err
+}
+
+func applyAllowedImageRegistries(entries []string) error {
+	normalized, err := common.NormalizeAllowedImageRegistries(entries)
+	if err != nil {
+		return err
+	}
+	_, err = model.UpdateGeneralSetting(map[string]interface{}{
+		"allowed_image_registries": model.SliceString(normalized),
 	})
 	return err
 }

@@ -899,6 +899,15 @@
       "description": "Catalog URL for browsing and installing plugins. Leave empty to use the official Kite catalog.",
       "url": "Catalog URL"
     },
+    "allowedImageRegistries": {
+      "title": "Allowed Private Image Registries",
+      "description": "Allow image tag lookups against private or internal registries (one per line, e.g. harbor.internal, 10.0.0.5:5000, *.corp.local). Public registries are allowed by default.",
+      "managedByConfig": "Allowed image registries are managed by the configuration file and are read-only here.",
+      "form": {
+        "registries": "Registries",
+        "placeholder": "harbor.internal\n10.0.0.5:5000\n*.corp.local"
+      }
+    },
     "runtime": {
       "title": "Runtime",
       "description": "Configure analytics and version checking behavior.",
