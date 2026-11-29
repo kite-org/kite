@@ -64,13 +64,13 @@ describe('withSubPath', () => {
 })
 
 describe('getWebSocketUrl', () => {
-  it('builds a dev websocket URL with the current subpath', () => {
+  it('builds a same-origin websocket URL with the current subpath', () => {
     vi.stubEnv('DEV', false)
     vi.stubEnv('NODE_ENV', 'development')
     window.__dynamic_base__ = '/kite'
 
     expect(getWebSocketUrl('ws/logs')).toBe(
-      `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//localhost:8080/kite/ws/logs`
+      `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/kite/ws/logs`
     )
   })
 })
