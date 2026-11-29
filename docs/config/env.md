@@ -14,9 +14,9 @@ Kite supports several environment variables by default to change the default val
 - **JWT_SECRET**: Secret key used for signing and verifying JWT
 - **KITE_ENCRYPT_KEY**: Secret key used for encrypting sensitive data, such as user passwords, OAuth clientSecret, kubeconfig, etc.
 
-- **HOST**: Used for generating OAuth 2.0 authorization callback addresses, default will be obtained from request headers. If you find the result not as expected, you can manually configure this environment variable.
+- **HOST**: External host used for generating OAuth 2.0 authorization callback addresses and validating WebSocket `Origin` headers (logs and terminals). By default it is inferred from request headers. If a reverse proxy rewrites the `Host` header and `X-Forwarded-Host` is missing or not from a trusted proxy, set `HOST` to Kite's external hostname so OAuth callbacks and WebSocket connections work as expected.
 
-- **TRUSTED_PROXIES**: Comma-separated list of reverse proxy, ingress, or load balancer IPs/CIDRs that Kite should trust when reading `X-Forwarded-For` / `X-Real-IP` to determine the client IP. By default, Kite trusts local/private network ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`, `fc00::/7`) so common ingress deployments can report real client IPs. Set a narrower value such as `TRUSTED_PROXIES=10.42.0.0/16,192.168.1.10` for production, or `TRUSTED_PROXIES=none` to ignore all client-supplied forwarding headers.
+- **TRUSTED_PROXIES**: Comma-separated list of reverse proxy, ingress, or load balancer IPs/CIDRs that Kite should trust when reading forwarding headers (`X-Forwarded-For` / `X-Real-IP` for client IP, and `X-Forwarded-Host` for WebSocket `Origin` validation). By default, Kite trusts local/private network ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`, `fc00::/7`) so common ingress deployments work out of the box. Set a narrower value such as `TRUSTED_PROXIES=10.42.0.0/16,192.168.1.10` for production, or `TRUSTED_PROXIES=none` to ignore all forwarding headers (if your proxy rewrites `Host`, configure `HOST` explicitly).
 
 - **KUBECTL_TERMINAL_IMAGE**: Docker image used for the kubectl terminal.
 
