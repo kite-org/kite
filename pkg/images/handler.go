@@ -297,6 +297,9 @@ func safeRegistryDialContext(allowlist []string) func(ctx context.Context, netwo
 }
 
 func isBlockedIP(addr netip.Addr) bool {
+	if allowPrivateRegistries {
+		return false
+	}
 	addr = addr.Unmap()
 	if !addr.IsValid() || !addr.IsGlobalUnicast() || addr.IsPrivate() ||
 		addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||

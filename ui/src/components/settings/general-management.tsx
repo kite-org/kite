@@ -17,6 +17,7 @@ import {
   updateGeneralSetting,
   useGeneralSetting,
 } from '@/lib/api'
+import { isDesktop } from '@/lib/desktop'
 import { translateError } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -523,55 +524,57 @@ export function GeneralManagement({
           </div>
         </div>
 
-        <div className="rounded-lg border p-3">
-          <div className="space-y-1">
-            <Label className="flex items-center gap-2 text-sm font-medium">
-              <IconServer className="h-4 w-4" />
-              {t(
-                'generalManagement.allowedImageRegistries.title',
-                'Allowed Private Image Registries'
-              )}
-            </Label>
-            <p className="text-xs text-muted-foreground">
-              {t(
-                'generalManagement.allowedImageRegistries.description',
-                'Allow image tag lookups against private or internal registries (one per line, e.g. harbor.internal, 10.0.0.5:5000, *.corp.local). Public registries are allowed by default.'
-              )}
-            </p>
-            {isAllowedImageRegistriesManaged && (
+        {!isDesktop && (
+          <div className="rounded-lg border p-3">
+            <div className="space-y-1">
+              <Label className="flex items-center gap-2 text-sm font-medium">
+                <IconServer className="h-4 w-4" />
+                {t(
+                  'generalManagement.allowedImageRegistries.title',
+                  'Allowed Private Image Registries'
+                )}
+              </Label>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  'generalManagement.allowedImageRegistries.managedByConfig',
-                  'Allowed image registries are managed by the configuration file and are read-only here.'
+                  'generalManagement.allowedImageRegistries.description',
+                  'Allow image tag lookups against private or internal registries (one per line, e.g. harbor.internal, 10.0.0.5:5000, *.corp.local). Public registries are allowed by default.'
                 )}
               </p>
-            )}
-          </div>
+              {isAllowedImageRegistriesManaged && (
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    'generalManagement.allowedImageRegistries.managedByConfig',
+                    'Allowed image registries are managed by the configuration file and are read-only here.'
+                  )}
+                </p>
+              )}
+            </div>
 
-          <div className="mt-3 space-y-2">
-            <Label htmlFor="general-allowed-image-registries">
-              {t(
-                'generalManagement.allowedImageRegistries.form.registries',
-                'Registries'
-              )}
-            </Label>
-            <Textarea
-              id="general-allowed-image-registries"
-              disabled={isAllowedImageRegistriesManaged}
-              value={formData.allowedImageRegistries}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  allowedImageRegistries: e.target.value,
-                }))
-              }
-              placeholder={t(
-                'generalManagement.allowedImageRegistries.form.placeholder',
-                'harbor.internal\n10.0.0.5:5000\n*.corp.local'
-              )}
-            />
+            <div className="mt-3 space-y-2">
+              <Label htmlFor="general-allowed-image-registries">
+                {t(
+                  'generalManagement.allowedImageRegistries.form.registries',
+                  'Registries'
+                )}
+              </Label>
+              <Textarea
+                id="general-allowed-image-registries"
+                disabled={isAllowedImageRegistriesManaged}
+                value={formData.allowedImageRegistries}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    allowedImageRegistries: e.target.value,
+                  }))
+                }
+                placeholder={t(
+                  'generalManagement.allowedImageRegistries.form.placeholder',
+                  'harbor.internal\n10.0.0.5:5000\n*.corp.local'
+                )}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="rounded-lg border">
           <div className="p-3">
