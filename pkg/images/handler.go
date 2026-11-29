@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 const (
 	registryRequestTimeout   = 10 * time.Second
 	maxRegistryResponseBytes = 2 << 20 // 2 MiB
+	maxRegistryRedirects     = 5
 )
 
 var (
@@ -32,7 +34,6 @@ var (
 		netip.MustParsePrefix("100.64.0.0/10"),
 		netip.MustParsePrefix("192.0.0.0/24"),
 		netip.MustParsePrefix("192.0.2.0/24"),
-		netip.MustParsePrefix("198.18.0.0/15"),
 		netip.MustParsePrefix("198.51.100.0/24"),
 		netip.MustParsePrefix("203.0.113.0/24"),
 		netip.MustParsePrefix("240.0.0.0/4"),
@@ -60,7 +61,7 @@ func (d dockerRegistry) GetTags(ctx context.Context) ([]ImageTagInfo, error) {
 	}
 	targetURL := fmt.Sprintf("https://hub.docker.com/v2/repositories/%s/tags?page_size=10&ordering=last_updated", d.repo)
 	klog.V(1).Infof("fetching tags from Docker Hub: %s", targetURL)
-	resp, err := doRegistryRequest(ctx, targetURL, false)
+	resp, err := doRegistryRequest(ctx, targetURL)
 	if err != nil {
 		if errors.Is(err, errBlockedRegistryAddress) {
 			return nil, err
@@ -103,9 +104,8 @@ func (d containerRegistryV2) GetTags(ctx context.Context) ([]ImageTagInfo, error
 	if err := validateRepoPath(d.repo); err != nil {
 		return nil, err
 	}
-	allowPrivate := common.IsAllowedImageRegistry(d.baseURL, common.GetAllowedImageRegistries())
 	targetURL := fmt.Sprintf("https://%s/v2/%s/tags/list", d.baseURL, d.repo)
-	resp, err := doRegistryRequest(ctx, targetURL, allowPrivate)
+	resp, err := doRegistryRequest(ctx, targetURL)
 	if err != nil {
 		if errors.Is(err, errBlockedRegistryAddress) {
 			return nil, err
@@ -137,32 +137,117 @@ func (d containerRegistryV2) GetTags(ctx context.Context) ([]ImageTagInfo, error
 	return tags, nil
 }
 
-func doRegistryRequest(ctx context.Context, targetURL string, allowPrivate bool) (*http.Response, error) {
+func doRegistryRequest(ctx context.Context, targetURL string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		return nil, err
 	}
-	client := newRegistryHTTPClient(allowPrivate)
+	client := newRegistryHTTPClient(common.GetAllowedImageRegistries())
 	return client.Do(req)
 }
 
-func newRegistryHTTPClient(allowPrivate bool) *http.Client {
+type registryRoundTripper struct {
+	directTransport *http.Transport
+	proxyTransport  *http.Transport
+	allowlist       []string
+}
+
+func (rt *registryRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	proxyURL, err := http.ProxyFromEnvironment(req)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateRegistryRequestURL(req.Context(), req.URL, rt.allowlist, proxyURL != nil); err != nil {
+		return nil, err
+	}
+	if proxyURL != nil {
+		return rt.proxyTransport.RoundTrip(req)
+	}
+	return rt.directTransport.RoundTrip(req)
+}
+
+func newRegistryHTTPClient(allowlist []string) *http.Client {
 	transport := http.DefaultTransport
 	if base, ok := http.DefaultTransport.(*http.Transport); ok {
-		cloned := base.Clone()
-		cloned.DialContext = safeRegistryDialContext(allowPrivate)
-		transport = cloned
+		directTransport := base.Clone()
+		directTransport.Proxy = nil
+		directTransport.DialContext = safeRegistryDialContext(allowlist)
+
+		proxyTransport := base.Clone()
+
+		transport = &registryRoundTripper{
+			directTransport: directTransport,
+			proxyTransport:  proxyTransport,
+			allowlist:       allowlist,
+		}
 	}
 	return &http.Client{
 		Timeout:   registryRequestTimeout,
 		Transport: transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= maxRegistryRedirects {
+				return errors.New("stopped after too many redirects")
+			}
+			proxyURL, err := http.ProxyFromEnvironment(req)
+			if err != nil {
+				return err
+			}
+			return validateRegistryRequestURL(req.Context(), req.URL, allowlist, proxyURL != nil)
 		},
 	}
 }
 
-func safeRegistryDialContext(allowPrivate bool) func(ctx context.Context, network, addr string) (net.Conn, error) {
+func validateRegistryRequestURL(ctx context.Context, target *url.URL, allowlist []string, viaProxy bool) error {
+	if target == nil || !strings.EqualFold(target.Scheme, "https") || target.User != nil {
+		return errBlockedRegistryAddress
+	}
+	if err := validateRegistryHost(target.Host); err != nil {
+		return errBlockedRegistryAddress
+	}
+	if isAllowedRegistryTarget(target.Host, allowlist) {
+		return nil
+	}
+
+	host := target.Hostname()
+	if parsed, err := netip.ParseAddr(host); err == nil {
+		if isBlockedIP(parsed) {
+			return errBlockedRegistryAddress
+		}
+		return nil
+	}
+
+	// When dialing directly, safeRegistryDialContext performs DNS resolution,
+	// IP validation, and IP pinning atomically. When routing through an HTTP
+	// proxy, validate any locally resolvable IPs of the target host here so
+	// proxy-connected requests cannot reach internal addresses.
+	if viaProxy {
+		resolved, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err == nil {
+			for _, ipAddr := range resolved {
+				if parsed, ok := netip.AddrFromSlice(ipAddr.IP); ok && isBlockedIP(parsed) {
+					return errBlockedRegistryAddress
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func isAllowedRegistryTarget(hostPort string, allowlist []string) bool {
+	if common.IsAllowedImageRegistry(hostPort, allowlist) {
+		return true
+	}
+	host := hostPort
+	if h, _, err := net.SplitHostPort(hostPort); err == nil {
+		host = h
+	}
+	if strings.EqualFold(host, "hub.docker.com") && common.IsAllowedImageRegistry("docker.io", allowlist) {
+		return true
+	}
+	return false
+}
+
+func safeRegistryDialContext(allowlist []string) func(ctx context.Context, network, addr string) (net.Conn, error) {
 	dialer := &net.Dialer{
 		Timeout:   5 * time.Second,
 		KeepAlive: 30 * time.Second,
@@ -191,7 +276,7 @@ func safeRegistryDialContext(allowPrivate bool) func(ctx context.Context, networ
 			return nil, fmt.Errorf("no IP addresses resolved for %s", host)
 		}
 
-		if !allowPrivate {
+		if !isAllowedRegistryTarget(addr, allowlist) {
 			for _, ip := range ips {
 				if isBlockedIP(ip) {
 					return nil, errBlockedRegistryAddress
