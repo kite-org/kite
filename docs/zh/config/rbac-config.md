@@ -11,6 +11,10 @@ Kite 的 RBAC 系统支持：
 - 在集群、命名空间和资源级别灵活控制访问
 - 为每个角色指定允许的操作（动词）
 
+::: tip 原生 Kubernetes RBAC 与集群审计日志
+如果你希望由目标集群的 `kube-apiserver` 直接执行原生 `RoleBinding` / `ClusterRoleBinding` 鉴权，并在 Kubernetes 审计日志中记录真实的 Kite 操作用户，请参考 [Kubernetes 身份模拟](./impersonation)。
+:::
+
 ## 配置
 
 拥有 **admin** 角色的用户可在页面右上角进入设置入口。
@@ -101,4 +105,4 @@ verbs: *
 
 ## 常见问题
 
-- `Describe` 操作只检查当前用户对目标资源的 `get` 权限。Kubernetes describer 使用 Kite 中配置的集群凭据执行查询，其输出可能包含 Events 和关联资源摘要，Kite 不会再对这些附带信息执行独立的 RBAC 检查。
+- `Describe` 操作在 Kite 侧只检查当前用户对目标资源的 `get` 权限。除非该集群开启了 [Kubernetes 身份模拟](./impersonation)，否则 Kubernetes describer 会使用 Kite 中配置的集群凭据执行查询，其输出可能包含 Events 和关联资源摘要，Kite 不会再对这些附带信息执行独立的 RBAC 检查。

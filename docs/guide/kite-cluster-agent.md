@@ -141,8 +141,8 @@ The Cluster Agent then uses the API server and credentials from the kubeconfig's
 
 - The permissions of the Cluster Agent's ServiceAccount or kubeconfig determine what Kite can do in the cluster. If you need features like logs or terminals, grant the corresponding Kubernetes RBAC permissions as well.
 - The generated YAML binds the Cluster Agent ServiceAccount to `cluster-admin`, granting administrative privileges over the entire cluster. Confirm this meets your security requirements before deploying.
-- Kite users are still governed by Kite's own RBAC, but the identity kube-apiserver sees is the ServiceAccount or kubeconfig user used by the Cluster Agent, not the actual logged-in Kite user.
-- Cluster Agent clusters do not forward per-user Kubernetes impersonation. Kite Server removes `Impersonate-*` headers and accesses Kubernetes with the credentials registered by the Cluster Agent.
+- Kite users are still governed by Kite's own RBAC. By default, the identity kube-apiserver sees is the ServiceAccount or kubeconfig user used by the Cluster Agent, not the actual logged-in Kite user.
+- When [Kubernetes Impersonation](../config/impersonation) (`impersonate: true`) is enabled on the cluster, Kite Server attaches trusted `Impersonate-User` and `Impersonate-Group` headers for the signed-in user. The Cluster Agent transport preserves these trusted headers while still stripping any client-supplied `Impersonate-*` headers. The Cluster Agent credentials must allow `impersonate` on `users` and `groups` (already included in the generated `cluster-admin` binding). If every request goes through impersonation, you can replace that binding with the impersonate-only role described in [Kite Credential Permissions](../config/impersonation#kite-credential-permissions); note that `impersonate` itself is still a cluster-admin-equivalent permission.
 
 ### Network and Availability
 

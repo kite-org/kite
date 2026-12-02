@@ -53,12 +53,12 @@ func (h *HelmReleaseHandler) Searchable() bool      { return false }
 func (h *HelmReleaseHandler) ListHistory(c *gin.Context) {
 	cfg, err := h.actionConfig(c, c.Param("namespace"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	items, err := helmutil.ReleaseHistoryItems(cfg, c.Param("name"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"items": items})
@@ -147,7 +147,7 @@ func (h *HelmReleaseHandler) runInstall(c *gin.Context, dryRun bool) (rel *relea
 		Wait:            req.Wait,
 	})
 	if err != nil {
-		return nil, http.StatusInternalServerError, err
+		return nil, k8sErrorStatus(err), err
 	}
 	return rel, http.StatusOK, nil
 }
@@ -161,7 +161,7 @@ func (h *HelmReleaseHandler) Patch(c *gin.Context) {
 func (h *HelmReleaseHandler) Describe(c *gin.Context) {
 	obj, err := h.get(c, c.Param("namespace"), c.Param("name"), true)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -194,7 +194,7 @@ func (h *HelmReleaseHandler) List(c *gin.Context) {
 	}
 	list, err := h.list(c, c.Param("namespace"), false)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, list)
@@ -202,7 +202,7 @@ func (h *HelmReleaseHandler) List(c *gin.Context) {
 func (h *HelmReleaseHandler) Get(c *gin.Context) {
 	obj, err := h.get(c, c.Param("namespace"), c.Param("name"), true)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	c.JSON(http.StatusOK, obj)
@@ -244,7 +244,7 @@ func (h *HelmReleaseHandler) Delete(c *gin.Context) {
 	}
 	current, err := helmutil.GetRelease(cfg, c.Param("name"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	success := false
@@ -258,7 +258,7 @@ func (h *HelmReleaseHandler) Delete(c *gin.Context) {
 		Description: "Deleted from Kite",
 	}); err != nil {
 		runErr = err
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if err := deleteHelmReleaseAutoUpgradeTask(cs.Name, current.Namespace, current.Name); err != nil {
@@ -317,7 +317,7 @@ func (h *HelmReleaseHandler) runUpgrade(c *gin.Context, dryRun bool) (result hel
 	}
 	current, err := helmutil.GetRelease(cfg, name)
 	if err != nil {
-		return helmReleaseRunResult{}, http.StatusInternalServerError, err
+		return helmReleaseRunResult{}, k8sErrorStatus(err), err
 	}
 	if current.Chart == nil {
 		return helmReleaseRunResult{}, http.StatusInternalServerError, fmt.Errorf("helm release chart is missing")
@@ -364,7 +364,7 @@ func (h *HelmReleaseHandler) runUpgrade(c *gin.Context, dryRun bool) (result hel
 		Wait:              req.Wait,
 	})
 	if err != nil {
-		return helmReleaseRunResult{}, http.StatusInternalServerError, err
+		return helmReleaseRunResult{}, k8sErrorStatus(err), err
 	}
 	result.release = rel
 	return result, http.StatusOK, nil
@@ -385,7 +385,7 @@ func (h *HelmReleaseHandler) Rollback(c *gin.Context) {
 	}
 	current, err := helmutil.GetRelease(cfg, name)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	success := false
@@ -410,7 +410,7 @@ func (h *HelmReleaseHandler) Rollback(c *gin.Context) {
 		Timeout: helmActionTimeout,
 	}); err != nil {
 		runErr = err
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if next, err = helmutil.GetRelease(cfg, name); err != nil {
@@ -617,9 +617,7 @@ func (h *HelmReleaseHandler) UpdateAutoUpgrade(c *gin.Context) {
 		task.Key = key
 	}
 	task.Name = taskName
-	if task.CreatorID == 0 {
-		task.CreatorID = user.ID
-	}
+	task.CreatorID = user.ID
 	task.Enabled = req.Enabled
 	task.ScheduleType = req.ScheduleType
 	task.IntervalMinutes = req.IntervalMinutes
@@ -699,7 +697,7 @@ func (h *HelmReleaseHandler) ensureHelmReleaseAutoUpgradeTarget(cs *cluster.Clie
 			return http.StatusInternalServerError, err
 		}
 		if _, err := helmutil.GetRelease(cfg, name); err != nil {
-			return http.StatusInternalServerError, err
+			return k8sErrorStatus(err), err
 		}
 	}
 	return http.StatusOK, nil

@@ -28,6 +28,9 @@ Response example:
     "description": "staging cluster",
     "enabled": true,
     "inCluster": false,
+    "impersonate": false,
+    "impersonateUsernamePrefix": "",
+    "impersonateGroupsPrefix": "",
     "isDefault": true,
     "prometheusURL": "http://prometheus.monitoring.svc:9090",
     "config": "",
@@ -52,6 +55,9 @@ Request body:
   "config": "<kubeconfig-yaml>",
   "prometheusURL": "http://prometheus.monitoring.svc:9090",
   "inCluster": false,
+  "impersonate": false,
+  "impersonateUsernamePrefix": "",
+  "impersonateGroupsPrefix": "",
   "isDefault": true
 }
 ```
@@ -127,6 +133,7 @@ Notes:
 
 - `config` is optional on update. If omitted, the existing kubeconfig is kept.
 - `name` can be changed by passing a new non-empty value.
+- `impersonate`, `impersonateUsernamePrefix`, and `impersonateGroupsPrefix` can also be passed on create and update (see [Kubernetes Impersonation](../config/impersonation)).
 
 ## Delete a cluster
 

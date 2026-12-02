@@ -932,6 +932,7 @@
   },
   "clusterManagement": {
     "title": "Cluster Management",
+    "impersonateBadge": "Impersonate",
     "actions": {
       "add": "Add Cluster",
       "import": "Import Clusters",
@@ -999,7 +1000,12 @@
       "prometheusUrlPlaceholder": "https://prometheus.example.com",
       "clusterAgentDescription": "Create the cluster first, then run the generated command inside the target cluster.",
       "enabled": "Enabled",
-      "isDefault": "Set as Default"
+      "isDefault": "Set as Default",
+      "impersonate": "Kubernetes Impersonation",
+      "impersonateDescription": "Forward the current Kite user and groups to the Kubernetes API server for native RBAC and audit logging",
+      "impersonateUsernamePrefix": "Username Prefix",
+      "impersonateGroupsPrefix": "Groups Prefix",
+      "impersonatePrefixPlaceholder": "e.g., oidc:"
     }
   },
   "oauthManagement": {
@@ -1475,5 +1481,11 @@
     "newLines": "{{count}} new lines",
     "lines": "{{count}} lines",
     "searchHint": "⌘ / Ctrl + F to find"
+  },
+  "namespaceSelector": {
+    "searchPlaceholder": "Search...",
+    "enterPlaceholder": "Enter namespace name...",
+    "useCustom": "Use namespace \"{{name}}\"",
+    "invalidName": "Use lowercase letters, numbers, and '-' only."
   }
 }

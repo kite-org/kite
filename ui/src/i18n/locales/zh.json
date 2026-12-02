@@ -943,6 +943,7 @@
   },
   "clusterManagement": {
     "title": "集群管理",
+    "impersonateBadge": "身份模拟",
     "actions": {
       "add": "添加集群",
       "import": "导入集群",
@@ -1010,7 +1011,12 @@
       "prometheusUrlPlaceholder": "https://prometheus.example.com",
       "clusterAgentDescription": "先创建集群，然后在目标集群内运行生成的命令。",
       "enabled": "启用",
-      "isDefault": "设为默认"
+      "isDefault": "设为默认",
+      "impersonate": "Kubernetes 身份模拟",
+      "impersonateDescription": "将当前 Kite 用户及用户组透传至 Kubernetes API Server，以启用原生 RBAC 鉴权与审计日志",
+      "impersonateUsernamePrefix": "用户名前缀",
+      "impersonateGroupsPrefix": "用户组前缀",
+      "impersonatePrefixPlaceholder": "例如：oidc:"
     }
   },
   "oauthManagement": {
@@ -1562,5 +1568,11 @@
     "newLines": "{{count}} 条新日志",
     "lines": "{{count}} 行",
     "searchHint": "⌘ / Ctrl + F 查找"
+  },
+  "namespaceSelector": {
+    "searchPlaceholder": "搜索...",
+    "enterPlaceholder": "输入命名空间名称...",
+    "useCustom": "使用命名空间 \"{{name}}\"",
+    "invalidName": "仅支持小写字母、数字和连字符（-）。"
   }
 }

@@ -162,6 +162,11 @@ export function ClusterManagement() {
             <div className="flex items-center gap-2">
               <span className="font-medium">{cluster.name}</span>
               {cluster.isDefault && <Badge variant="secondary">Default</Badge>}
+              {cluster.impersonate && (
+                <Badge variant="outline">
+                  {t('clusterManagement.impersonateBadge', 'Impersonate')}
+                </Badge>
+              )}
             </div>
             {cluster.description && (
               <div className="text-sm text-muted-foreground">
@@ -358,8 +363,11 @@ export function ClusterManagement() {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: ClusterUpdateRequest }) =>
       updateCluster(id, data),
-    onSuccess: () => {
+    onSuccess: (_resp, variables) => {
       queryClient.invalidateQueries({ queryKey: ['cluster-list'] })
+      if (variables.data.enabled !== false && variables.data.name) {
+        void refreshClusters([variables.data.name])
+      }
       toast.success(
         t('clusterManagement.messages.updated', 'Cluster updated successfully')
       )

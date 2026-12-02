@@ -140,7 +140,7 @@ func (h *CRHandler) List(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -184,7 +184,7 @@ func (h *CRHandler) List(c *gin.Context) {
 	}
 
 	if err := cs.K8sClient.List(ctx, crList, opts); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -220,7 +220,7 @@ func (h *CRHandler) Get(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -261,7 +261,7 @@ func (h *CRHandler) Get(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Custom resource not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -290,7 +290,7 @@ func (h *CRHandler) Create(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -336,7 +336,7 @@ func (h *CRHandler) Create(c *gin.Context) {
 
 	if err := cs.K8sClient.Create(ctx, &cr); err != nil {
 		errMsg = err.Error()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -363,7 +363,7 @@ func (h *CRHandler) Update(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -402,7 +402,7 @@ func (h *CRHandler) Update(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Custom resource not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -432,7 +432,7 @@ func (h *CRHandler) Update(c *gin.Context) {
 
 	if err := cs.K8sClient.Update(ctx, &updatedCR); err != nil {
 		errMsg = err.Error()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -449,7 +449,7 @@ func (h *CRHandler) Patch(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -484,7 +484,7 @@ func (h *CRHandler) Patch(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Custom resource not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	previous := cr.DeepCopy()
@@ -495,7 +495,7 @@ func (h *CRHandler) Patch(c *gin.Context) {
 	}()
 	if err := cs.K8sClient.Patch(ctx, cr, client.RawPatch(patchType, patchBytes)); err != nil {
 		errMsg = err.Error()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": errMsg})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": errMsg})
 		return
 	}
 	success = true
@@ -520,7 +520,7 @@ func (h *CRHandler) ListHistory(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -601,7 +601,7 @@ func (h *CRHandler) Delete(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -643,7 +643,7 @@ func (h *CRHandler) Delete(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Custom resource not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -666,7 +666,7 @@ func (h *CRHandler) Delete(c *gin.Context) {
 
 	if err := cs.K8sClient.Delete(ctx, cr, opts); err != nil {
 		errMsg = err.Error()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 

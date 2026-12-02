@@ -625,6 +625,9 @@ export interface Cluster {
   clusterAgent: boolean
   clusterAgentVersion?: string
   connected: boolean
+  impersonate?: boolean
+  impersonateUsernamePrefix?: string
+  impersonateGroupsPrefix?: string
   isDefault: boolean
   createdAt: string
   updatedAt: string

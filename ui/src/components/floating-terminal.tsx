@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { useTerminal } from '@/contexts/terminal-context'
 import { ChevronDown, ChevronUp, Maximize2, Minimize2, X } from 'lucide-react'
 
+import { useCluster } from '@/hooks/use-cluster'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -17,10 +18,14 @@ const DEFAULT_HEIGHT_VH = 40
 
 export function FloatingTerminal() {
   const { user, capabilities } = useAuth()
+  const { clusters, currentCluster } = useCluster()
   const { isOpen, isMinimized, closeTerminal, minimizeTerminal, openTerminal } =
     useTerminal()
   const isAdmin = user?.isAdmin() ?? false
-  const kubectlEnabled = capabilities.kubectlEnabled
+  const isImpersonating =
+    clusters.find((cluster) => cluster.name === currentCluster)?.impersonate ??
+    false
+  const kubectlEnabled = capabilities.kubectlEnabled && !isImpersonating
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [height, setHeight] = useState(
     () => (window.innerHeight * DEFAULT_HEIGHT_VH) / 100

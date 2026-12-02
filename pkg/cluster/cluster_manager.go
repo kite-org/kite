@@ -6,10 +6,12 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	expirable "github.com/hashicorp/golang-lru/v2/expirable"
 	"github.com/zxh326/kite/pkg/clusteragent"
 	"github.com/zxh326/kite/pkg/kube"
 	"github.com/zxh326/kite/pkg/model"
@@ -21,16 +23,31 @@ import (
 	"k8s.io/klog/v2"
 )
 
+const (
+	impersonatedClientCacheSize = 256
+	impersonatedClientCacheTTL  = 10 * time.Minute
+	kiteAuthenticatedGroup      = "kite:authenticated"
+)
+
+type impersonatedClientEntry struct {
+	k8sClient  *kube.K8sClient
+	promClient *prometheus.Client
+}
+
 type ClientSet struct {
-	Name       string
-	Version    string // Kubernetes version
-	K8sClient  *kube.K8sClient
-	PromClient *prometheus.Client
+	Name                      string
+	Version                   string // Kubernetes version
+	Impersonate               bool
+	ImpersonateUsernamePrefix string
+	ImpersonateGroupsPrefix   string
+	K8sClient                 *kube.K8sClient
+	PromClient                *prometheus.Client
 
 	DiscoveredPrometheusURL string
 	config                  string
 	prometheusURL           string
 	clusterAgentGeneration  uint64
+	impersonatedClients     *expirable.LRU[string, impersonatedClientEntry]
 }
 
 type ClusterManager struct {
@@ -69,12 +86,16 @@ func createClientSetFromConfig(name, content, prometheusURL string) (*ClientSet,
 }
 
 func newClientSet(name string, k8sConfig *rest.Config, prometheusURL string) (*ClientSet, error) {
+	return newClientSetWithOptions(name, k8sConfig, prometheusURL, kube.ClientOptions{})
+}
+
+func newClientSetWithOptions(name string, k8sConfig *rest.Config, prometheusURL string, opts kube.ClientOptions) (*ClientSet, error) {
 	cs := &ClientSet{
 		Name:          name,
 		prometheusURL: prometheusURL,
 	}
 	var err error
-	cs.K8sClient, err = kube.NewClient(k8sConfig)
+	cs.K8sClient, err = kube.NewClientWithOptions(k8sConfig, opts)
 	if err != nil {
 		klog.Warningf("Failed to create k8s client for cluster %s: %v", name, err)
 		return nil, err
@@ -124,6 +145,14 @@ func isClusterLocalURL(urlStr string) bool {
 }
 
 func createK8sProxyTransport(k8sConfig *rest.Config, prometheusURL string) (*k8sProxyTransport, error) {
+	transport, err := rest.TransportFor(k8sConfig)
+	if err != nil {
+		return nil, err
+	}
+	return createK8sProxyTransportWithRoundTripper(k8sConfig.Host, prometheusURL, transport)
+}
+
+func createK8sProxyTransportWithRoundTripper(apiServerURL, prometheusURL string, rt http.RoundTripper) (*k8sProxyTransport, error) {
 	parsedURL, err := url.Parse(prometheusURL)
 	if err != nil {
 		return nil, err
@@ -136,14 +165,9 @@ func createK8sProxyTransport(k8sConfig *rest.Config, prometheusURL string) (*k8s
 	svcName := parts[0]
 	namespace := parts[1]
 
-	transport, err := rest.TransportFor(k8sConfig)
-	if err != nil {
-		return nil, err
-	}
-
 	transportWrapper := &k8sProxyTransport{
-		transport:    transport,
-		apiServerURL: k8sConfig.Host,
+		transport:    rt,
+		apiServerURL: apiServerURL,
 		namespace:    namespace,
 		svcName:      svcName,
 		scheme:       parsedURL.Scheme,
@@ -416,6 +440,14 @@ func shouldUpdateCluster(cs *ClientSet, cluster *model.Cluster) bool {
 		return true
 	}
 
+	// impersonation settings change
+	if cs.Impersonate != cluster.Impersonate ||
+		cs.ImpersonateUsernamePrefix != cluster.ImpersonateUsernamePrefix ||
+		cs.ImpersonateGroupsPrefix != cluster.ImpersonateGroupsPrefix {
+		klog.Infof("Impersonation settings changed for cluster %s, updating", cluster.Name)
+		return true
+	}
+
 	// k8s version change
 	// TODO: Replace direct ClientSet.Discovery() call with a small DiscoveryInterface.
 	// current code depends on *kubernetes.Clientset, which is hard to mock in tests.
@@ -430,11 +462,156 @@ func shouldUpdateCluster(cs *ClientSet, cluster *model.Cluster) bool {
 	return false
 }
 
-func buildClientSet(cluster *model.Cluster) (*ClientSet, error) {
-	if cluster.InCluster {
-		return createClientSetInCluster(cluster.Name, cluster.PrometheusURL)
+func applyImpersonationConfig(cs *ClientSet, cluster *model.Cluster) {
+	if cs == nil || cluster == nil {
+		return
 	}
-	return createClientSetFromConfig(cluster.Name, string(cluster.Config), cluster.PrometheusURL)
+	cs.Impersonate = cluster.Impersonate
+	cs.ImpersonateUsernamePrefix = cluster.ImpersonateUsernamePrefix
+	cs.ImpersonateGroupsPrefix = cluster.ImpersonateGroupsPrefix
+	if cluster.Impersonate {
+		cs.impersonatedClients = expirable.NewLRU[string, impersonatedClientEntry](impersonatedClientCacheSize, nil, impersonatedClientCacheTTL)
+	}
+}
+
+func (cs *ClientSet) buildImpersonationConfig(user model.User) (rest.ImpersonationConfig, string, error) {
+	if user.Provider == model.AnonymousUser.Provider && user.Username == model.AnonymousUser.Username {
+		return rest.ImpersonationConfig{
+			UserName: "system:anonymous",
+			Groups:   []string{"system:unauthenticated"},
+		}, "anonymous", nil
+	}
+
+	rawUsername := strings.TrimSpace(user.Username)
+	if rawUsername == "" {
+		return rest.ImpersonationConfig{}, "", errors.New("impersonation requires a non-empty username")
+	}
+	impersonatedUsername := cs.ImpersonateUsernamePrefix + rawUsername
+	for _, name := range []string{rawUsername, impersonatedUsername} {
+		if err := model.ValidateImpersonationIdentity(name); err != nil {
+			return rest.ImpersonationConfig{}, "", err
+		}
+	}
+
+	seenGroups := make(map[string]struct{}, len(user.OIDCGroups)+1)
+	groups := make([]string, 0, len(user.OIDCGroups)+1)
+	seenGroups[kiteAuthenticatedGroup] = struct{}{}
+	groups = append(groups, kiteAuthenticatedGroup)
+	for _, rawGroup := range user.OIDCGroups {
+		trimmed := strings.TrimSpace(rawGroup)
+		if trimmed == "" {
+			continue
+		}
+		prefixed := cs.ImpersonateGroupsPrefix + trimmed
+		if model.ValidateImpersonationIdentity(trimmed) != nil || model.ValidateImpersonationIdentity(prefixed) != nil {
+			klog.Warningf("Skipping disallowed impersonation group %q for user %q on cluster %q", prefixed, user.Key(), cs.Name)
+			continue
+		}
+		if _, exists := seenGroups[prefixed]; exists {
+			continue
+		}
+		seenGroups[prefixed] = struct{}{}
+		groups = append(groups, prefixed)
+	}
+	sort.Strings(groups)
+
+	cacheKey := impersonatedUsername + "\x00" + strings.Join(groups, "\x00")
+	return rest.ImpersonationConfig{
+		UserName: impersonatedUsername,
+		Groups:   groups,
+	}, cacheKey, nil
+}
+
+func (cs *ClientSet) ForUser(user model.User) (*ClientSet, error) {
+	if cs == nil || !cs.Impersonate {
+		return cs, nil
+	}
+	if cs.K8sClient == nil {
+		return nil, errors.New("kubernetes client is not initialized")
+	}
+	impCfg, cacheKey, err := cs.buildImpersonationConfig(user)
+	if err != nil {
+		return nil, err
+	}
+
+	var entry impersonatedClientEntry
+	var found bool
+	if cs.impersonatedClients != nil {
+		entry, found = cs.impersonatedClients.Get(cacheKey)
+	}
+	if !found {
+		k8sClient, err := cs.K8sClient.ForImpersonation(impCfg.UserName, impCfg.Groups)
+		if err != nil {
+			return nil, err
+		}
+		promClient := cs.PromClient
+		promURL := cs.prometheusURL
+		if promURL == "" {
+			promURL = cs.DiscoveredPrometheusURL
+		}
+		if promURL != "" && isClusterLocalURL(promURL) {
+			proxyTransport, err := createK8sProxyTransportWithRoundTripper(k8sClient.Configuration.Host, promURL, k8sClient.HTTPTransport())
+			if err != nil {
+				return nil, err
+			}
+			promClient, err = prometheus.NewClientWithRoundTripper(promURL, proxyTransport)
+			if err != nil {
+				return nil, err
+			}
+		}
+		entry = impersonatedClientEntry{
+			k8sClient:  k8sClient,
+			promClient: promClient,
+		}
+		if cs.impersonatedClients != nil {
+			cs.impersonatedClients.Add(cacheKey, entry)
+		}
+	}
+
+	cloned := *cs
+	cloned.K8sClient = entry.k8sClient
+	cloned.PromClient = entry.promClient
+	return &cloned, nil
+}
+
+func buildClientSet(cluster *model.Cluster) (*ClientSet, error) {
+	if !cluster.Impersonate {
+		var cs *ClientSet
+		var err error
+		if cluster.InCluster {
+			cs, err = createClientSetInCluster(cluster.Name, cluster.PrometheusURL)
+		} else {
+			cs, err = createClientSetFromConfig(cluster.Name, string(cluster.Config), cluster.PrometheusURL)
+		}
+		if err != nil {
+			return nil, err
+		}
+		applyImpersonationConfig(cs, cluster)
+		return cs, nil
+	}
+
+	var restConfig *rest.Config
+	var err error
+	if cluster.InCluster {
+		restConfig, err = rest.InClusterConfig()
+	} else {
+		restConfig, err = clientcmd.RESTConfigFromKubeConfig([]byte(cluster.Config))
+		if err != nil {
+			klog.Warningf("Failed to create REST config for cluster %s: %v", cluster.Name, err)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	cs, err := newClientSetWithOptions(cluster.Name, restConfig, cluster.PrometheusURL, kube.ClientOptions{DisableCache: true})
+	if err != nil {
+		return nil, err
+	}
+	if !cluster.InCluster {
+		cs.config = string(cluster.Config)
+	}
+	applyImpersonationConfig(cs, cluster)
+	return cs, nil
 }
 
 func (cm *ClusterManager) buildClientSet(cluster *model.Cluster) (*ClientSet, error) {
@@ -445,11 +622,12 @@ func (cm *ClusterManager) buildClientSet(cluster *model.Cluster) (*ClientSet, er
 	if err != nil {
 		return nil, err
 	}
-	clientSet, err := newClientSet(cluster.Name, config, cluster.PrometheusURL)
+	clientSet, err := newClientSetWithOptions(cluster.Name, config, cluster.PrometheusURL, kube.ClientOptions{DisableCache: cluster.Impersonate})
 	if err != nil {
 		return nil, err
 	}
 	clientSet.clusterAgentGeneration = generation
+	applyImpersonationConfig(clientSet, cluster)
 	return clientSet, nil
 }
 

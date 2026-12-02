@@ -20,6 +20,9 @@ export interface ClusterCreateRequest {
   prometheusURL?: string
   inCluster?: boolean
   clusterAgent?: boolean
+  impersonate?: boolean
+  impersonateUsernamePrefix?: string
+  impersonateGroupsPrefix?: string
   isDefault?: boolean
 }
 

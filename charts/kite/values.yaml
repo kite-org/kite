@@ -185,6 +185,9 @@ config:
   #     default: true
   #   - name: in-cluster
   #     inCluster: true
+  #     impersonate: false
+  #     impersonateUsernamePrefix: "" # e.g. "oidc:"
+  #     impersonateGroupsPrefix: ""   # e.g. "oidc:"
   #
   # OAuth provider configurations
   # oauth:

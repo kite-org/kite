@@ -5,5 +5,6 @@ Kite offers a variety of configuration options to adapt to your specific Kuberne
 - [User Management and Account Security](./user-management)
 - [OAuth Setup](./oauth-setup)
 - [Authorization](./rbac-config)
+- [Kubernetes Impersonation](./impersonation)
 - [Monitoring](./prometheus-setup)
 - [Chart Configuration](./chart-values)

@@ -2,6 +2,7 @@ package resources
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/cluster"
@@ -40,6 +41,7 @@ import (
 	storagev1beta1 "k8s.io/api/storage/v1beta1"
 	storagemigrationv1beta1 "k8s.io/api/storagemigration/v1beta1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
@@ -325,6 +327,13 @@ func GetResource(c *gin.Context, resource, namespace, name string) (interface{},
 		return cr, nil
 	}
 	return handler.GetResource(c, namespace, name)
+}
+
+func k8sErrorStatus(err error) int {
+	if apierrors.IsForbidden(err) {
+		return http.StatusForbidden
+	}
+	return http.StatusInternalServerError
 }
 
 func GetHandler(resource string) (resourceHandler, error) {

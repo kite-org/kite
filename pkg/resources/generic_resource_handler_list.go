@@ -79,7 +79,7 @@ func (h *GenericResourceHandler[T, V]) list(c *gin.Context) (V, error) {
 			_ = meta.SetList(objectList, []runtime.Object{})
 			return objectList, nil
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return zero, err
 	}
 
