@@ -72,7 +72,7 @@ desktop-build: ## Build macOS, Windows and Linux desktop packages into bin/deskt
 	cd "bin/desktop/windows-$(DESKTOP_WINDOWS_ARCH)" && zip -q -T "kite-$(DESKTOP_VERSION)-windows-$(DESKTOP_WINDOWS_ARCH).zip" Kite.exe ghostty-vt.dll && rm -f Kite.exe ghostty-vt.dll
 	@for dir in "bin/desktop/darwin-$(DESKTOP_MAC_ARCH)" "bin/desktop/windows-$(DESKTOP_WINDOWS_ARCH)"; do \
 		mkdir -p "$$dir/.updates"; \
-		for file in "$$dir"/update-*.json "$$dir"/*.tar.gz "$$dir"/*.delta "$$dir"/install.sh "$$dir"/install.ps1; do \
+		for file in "$$dir"/update-*.json "$$dir"/*.tar.gz "$$dir"/install.sh "$$dir"/install.ps1; do \
 			if [ -f "$$file" ]; then mv "$$file" "$$dir/.updates/"; fi; \
 		done; \
 	done
