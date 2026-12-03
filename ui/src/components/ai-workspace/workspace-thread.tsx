@@ -493,7 +493,7 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
                 className="h-7 w-7 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                 title={t(
                   'aiWorkspace.attachFile',
-                  'Attach YAML, log, or image'
+                  'Attach YAML, log, or text file'
                 )}
               >
                 <Paperclip className="h-3.5 w-3.5" />

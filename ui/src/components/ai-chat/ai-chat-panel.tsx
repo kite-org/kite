@@ -16,13 +16,7 @@ import {
 } from '@/components/ai-workspace/ai-runtime-provider'
 import { WorkspaceThread } from '@/components/ai-workspace/workspace-thread'
 
-function FloatingChatInner({
-  standalone,
-  onClose,
-}: {
-  standalone: boolean
-  onClose: () => void
-}) {
+function FloatingChatInner({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { closeChat } = useAIChatContext()
@@ -61,23 +55,21 @@ function FloatingChatInner({
             </TooltipContent>
           </Tooltip>
 
-          {!standalone && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={openWorkspace}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top">
-                {t('aiWorkspace.openWorkspace', 'Open full AI Workspace')}
-              </TooltipContent>
-            </Tooltip>
-          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={openWorkspace}
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              {t('aiWorkspace.openWorkspace', 'Open full AI Workspace')}
+            </TooltipContent>
+          </Tooltip>
 
           <Separator orientation="vertical" className="mx-0.5 h-4" />
 
@@ -87,7 +79,7 @@ function FloatingChatInner({
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 hover:bg-destructive hover:text-destructive-foreground"
-                onClick={standalone ? onClose : closeChat}
+                onClick={onClose}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -104,18 +96,10 @@ function FloatingChatInner({
   )
 }
 
-export function AIChatPanel({
-  standalone = false,
-  sessionId = '',
-  onClose,
-}: {
-  standalone?: boolean
-  sessionId?: string
-  onClose: () => void
-}) {
+export function AIChatPanel({ onClose }: { onClose: () => void }) {
   return (
-    <KiteAIRuntimeProvider initialThreadId={sessionId || undefined}>
-      <FloatingChatInner standalone={standalone} onClose={onClose} />
+    <KiteAIRuntimeProvider>
+      <FloatingChatInner onClose={onClose} />
     </KiteAIRuntimeProvider>
   )
 }

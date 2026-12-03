@@ -1236,7 +1236,7 @@
     "effortLow": "低",
     "effortMedium": "中",
     "effortHigh": "高",
-    "attachFile": "附加 YAML、日志或图片",
+    "attachFile": "附加 YAML、日志或文本文件",
     "runningSteps": "正在执行 {{count}} 个诊断步骤...",
     "completedSteps": "已完成 {{count}} 个诊断步骤"
   },

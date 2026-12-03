@@ -7,7 +7,7 @@ import {
 } from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
 import { useAuth } from '@/contexts/auth-context'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 
 import { useIsMobile } from '@/hooks/use-mobile'
 import { AIChatPanel } from '@/components/ai-chat/ai-chat-panel'
@@ -20,30 +20,13 @@ const DEFAULT_WIDTH = 420
 const DESKTOP_MARGIN = 16
 const MOBILE_DEFAULT_HEIGHT_RATIO = 0.62
 
-export function StandaloneAIChatbox() {
-  const [searchParams] = useSearchParams()
-  return (
-    <AIChatbox
-      standalone
-      sessionId={searchParams.get('sessionId')?.trim() || ''}
-    />
-  )
-}
-
-export function AIChatbox({
-  standalone = false,
-  sessionId = '',
-}: {
-  standalone?: boolean
-  sessionId?: string
-}) {
+export function AIChatbox() {
   const isMobile = useIsMobile()
   const { isOpen, openChat, closeChat } = useAIChatContext()
   const { capabilities } = useAuth()
   const aiEnabled = capabilities.aiEnabled
   const { pathname } = useLocation()
-  const shouldShowAIChatbox =
-    standalone || !/^\/(settings|workspace)\/?$/.test(pathname)
+  const shouldShowAIChatbox = !/^\/(settings|workspace)\/?$/.test(pathname)
 
   const [height, setHeight] = useState(() =>
     Math.round(
@@ -173,39 +156,30 @@ export function AIChatbox({
     widthDragging.current = false
   }, [])
 
-  if (!shouldShowAIChatbox) return null
-  if (!aiEnabled) return null
+  if (!shouldShowAIChatbox || !aiEnabled) return null
 
-  if (!standalone && !isOpen) {
+  if (!isOpen) {
     return <AIChatTrigger onOpen={openChat} />
   }
 
   return (
     <div
-      className={
-        standalone
-          ? 'fixed inset-0 z-50 flex flex-col bg-background'
-          : `fixed z-50 flex flex-col border bg-background shadow-2xl ${
-              isMobile
-                ? 'left-2 right-2 rounded-lg'
-                : 'bottom-4 right-4 rounded-lg'
-            }`
-      }
+      className={`fixed z-50 flex flex-col border bg-background shadow-2xl ${
+        isMobile ? 'left-2 right-2 rounded-lg' : 'bottom-4 right-4 rounded-lg'
+      }`}
       style={
-        standalone
-          ? undefined
-          : isMobile
-            ? {
-                bottom: `calc(env(safe-area-inset-bottom, 0px) + 0.5rem)`,
-                height: `${MOBILE_DEFAULT_HEIGHT_RATIO * 100}%`,
-              }
-            : {
-                width: desktopWidth,
-                height: desktopHeight,
-              }
+        isMobile
+          ? {
+              bottom: `calc(env(safe-area-inset-bottom, 0px) + 0.5rem)`,
+              height: `${MOBILE_DEFAULT_HEIGHT_RATIO * 100}%`,
+            }
+          : {
+              width: desktopWidth,
+              height: desktopHeight,
+            }
       }
     >
-      {!isMobile && !standalone && (
+      {!isMobile && (
         <div
           className="absolute -top-1 left-4 right-4 z-10 h-2 cursor-ns-resize"
           onPointerDown={onPointerDown}
@@ -213,7 +187,7 @@ export function AIChatbox({
           onPointerUp={onPointerUp}
         />
       )}
-      {!isMobile && !standalone && (
+      {!isMobile && (
         <div
           className="absolute -left-1 top-11 bottom-0 z-10 w-2 cursor-ew-resize"
           onPointerDown={onWidthPointerDown}
@@ -222,11 +196,7 @@ export function AIChatbox({
         />
       )}
 
-      <AIChatPanel
-        standalone={standalone}
-        sessionId={sessionId}
-        onClose={standalone ? () => window.close() : closeChat}
-      />
+      <AIChatPanel onClose={closeChat} />
     </div>
   )
 }

@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	AIModeReadOnly  = "readonly"
-	AIModeReadWrite = "readwrite"
+	AIModeReadOnly           = "readonly"
+	AIModeReadWrite          = "readwrite"
+	maxAIThreadMessagesBytes = 10 << 20 // 10 MiB
 )
 
 func normalizeAIMode(mode string) string {
@@ -109,6 +110,10 @@ func HandleCreateThread(c *gin.Context) {
 
 	var req threadUpsertRequest
 	_ = c.ShouldBindJSON(&req)
+	if len(req.Messages) > maxAIThreadMessagesBytes {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "Thread messages payload exceeds maximum allowed size"})
+		return
+	}
 
 	id := strings.TrimSpace(req.ID)
 	if id == "" {
@@ -184,6 +189,10 @@ func HandleUpdateThread(c *gin.Context) {
 	var req threadUpsertRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Invalid request: %v", err)})
+		return
+	}
+	if len(req.Messages) > maxAIThreadMessagesBytes {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "Thread messages payload exceeds maximum allowed size"})
 		return
 	}
 
