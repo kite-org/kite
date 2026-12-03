@@ -43,6 +43,10 @@ func (h *KubectlTerminalHandler) HandleKubectlTerminalWebSocket(c *gin.Context) 
 			ws.SendErrorMessage("kubectl terminal is only available to admin users")
 			return
 		}
+		if cs.Impersonate {
+			ws.SendErrorMessage("kubectl terminal is disabled when Kubernetes impersonation is enabled")
+			return
+		}
 
 		setting, err := model.GetGeneralSetting()
 		if err != nil {

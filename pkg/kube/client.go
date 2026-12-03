@@ -3,12 +3,15 @@ package kube
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	goruntime "runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-logr/logr"
+	"github.com/zxh326/kite/pkg/clusteragent"
 	"github.com/zxh326/kite/pkg/version"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -19,6 +22,8 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	toolscache "k8s.io/client-go/tools/cache"
+	"k8s.io/client-go/transport"
+	"k8s.io/client-go/util/flowcontrol"
 	"k8s.io/klog/v2"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 
@@ -129,6 +134,11 @@ func (l controllerRuntimeLogSink) WithCallDepth(depth int) logr.LogSink {
 	return l
 }
 
+// ClientOptions configures optional K8sClient initialization behavior.
+type ClientOptions struct {
+	DisableCache bool
+}
+
 // K8sClient holds the Kubernetes client instances
 type K8sClient struct {
 	client.Client
@@ -137,11 +147,49 @@ type K8sClient struct {
 	MetricsClient *metricsclient.Clientset
 	CacheEnabled  bool // true when using controller-runtime informer cache
 
-	cancel context.CancelFunc
+	baseTransport http.RoundTripper
+	httpTransport http.RoundTripper
+	cancel        context.CancelFunc
+}
+
+// impersonationRoundTripper replaces any Impersonate-* headers already on the
+// request with Kite's identity, so caller-supplied headers can never be forwarded
+// and the Cluster Agent transport can trust what remains.
+type impersonationRoundTripper struct {
+	userName string
+	groups   []string
+	next     http.RoundTripper
+}
+
+func (t *impersonationRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(clusteragent.WithTrustedImpersonation(req.Context()))
+	for name := range req.Header {
+		if strings.HasPrefix(strings.ToLower(name), "impersonate-") {
+			req.Header.Del(name)
+		}
+	}
+	req.Header.Set(transport.ImpersonateUserHeader, t.userName)
+	for _, group := range t.groups {
+		req.Header.Add(transport.ImpersonateGroupHeader, group)
+	}
+	return t.next.RoundTrip(req)
+}
+
+// HTTPTransport returns the impersonating RoundTripper of a client derived by ForImpersonation.
+func (c *K8sClient) HTTPTransport() http.RoundTripper {
+	if c == nil {
+		return nil
+	}
+	return c.httpTransport
 }
 
 // NewClient creates a K8sClient from a rest.Config
 func NewClient(config *rest.Config) (*K8sClient, error) {
+	return NewClientWithOptions(config, ClientOptions{})
+}
+
+// NewClientWithOptions creates a K8sClient from a rest.Config and ClientOptions.
+func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, error) {
 	config.UserAgent = fmt.Sprintf("kite/%s (%s/%s)", version.Version, goruntime.GOOS, goruntime.GOARCH)
 
 	// Tune QPS/Burst so the initial cache sync LIST on large/remote clusters is
@@ -155,6 +203,13 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 		config.Burst = kubeAPIBurst()
 	}
 
+	baseCfg := rest.CopyConfig(config)
+	baseCfg.Impersonate = rest.ImpersonationConfig{}
+	baseTransport, err := rest.TransportFor(baseCfg)
+	if err != nil {
+		return nil, err
+	}
+
 	clientset, err := kubernetes.NewForConfig(config)
 	if err != nil {
 		return nil, err
@@ -166,7 +221,7 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	cacheEnabled := os.Getenv("DISABLE_CACHE") != "true"
+	cacheEnabled := !opts.DisableCache && os.Getenv("DISABLE_CACHE") != "true"
 
 	var c client.Client
 	if !cacheEnabled {
@@ -227,7 +282,74 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 		Configuration: config,
 		MetricsClient: metricsClient,
 		CacheEnabled:  cacheEnabled,
+		baseTransport: baseTransport,
 		cancel:        cancel,
+	}, nil
+}
+
+// ForImpersonation derives an uncached K8sClient that reuses the underlying
+// HTTP transport and RESTMapper while impersonating the given Kubernetes user.
+func (c *K8sClient) ForImpersonation(userName string, groups []string) (*K8sClient, error) {
+	if c == nil || c.Configuration == nil || c.baseTransport == nil {
+		return nil, fmt.Errorf("kubernetes client is not initialized")
+	}
+
+	// Impersonation is applied by WrapTransport rather than rest.Config.Impersonate:
+	// client-go's impersonating RoundTripper passes requests through untouched when
+	// they already carry an Impersonate-User header.
+	impCfg := rest.CopyConfig(c.Configuration)
+	impCfg.Impersonate = rest.ImpersonationConfig{}
+	originalWrap := impCfg.WrapTransport
+	impCfg.WrapTransport = func(next http.RoundTripper) http.RoundTripper {
+		if originalWrap != nil {
+			next = originalWrap(next)
+		}
+		return &impersonationRoundTripper{userName: userName, groups: groups, next: next}
+	}
+	if impCfg.QPS == 0 {
+		impCfg.QPS = kubeAPIQPS()
+	}
+	if impCfg.Burst == 0 {
+		impCfg.Burst = kubeAPIBurst()
+	}
+	impCfg.RateLimiter = flowcontrol.NewTokenBucketRateLimiter(impCfg.QPS, impCfg.Burst)
+
+	rt := &impersonationRoundTripper{userName: userName, groups: groups, next: c.baseTransport}
+	httpClient := &http.Client{
+		Transport: rt,
+		Timeout:   impCfg.Timeout,
+	}
+
+	clientset, err := kubernetes.NewForConfigAndClient(impCfg, httpClient)
+	if err != nil {
+		return nil, err
+	}
+
+	metricsClient, err := metricsclient.NewForConfigAndClient(impCfg, httpClient)
+	if err != nil {
+		klog.Warningf("failed to create impersonated metrics client: %v", err)
+	}
+
+	clientOpts := client.Options{
+		Scheme:     runtimeScheme,
+		HTTPClient: httpClient,
+	}
+	if c.Client != nil {
+		clientOpts.Mapper = c.RESTMapper()
+	}
+	runtimeClient, err := client.New(impCfg, clientOpts)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create impersonated client: %w", err)
+	}
+
+	return &K8sClient{
+		Client:        runtimeClient,
+		ClientSet:     clientset,
+		Configuration: impCfg,
+		MetricsClient: metricsClient,
+		CacheEnabled:  false,
+		httpTransport: rt,
+		cancel:        func() {},
 	}, nil
 }
 

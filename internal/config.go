@@ -34,12 +34,15 @@ type SuperUserConfig struct {
 }
 
 type ClusterConfig struct {
-	Name          string `yaml:"name"`
-	Description   string `yaml:"description"`
-	Config        string `yaml:"config"`
-	PrometheusURL string `yaml:"prometheusURL"`
-	InCluster     bool   `yaml:"inCluster"`
-	Default       bool   `yaml:"default"`
+	Name                      string `yaml:"name"`
+	Description               string `yaml:"description"`
+	Config                    string `yaml:"config"`
+	PrometheusURL             string `yaml:"prometheusURL"`
+	InCluster                 bool   `yaml:"inCluster"`
+	Impersonate               bool   `yaml:"impersonate"`
+	ImpersonateUsernamePrefix string `yaml:"impersonateUsernamePrefix"`
+	ImpersonateGroupsPrefix   string `yaml:"impersonateGroupsPrefix"`
+	Default                   bool   `yaml:"default"`
 }
 
 type OAuthConfig struct {
@@ -269,14 +272,22 @@ func applyClusters(clusters []ClusterConfig) error {
 		}
 
 		for _, c := range clusters {
+			usernamePrefix := strings.TrimSpace(c.ImpersonateUsernamePrefix)
+			groupsPrefix := strings.TrimSpace(c.ImpersonateGroupsPrefix)
+			if err := model.ValidateImpersonationPrefixes(usernamePrefix, groupsPrefix); err != nil {
+				return fmt.Errorf("cluster %q: %w", c.Name, err)
+			}
 			cluster := &model.Cluster{
-				Name:          c.Name,
-				Description:   c.Description,
-				Config:        model.SecretString(c.Config),
-				PrometheusURL: c.PrometheusURL,
-				InCluster:     c.InCluster,
-				IsDefault:     c.Default,
-				Enable:        true,
+				Name:                      c.Name,
+				Description:               c.Description,
+				Config:                    model.SecretString(c.Config),
+				PrometheusURL:             c.PrometheusURL,
+				InCluster:                 c.InCluster,
+				Impersonate:               c.Impersonate,
+				ImpersonateUsernamePrefix: usernamePrefix,
+				ImpersonateGroupsPrefix:   groupsPrefix,
+				IsDefault:                 c.Default,
+				Enable:                    true,
 			}
 			if err := tx.Create(cluster).Error; err != nil {
 				return err

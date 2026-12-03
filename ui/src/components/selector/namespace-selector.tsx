@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { NamespaceSelectorProps } from '@kite-dev/plugin-sdk/ui'
-import { Namespace } from 'kubernetes-types/core/v1'
-import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
+import { Check, ChevronsUpDown, Loader2, Plus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 import { useResources } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -21,6 +21,8 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 
+const NAMESPACE_NAME_RE = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/
+
 export function NamespaceSelector({
   value,
   onChange,
@@ -30,21 +32,40 @@ export function NamespaceSelector({
   multiple = false,
   modal = false,
 }: NamespaceSelectorProps) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const { data, isLoading } = useResources('namespaces')
+  const [search, setSearch] = useState('')
+  const { data, isLoading, isError } = useResources('namespaces')
   const selectedNamespaces = useMemo(() => {
     if (!value || value === '_all') return []
     return value.split(',').filter(Boolean)
   }, [value])
 
-  const sortedNamespaces = useMemo(() => {
-    if (!data) return []
-    return [...data].sort((a, b) => {
-      const nameA = a.metadata?.name?.toLowerCase() || ''
-      const nameB = b.metadata?.name?.toLowerCase() || ''
-      return nameA.localeCompare(nameB)
-    })
-  }, [data])
+  const sortedNamespaceNames = useMemo(() => {
+    const names = new Set<string>()
+    if (!isError) {
+      for (const ns of data ?? []) {
+        const name = ns.metadata?.name
+        if (name) names.add(name)
+      }
+    }
+    for (const name of selectedNamespaces) {
+      names.add(name)
+    }
+    return Array.from(names).sort((a, b) =>
+      a.toLowerCase().localeCompare(b.toLowerCase())
+    )
+  }, [data, isError, selectedNamespaces])
+
+  const allowManualInput =
+    isError || (!isLoading && (!data || data.length === 0))
+  const trimmedSearch = search.trim()
+  const isSearchValidNamespace = NAMESPACE_NAME_RE.test(trimmedSearch)
+  const canUseCustomNamespace =
+    allowManualInput &&
+    trimmedSearch !== '' &&
+    isSearchValidNamespace &&
+    !sortedNamespaceNames.includes(trimmedSearch)
 
   const triggerLabel =
     value === '_all'
@@ -53,8 +74,16 @@ export function NamespaceSelector({
         ? `${selectedNamespaces.length} Namespaces`
         : value || `Select namespace${multiple ? 's' : ''}...`
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (!nextOpen) {
+      setSearch('')
+    }
+  }
+
   const selectNamespace = (namespace: string) => {
     onChange(namespace)
+    setSearch('')
     setOpen(false)
   }
 
@@ -74,6 +103,7 @@ export function NamespaceSelector({
   const handleNamespaceSelect = (namespace: string) => {
     if (multiple && selectedNamespaces.length >= 2) {
       toggleNamespace(namespace)
+      setSearch('')
       return
     }
 
@@ -81,7 +111,7 @@ export function NamespaceSelector({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal={modal}>
+    <Popover open={open} onOpenChange={handleOpenChange} modal={modal}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -103,7 +133,19 @@ export function NamespaceSelector({
         align="start"
       >
         <Command>
-          <CommandInput placeholder="Search..." className="h-9" />
+          <CommandInput
+            value={search}
+            onValueChange={setSearch}
+            placeholder={
+              allowManualInput
+                ? t(
+                    'namespaceSelector.enterPlaceholder',
+                    'Enter namespace name...'
+                  )
+                : t('namespaceSelector.searchPlaceholder', 'Search...')
+            }
+            className="h-9"
+          />
           <CommandList className="max-h-[min(50dvh,300px)] overflow-x-hidden overflow-y-auto overscroll-contain">
             {isLoading ? (
               <div className="flex items-center justify-center p-6 text-sm">
@@ -112,13 +154,21 @@ export function NamespaceSelector({
               </div>
             ) : (
               <>
-                <CommandEmpty>No results.</CommandEmpty>
+                <CommandEmpty>
+                  {allowManualInput && trimmedSearch && !isSearchValidNamespace
+                    ? t(
+                        'namespaceSelector.invalidName',
+                        "Use lowercase letters, numbers, and '-' only."
+                      )
+                    : 'No results.'}
+                </CommandEmpty>
                 <CommandGroup>
                   {showAll && (
                     <CommandItem
                       value="_all"
                       onSelect={() => {
                         onChange('_all')
+                        setSearch('')
                         setOpen(false)
                       }}
                     >
@@ -132,8 +182,7 @@ export function NamespaceSelector({
                     </CommandItem>
                   )}
 
-                  {sortedNamespaces.map((ns: Namespace) => {
-                    const name = ns.metadata?.name || ''
+                  {sortedNamespaceNames.map((name) => {
                     const selected = multiple
                       ? selectedNamespaces.includes(name)
                       : value === name
@@ -169,6 +218,26 @@ export function NamespaceSelector({
                       </CommandItem>
                     )
                   })}
+
+                  {canUseCustomNamespace && (
+                    <CommandItem
+                      key={`custom:${trimmedSearch}`}
+                      value={trimmedSearch}
+                      onSelect={() => handleNamespaceSelect(trimmedSearch)}
+                      className="flex items-center"
+                    >
+                      <Plus className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span
+                        className="truncate flex-1 min-w-0"
+                        title={trimmedSearch}
+                      >
+                        {t('namespaceSelector.useCustom', {
+                          defaultValue: 'Use namespace "{{name}}"',
+                          name: trimmedSearch,
+                        })}
+                      </span>
+                    </CommandItem>
+                  )}
                 </CommandGroup>
               </>
             )}

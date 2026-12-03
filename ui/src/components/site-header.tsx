@@ -6,6 +6,7 @@ import { Plus, Settings, TerminalSquare } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { useCluster } from '@/hooks/use-cluster'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -23,10 +24,14 @@ export function SiteHeader() {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const { user, capabilities } = useAuth()
+  const { clusters, currentCluster } = useCluster()
   const { toggleTerminal, isOpen } = useTerminal()
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const isAdmin = user?.isAdmin() ?? false
-  const kubectlEnabled = capabilities.kubectlEnabled
+  const isImpersonating =
+    clusters.find((cluster) => cluster.name === currentCluster)?.impersonate ??
+    false
+  const kubectlEnabled = capabilities.kubectlEnabled && !isImpersonating
 
   return (
     <>

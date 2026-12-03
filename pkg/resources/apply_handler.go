@@ -170,13 +170,14 @@ func (h *ResourceApplyHandler) ApplyResource(c *gin.Context) {
 		})
 
 		if err != nil {
+			status := k8sErrorStatus(err)
 			switch operation {
 			case "create":
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create resource: " + err.Error()})
+				c.JSON(status, gin.H{"error": "Failed to create resource: " + err.Error()})
 			case "update":
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update resource: " + err.Error()})
+				c.JSON(status, gin.H{"error": "Failed to update resource: " + err.Error()})
 			default:
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get resource: " + err.Error()})
+				c.JSON(status, gin.H{"error": "Failed to get resource: " + err.Error()})
 			}
 			return
 		}

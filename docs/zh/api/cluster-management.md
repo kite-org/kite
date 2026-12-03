@@ -28,6 +28,9 @@ curl \
     "description": "staging cluster",
     "enabled": true,
     "inCluster": false,
+    "impersonate": false,
+    "impersonateUsernamePrefix": "",
+    "impersonateGroupsPrefix": "",
     "isDefault": true,
     "prometheusURL": "http://prometheus.monitoring.svc:9090",
     "config": "",
@@ -52,6 +55,9 @@ Content-Type: application/json
   "config": "<kubeconfig-yaml>",
   "prometheusURL": "http://prometheus.monitoring.svc:9090",
   "inCluster": false,
+  "impersonate": false,
+  "impersonateUsernamePrefix": "",
+  "impersonateGroupsPrefix": "",
   "isDefault": true
 }
 ```
@@ -127,6 +133,7 @@ curl \
 
 - 更新时 `config` 是可选的，不传就会保留现有 kubeconfig。
 - 如果传了新的非空 `name`，集群名称会被更新。
+- 创建和更新时也可传入 `impersonate`、`impersonateUsernamePrefix` 与 `impersonateGroupsPrefix`（详见 [Kubernetes 身份模拟](../config/impersonation)）。
 
 ## 删除集群
 

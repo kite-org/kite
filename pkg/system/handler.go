@@ -11,6 +11,7 @@ import (
 	"github.com/zxh326/kite/pkg/utils"
 	"golang.org/x/sync/errgroup"
 	v1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
 type OverviewData struct {
@@ -64,6 +65,9 @@ func GetOverview(c *gin.Context) {
 	g.Go(func() error {
 		var nodes v1.NodeList
 		if err := cs.K8sClient.List(gctx, &nodes); err != nil {
+			if cs.Impersonate && apierrors.IsForbidden(err) {
+				return nil
+			}
 			return err
 		}
 		nm.total = len(nodes.Items)
@@ -87,6 +91,9 @@ func GetOverview(c *gin.Context) {
 	g.Go(func() error {
 		var pods v1.PodList
 		if err := cs.K8sClient.List(gctx, &pods); err != nil {
+			if cs.Impersonate && apierrors.IsForbidden(err) {
+				return nil
+			}
 			return err
 		}
 		pm.total = len(pods.Items)
@@ -121,6 +128,9 @@ func GetOverview(c *gin.Context) {
 	g.Go(func() error {
 		var namespaces v1.NamespaceList
 		if err := cs.K8sClient.List(gctx, &namespaces); err != nil {
+			if cs.Impersonate && apierrors.IsForbidden(err) {
+				return nil
+			}
 			return err
 		}
 		nsCount = len(namespaces.Items)
@@ -131,6 +141,9 @@ func GetOverview(c *gin.Context) {
 	g.Go(func() error {
 		var services v1.ServiceList
 		if err := cs.K8sClient.List(gctx, &services); err != nil {
+			if cs.Impersonate && apierrors.IsForbidden(err) {
+				return nil
+			}
 			return err
 		}
 		svcCount = len(services.Items)

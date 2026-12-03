@@ -234,14 +234,17 @@ config:
 
 ### 集群配置
 
-| 字段            | 类型    | 描述                    | 必填   |
-| --------------- | ------- | ----------------------- | ------ |
-| `name`          | string  | 唯一集群名称            | 是     |
-| `description`   | string  | 集群描述                | 否     |
-| `config`        | string  | Kubeconfig YAML 内容    | 否 *   |
-| `prometheusURL` | string  | Prometheus 端点 URL     | 否     |
-| `inCluster`     | boolean | 使用集群内服务账号      | 否     |
-| `default`       | boolean | 设为默认集群            | 否     |
+| 字段                        | 类型    | 描述                                                                   | 必填 |
+| --------------------------- | ------- | ---------------------------------------------------------------------- | ---- |
+| `name`                      | string  | 唯一集群名称                                                           | 是   |
+| `description`               | string  | 集群描述                                                               | 否   |
+| `config`                    | string  | Kubeconfig YAML 内容                                                   | 否 * |
+| `prometheusURL`             | string  | Prometheus 端点 URL                                                    | 否   |
+| `inCluster`                 | boolean | 使用集群内服务账号                                                     | 否   |
+| `impersonate`               | boolean | 启用 [Kubernetes 身份模拟](./impersonation)（默认 `false`）            | 否   |
+| `impersonateUsernamePrefix` | string  | `Impersonate-User` 用户名前缀（可选，如 `oidc:`）                      | 否   |
+| `impersonateGroupsPrefix`   | string  | `Impersonate-Group` 用户组前缀（可选，如 `oidc:`）                     | 否   |
+| `default`                   | boolean | 设为默认集群                                                           | 否   |
 
 \* 必须提供 `config` 或 `inCluster: true`。
 
