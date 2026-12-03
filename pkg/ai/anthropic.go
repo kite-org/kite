@@ -18,7 +18,7 @@ func (p *anthropicProvider) Stream(
 	request providerRequest,
 	sendEvent func(AgentEvent),
 ) (AgentMessage, error) {
-	stream := p.client.Messages.NewStreaming(ctx, anthropic.MessageNewParams{
+	params := anthropic.MessageNewParams{
 		Model:     request.Model,
 		Messages:  toAnthropicMessages(request.Messages),
 		System:    []anthropic.TextBlockParam{{Text: request.SystemPrompt}},
@@ -27,7 +27,13 @@ func (p *anthropicProvider) Stream(
 		ToolChoice: anthropic.ToolChoiceUnionParam{
 			OfAuto: &anthropic.ToolChoiceAutoParam{},
 		},
-	})
+	}
+	if effort := normalizeEffort(request.Effort); effort != "" {
+		params.OutputConfig = anthropic.OutputConfigParam{
+			Effort: anthropic.OutputConfigEffort(effort),
+		}
+	}
+	stream := p.client.Messages.NewStreaming(ctx, params)
 	return consumeAnthropicStreamingResponse(stream, sendEvent)
 }
 
@@ -46,7 +52,11 @@ func toAnthropicMessages(messages []AgentMessage) []anthropic.MessageParam {
 			case contentBlockRedactedThinking:
 				blocks = append(blocks, anthropic.NewRedactedThinkingBlock(block.Data))
 			case contentBlockToolCall:
-				blocks = append(blocks, anthropic.NewToolUseBlock(block.ToolCallID, block.Arguments, block.ToolName))
+				args := block.Arguments
+				if args == nil {
+					args = map[string]interface{}{}
+				}
+				blocks = append(blocks, anthropic.NewToolUseBlock(block.ToolCallID, args, block.ToolName))
 			case contentBlockToolResult:
 				blocks = append(blocks, anthropic.NewToolResultBlock(block.ToolCallID, block.Text, block.IsError))
 			}

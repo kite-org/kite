@@ -14,7 +14,8 @@ type agentToolDefinition struct {
 	Required    []string
 }
 
-func toolDefinitions(cs *cluster.ClientSet) []agentToolDefinition {
+func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinition {
+	readOnly := len(mode) > 0 && normalizeAIMode(mode[0]) == AIModeReadOnly
 	tools := []agentToolDefinition{
 		{
 			Name:        requestChoiceTool,
@@ -294,6 +295,17 @@ func toolDefinitions(cs *cluster.ClientSet) []agentToolDefinition {
 			},
 			Required: []string{"query"},
 		})
+	}
+
+	if readOnly {
+		filtered := make([]agentToolDefinition, 0, len(tools))
+		for _, tool := range tools {
+			if MutationTools[tool.Name] {
+				continue
+			}
+			filtered = append(filtered, tool)
+		}
+		return filtered
 	}
 
 	return tools

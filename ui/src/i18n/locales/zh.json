@@ -449,6 +449,7 @@
   },
   "nav": {
     "overview": "概览",
+    "aiWorkspace": "AI 工作台",
     "workloads": "工作负载",
     "pods": "Pods",
     "deployments": "Deployments",
@@ -863,6 +864,7 @@
     "tabs": {
       "clusters": "集群",
       "general": "通用",
+      "ai": "AI",
       "oauth": "认证",
       "rbac": "RBAC",
       "users": "用户",
@@ -1247,6 +1249,58 @@
     "forceDelete": "强制删除（Grace Period 设为 0）",
     "finalizerNote": "如果存在 Finalizer，资源 3 秒内未删除时将自动清理 Finalizer",
     "deleting": "删除中..."
+  },
+  "aiManagement": {
+    "form": {
+      "provider": "模型提供方"
+    },
+    "messages": {
+      "updated": "AI 设置已更新"
+    }
+  },
+  "aiWorkspace": {
+    "title": "AI 工作台",
+    "newThread": "新建会话",
+    "openWorkspace": "打开完整 AI 工作台",
+    "toggleSidebar": "切换会话列表",
+    "inspectorTitle": "K8s 检查器",
+    "emptyThreads": "暂无排查记录，新建会话以开始诊断集群问题。",
+    "welcomeTitle": "Kite AI 工作台",
+    "welcomeSubtitle": "排查异常 Pod、查看集群事件与监控指标，并在应用变更前审查 YAML Diff。",
+    "composerPlaceholder": "向 Kite AI 提问：排查 Pod 异常、查看日志、查询指标或生成 YAML 变更...",
+    "modeReadonly": "只读诊断",
+    "modeOperate": "允许变更",
+    "readonlyTooltip": "只读诊断模式：禁用所有集群变更与容器执行操作",
+    "readwriteTooltip": "操作模式：允许变更，执行前需审查 YAML Diff 并手动确认",
+    "mentionResource": "引用 Kubernetes 资源",
+    "resource": "引用资源",
+    "searchResourcesPlaceholder": "搜索 Pod、Deployment、Service...",
+    "noMatchingResources": "未找到匹配资源",
+    "inspectOutput": "在右侧检查器中查看",
+    "approvalRequired": "需要确认变更",
+    "reviewDiff": "审查 YAML Diff",
+    "diffSubtitle": "集群当前状态（左）与拟应用变更（右）",
+    "confirmMutationHint": "请审查变更内容后再应用到集群",
+    "noToolSelected": "点击对话中的任意工具步骤，即可在此查看详细参数、YAML 或日志输出。",
+    "noResourcesTouched": "本次排查过程中涉及的 Kubernetes 资源将自动汇总在此处。",
+    "disabledTitle": "尚未启用 AI 工作台",
+    "disabledDescription": "请在设置中配置 OpenAI 或 Anthropic 模型提供方，即可使用 Kite AI 排查集群问题。",
+    "tabs": {
+      "diff": "YAML Diff",
+      "output": "工具输出",
+      "resources": "涉及资源"
+    },
+    "selectModel": "选择模型",
+    "searchModelsPlaceholder": "搜索模型...",
+    "noMatchingModels": "未找到匹配模型",
+    "effort": "推理强度",
+    "effortDefault": "默认",
+    "effortLow": "低",
+    "effortMedium": "中",
+    "effortHigh": "高",
+    "attachFile": "附加 YAML、日志或文本文件",
+    "runningSteps": "正在执行 {{count}} 个诊断步骤...",
+    "completedSteps": "已完成 {{count}} 个诊断步骤"
   },
   "aiChat": {
     "title": "AI 助手",

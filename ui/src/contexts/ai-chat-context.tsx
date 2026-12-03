@@ -8,8 +8,8 @@ import {
 } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 
-import { PageContext } from '@/components/ai-chat/ai-chat-types'
 import { toSingularResource } from '@/components/ai-chat/ai-chat-utils'
+import { PageContext } from '@/components/ai-workspace/types'
 
 interface AIChatContextType {
   isOpen: boolean
@@ -38,19 +38,6 @@ export function AIChatProvider({
 
   const pageContext = useMemo<PageContext>(() => {
     const path = location.pathname
-    const searchParams = new URLSearchParams(location.search)
-
-    if (path === '/ai-chat-box') {
-      return {
-        page: searchParams.get('page') || 'overview',
-        namespace: searchParams.get('namespace') || '',
-        resourceName: searchParams.get('resourceName') || '',
-        resourceKind: toSingularResource(
-          searchParams.get('resourceKind') || ''
-        ),
-      }
-    }
-
     const resource = params.resource || ''
     const name = params.name || ''
     const namespace = params.namespace || ''
@@ -71,13 +58,7 @@ export function AIChatProvider({
       resourceName: name,
       resourceKind: normalizedKind,
     }
-  }, [
-    location.pathname,
-    location.search,
-    params.resource,
-    params.name,
-    params.namespace,
-  ])
+  }, [location.pathname, params.resource, params.name, params.namespace])
 
   const openChat = useCallback(() => {
     if (openWindow) {

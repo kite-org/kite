@@ -9,7 +9,7 @@ import { useAIChatContext } from '@/contexts/ai-chat-context'
 import { useAuth } from '@/contexts/auth-context'
 import { Bot } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 
 import { withSubPath } from '@/lib/subpath'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -32,7 +32,6 @@ export function StandaloneAIChatbox({
 }) {
   const { t } = useTranslation()
   const { checkAuth } = useAuth()
-  const [searchParams] = useSearchParams()
   usePageTitle(desktop ? t('aiChat.title') : '')
 
   useEffect(() => {
@@ -42,23 +41,15 @@ export function StandaloneAIChatbox({
     return () => window.removeEventListener('focus', refreshAuth)
   }, [checkAuth, desktop])
 
-  return (
-    <AIChatbox
-      standalone
-      desktopStandalone={desktop}
-      sessionId={searchParams.get('sessionId')?.trim() || ''}
-    />
-  )
+  return <AIChatbox standalone desktopStandalone={desktop} />
 }
 
 export function AIChatbox({
   standalone = false,
   desktopStandalone = false,
-  sessionId = '',
 }: {
   standalone?: boolean
   desktopStandalone?: boolean
-  sessionId?: string
 }) {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
@@ -66,7 +57,7 @@ export function AIChatbox({
   const { capabilities, user } = useAuth()
   const aiEnabled = capabilities.aiEnabled
   const { pathname } = useLocation()
-  const shouldShowAIChatbox = standalone || !/^\/settings\/?$/.test(pathname)
+  const shouldShowAIChatbox = !/^\/(settings|workspace)\/?$/.test(pathname)
 
   const [height, setHeight] = useState(() =>
     Math.round(
@@ -196,7 +187,7 @@ export function AIChatbox({
     widthDragging.current = false
   }, [])
 
-  if (!shouldShowAIChatbox) return null
+  if (!standalone && !shouldShowAIChatbox) return null
   if (!aiEnabled) {
     if (!standalone || !desktopStandalone) return null
     return (
@@ -211,7 +202,7 @@ export function AIChatbox({
         {user?.isAdmin() && (
           <Button
             onClick={() =>
-              window.open(withSubPath('/settings?tab=general'), 'kite-main')
+              window.open(withSubPath('/settings?tab=ai'), 'kite-main')
             }
           >
             {t('aiChat.openSettings')}
@@ -270,7 +261,6 @@ export function AIChatbox({
       <AIChatPanel
         standalone={standalone}
         showWindowContext={desktopStandalone}
-        sessionId={sessionId}
         onClose={standalone ? () => window.close() : closeChat}
       />
     </div>

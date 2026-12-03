@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 
+import { AIManagement } from './ai-management'
 import { APIKeyManagement } from './apikey-management'
 import { AuditLog } from './audit-log'
 import { AuthenticationManagement } from './authentication-management'
@@ -38,6 +39,7 @@ export const settingsSectionRegistry: SettingsSectionDefinition[] = [
     'General',
     GeneralManagement
   ),
+  createSettingsSectionDefinition('ai', 'settings.tabs.ai', 'AI', AIManagement),
   createSettingsSectionDefinition(
     'clusters',
     'settings.tabs.clusters',
@@ -89,6 +91,7 @@ export const desktopSettingsSectionRegistry: SettingsSectionDefinition[] = [
     defaultLabel: 'General',
     render: () => <GeneralManagement showLoginPrompt={false} />,
   },
+  ...settingsSectionRegistry.filter((section) => section.value === 'ai'),
   {
     value: 'clusters',
     labelKey: 'settings.tabs.clusters',

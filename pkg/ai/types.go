@@ -54,10 +54,111 @@ type ToolResult struct {
 	IsError    bool   `json:"is_error"`
 }
 
+type ThreadMessagePartInput struct {
+	Type       string                 `json:"type"`
+	Text       string                 `json:"text,omitempty"`
+	ToolCallID string                 `json:"toolCallId,omitempty"`
+	ToolName   string                 `json:"toolName,omitempty"`
+	Args       map[string]interface{} `json:"args,omitempty"`
+	Result     interface{}            `json:"result,omitempty"`
+	IsError    bool                   `json:"isError,omitempty"`
+}
+
+type ThreadMessageInput struct {
+	ID      string                   `json:"id,omitempty"`
+	Role    string                   `json:"role"`
+	Content []ThreadMessagePartInput `json:"content"`
+}
+
 type ChatRequest struct {
-	Messages    []AgentMessage `json:"messages"`
-	Language    string         `json:"language,omitempty"`
-	PageContext *PageContext   `json:"page_context"`
+	Messages    []ThreadMessageInput `json:"messages"`
+	Mode        string               `json:"mode,omitempty"`
+	Model       string               `json:"model,omitempty"`
+	Effort      string               `json:"effort,omitempty"`
+	Language    string               `json:"language,omitempty"`
+	PageContext *PageContext         `json:"page_context"`
+}
+
+func threadMessagesToAgentMessages(inputs []ThreadMessageInput) []AgentMessage {
+	out := make([]AgentMessage, 0, len(inputs))
+	for _, msg := range inputs {
+		switch msg.Role {
+		case messageRoleUser:
+			blocks := make([]ContentBlock, 0, len(msg.Content))
+			for _, part := range msg.Content {
+				if part.Type == "text" && strings.TrimSpace(part.Text) != "" {
+					blocks = append(blocks, ContentBlock{Type: contentBlockText, Text: part.Text})
+				}
+			}
+			if len(blocks) > 0 {
+				out = append(out, AgentMessage{Role: messageRoleUser, Content: blocks})
+			}
+		case messageRoleAssistant:
+			var assistantBlocks []ContentBlock
+			var pendingResults []ContentBlock
+			flush := func() {
+				if len(assistantBlocks) > 0 {
+					out = append(out, AgentMessage{Role: messageRoleAssistant, Content: assistantBlocks})
+					assistantBlocks = nil
+				}
+				if len(pendingResults) > 0 {
+					out = append(out, AgentMessage{Role: messageRoleTool, Content: pendingResults})
+					pendingResults = nil
+				}
+			}
+			for _, part := range msg.Content {
+				switch part.Type {
+				case "text":
+					if len(pendingResults) > 0 {
+						flush()
+					}
+					if strings.TrimSpace(part.Text) != "" {
+						assistantBlocks = append(assistantBlocks, ContentBlock{Type: contentBlockText, Text: part.Text})
+					}
+				case "reasoning":
+					if len(pendingResults) > 0 {
+						flush()
+					}
+					if strings.TrimSpace(part.Text) != "" {
+						assistantBlocks = append(assistantBlocks, ContentBlock{Type: contentBlockThinking, Text: part.Text})
+					}
+				case "tool-call":
+					if part.ToolCallID == "" || part.ToolName == "" || part.Result == nil {
+						continue
+					}
+					var resultText string
+					switch v := part.Result.(type) {
+					case string:
+						resultText = v
+					default:
+						raw, err := json.Marshal(v)
+						if err == nil {
+							resultText = string(raw)
+						}
+					}
+					args := part.Args
+					if args == nil {
+						args = map[string]interface{}{}
+					}
+					assistantBlocks = append(assistantBlocks, ContentBlock{
+						Type:       contentBlockToolCall,
+						ToolCallID: part.ToolCallID,
+						ToolName:   part.ToolName,
+						Arguments:  args,
+					})
+					pendingResults = append(pendingResults, ContentBlock{
+						Type:       contentBlockToolResult,
+						ToolCallID: part.ToolCallID,
+						ToolName:   part.ToolName,
+						Text:       resultText,
+						IsError:    part.IsError,
+					})
+				}
+			}
+			flush()
+		}
+	}
+	return normalizeAgentMessages(out)
 }
 
 type AgentEvent struct {
@@ -83,8 +184,9 @@ type ToolResultEvent struct {
 }
 
 type ConfirmationRequiredEvent struct {
-	SessionID string   `json:"session_id"`
-	ToolCall  ToolCall `json:"tool_call"`
+	SessionID string        `json:"session_id"`
+	ToolCall  ToolCall      `json:"tool_call"`
+	Artifact  *ToolArtifact `json:"artifact,omitempty"`
 }
 
 type InputRequiredEvent struct {
@@ -102,6 +204,7 @@ type providerRequest struct {
 	Messages     []AgentMessage
 	Tools        []agentToolDefinition
 	Model        string
+	Effort       string
 	MaxTokens    int
 }
 

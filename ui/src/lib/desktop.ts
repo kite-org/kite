@@ -1,4 +1,4 @@
-import type { PageContext } from '@/components/ai-chat/ai-chat-types'
+import type { PageContext } from '@/components/ai-workspace/types'
 
 import { getCurrentCluster } from './current-cluster'
 import { DesktopService, type DesktopCommand } from './mygo'

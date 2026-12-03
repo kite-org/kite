@@ -17,6 +17,7 @@ import {
 import { InitCheckRoute } from './components/init-check-route'
 import { ProtectedRoute } from './components/protected-route'
 import { getSubPath } from './lib/subpath'
+import { AIWorkspacePage } from './pages/ai-workspace'
 import { CRListPage } from './pages/cr-list-page'
 import { DesktopInitializationPage } from './pages/desktop-initialization'
 import { HelmChartDetailPage } from './pages/helm-chart-detail-page'
@@ -37,6 +38,7 @@ function resourceRoutes(
   return [
     { index: true, element: overview },
     { path: 'dashboard', element: <Overview /> },
+    { path: 'workspace', element: <AIWorkspacePage /> },
     { path: 'plugins', element: <PluginManagementPage /> },
     { path: 'plugins/:pluginId/*', element: <PluginPage /> },
     { path: 'settings', element: settings },

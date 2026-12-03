@@ -80,6 +80,7 @@ type Agent struct {
 	provider     modelProvider
 	cs           *cluster.ClientSet
 	model        string
+	effort       string
 	maxTokens    int
 }
 
@@ -259,8 +260,12 @@ func (a *Agent) ProcessChat(c *gin.Context, req *ChatRequest, sendEvent func(Age
 	if language == "" {
 		language = "en"
 	}
+	mode := normalizeAIMode(req.Mode)
 	systemPrompt := buildContextualSystemPrompt(req.PageContext, runtimeCtx, language)
-	a.runConversation(c, systemPrompt, normalizeAgentMessages(req.Messages), 0, sendEvent)
+	if mode == AIModeReadOnly {
+		systemPrompt += "\n\nWorkspace mode: Read-Only Diagnostics.\n- You are restricted to read-only inspection tools. Do not attempt to mutate cluster resources or exec commands. Provide root-cause analysis and concrete kubectl/YAML recommendations for the user to review."
+	}
+	a.runConversation(c, systemPrompt, mode, threadMessagesToAgentMessages(req.Messages), 0, sendEvent)
 }
 
 func (a *Agent) ContinuePending(
@@ -338,7 +343,7 @@ func (a *Agent) ContinuePending(
 
 	messages, paused := a.processToolBatch(c, session, false, sendEvent)
 	if !paused {
-		a.runConversation(c, session.SystemPrompt, messages, session.Iteration, sendEvent)
+		a.runConversation(c, session.SystemPrompt, normalizeAIMode(session.Mode), messages, session.Iteration, sendEvent)
 	}
 	return nil
 }
@@ -346,17 +351,19 @@ func (a *Agent) ContinuePending(
 func (a *Agent) runConversation(
 	c *gin.Context,
 	systemPrompt string,
+	mode string,
 	messages []AgentMessage,
 	startIteration int,
 	sendEvent func(AgentEvent),
 ) {
-	tools := toolDefinitions(a.cs)
+	tools := toolDefinitions(a.cs, mode)
 	for iteration := startIteration; iteration < maxAgentIterations; iteration++ {
 		message, err := a.provider.Stream(c.Request.Context(), providerRequest{
 			SystemPrompt: systemPrompt,
 			Messages:     messages,
 			Tools:        tools,
 			Model:        a.model,
+			Effort:       a.effort,
 			MaxTokens:    a.maxTokens,
 		}, sendEvent)
 		if err != nil {
@@ -384,6 +391,7 @@ func (a *Agent) runConversation(
 		messages, paused = a.processToolBatch(c, pendingSession{
 			Provider:      a.providerName,
 			Model:         a.model,
+			Mode:          mode,
 			SystemPrompt:  systemPrompt,
 			Messages:      messages,
 			ToolCalls:     toolCalls,
@@ -487,9 +495,11 @@ func (a *Agent) processToolBatch(
 				sendEvent(AgentEvent{Type: "error", Data: ErrorEvent{Message: "Failed to save pending session"}})
 				return session.Messages, true
 			}
+			artifact := buildMutationPreview(c, a.cs, toolCall.Name, toolCall.Arguments)
 			sendEvent(AgentEvent{Type: "confirmation_required", Data: ConfirmationRequiredEvent{
 				SessionID: sessionID,
 				ToolCall:  toolCall,
+				Artifact:  artifact,
 			}})
 			return session.Messages, true
 		}
