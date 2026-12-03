@@ -20,11 +20,13 @@ function FloatingChatInner({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { closeChat } = useAIChatContext()
-  const { currentThreadId, createNewThread } = useAIWorkspace()
+  const { currentThreadId, createNewThread, flushCurrentThread } =
+    useAIWorkspace()
 
-  const openWorkspace = () => {
-    const target = currentThreadId
-      ? `/workspace?threadId=${encodeURIComponent(currentThreadId)}`
+  const openWorkspace = async () => {
+    const savedId = (await flushCurrentThread()) || currentThreadId
+    const target = savedId
+      ? `/workspace?threadId=${encodeURIComponent(savedId)}`
       : '/workspace'
     closeChat()
     navigate(target)
@@ -61,7 +63,7 @@ function FloatingChatInner({ onClose }: { onClose: () => void }) {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
-                onClick={openWorkspace}
+                onClick={() => void openWorkspace()}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>

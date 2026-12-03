@@ -35,7 +35,8 @@ interface TouchedResource {
 export function WorkspaceInspector() {
   const { t } = useTranslation()
   const { actualTheme } = useTheme()
-  const { inspectedTool, messages, respondToTool, isRunning } = useAIWorkspace()
+  const { mode, inspectedTool, messages, respondToTool, isRunning } =
+    useAIWorkspace()
   const [copied, setCopied] = useState(false)
 
   const touchedResources = useMemo<TouchedResource[]>(() => {
@@ -85,7 +86,7 @@ export function WorkspaceInspector() {
   }
 
   return (
-    <aside className="flex h-full w-[420px] shrink-0 flex-col border-l bg-background lg:w-[480px]">
+    <aside className="absolute inset-y-0 right-0 z-30 flex h-full w-full max-w-[420px] shrink-0 flex-col border-l bg-background shadow-xl lg:static lg:w-[460px] lg:max-w-none lg:shadow-none">
       <Tabs
         key={`${inspectedTool?.toolCallId || 'none'}-${defaultTab}`}
         defaultValue={defaultTab}
@@ -190,7 +191,7 @@ export function WorkspaceInspector() {
                   <Button
                     size="sm"
                     className="h-7 gap-1 text-xs"
-                    disabled={isRunning}
+                    disabled={isRunning || mode === 'readonly'}
                     onClick={() =>
                       void respondToTool(inspectedTool.toolCallId, 'confirm')
                     }

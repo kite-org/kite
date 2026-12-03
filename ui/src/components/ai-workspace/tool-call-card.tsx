@@ -78,7 +78,8 @@ export function K8sToolCallCard({
   compact = false,
 }: ToolCallMessagePartProps & { compact?: boolean }) {
   const { t } = useTranslation()
-  const { setInspectedTool, setInspectorOpen, inspectedTool } = useAIWorkspace()
+  const { mode, setInspectedTool, setInspectorOpen, inspectedTool } =
+    useAIWorkspace()
   const recordArgs = (args || {}) as Record<string, unknown>
   const k8sArtifact = artifact as K8sToolArtifact | undefined
   const interruptPayload = interrupt?.payload as K8sInterruptPayload | undefined
@@ -276,6 +277,15 @@ export function K8sToolCallCard({
             <Button
               size="sm"
               className="h-7 gap-1 px-3 text-xs"
+              disabled={mode === 'readonly'}
+              title={
+                mode === 'readonly'
+                  ? t(
+                      'aiWorkspace.readonlyTooltip',
+                      'Read-only diagnostics: mutations and pod exec are disabled'
+                    )
+                  : undefined
+              }
               onClick={() => addResult({ action: 'confirm' })}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />

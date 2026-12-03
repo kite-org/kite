@@ -15,6 +15,7 @@ const pendingSessionTTL = 15 * time.Minute
 type pendingSession struct {
 	Provider      string
 	Model         string
+	Mode          string
 	SystemPrompt  string
 	Messages      []AgentMessage
 	ToolCalls     []ToolCall
@@ -37,6 +38,7 @@ func (s *pendingSessionStore) save(session pendingSession) (string, error) {
 		SessionID:     sessionID,
 		Provider:      session.Provider,
 		AIModel:       session.Model,
+		Mode:          normalizeAIMode(session.Mode),
 		SystemPrompt:  session.SystemPrompt,
 		NextToolIndex: session.NextToolIndex,
 		Iteration:     session.Iteration,
@@ -74,6 +76,7 @@ func (s *pendingSessionStore) load(sessionID string) (pendingSession, error) {
 	session := pendingSession{
 		Provider:      dbSession.Provider,
 		Model:         dbSession.AIModel,
+		Mode:          normalizeAIMode(dbSession.Mode),
 		SystemPrompt:  dbSession.SystemPrompt,
 		NextToolIndex: dbSession.NextToolIndex,
 		Iteration:     dbSession.Iteration,

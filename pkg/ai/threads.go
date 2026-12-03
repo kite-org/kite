@@ -196,55 +196,57 @@ func HandleUpdateThread(c *gin.Context) {
 		return
 	}
 
-	thread, err := model.GetAIThread(id, user.ID, cs.Name)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			title := ""
-			if req.Title != nil {
-				title = strings.TrimSpace(*req.Title)
-			}
-			mode := AIModeReadWrite
-			if req.Mode != nil {
-				mode = normalizeAIMode(*req.Mode)
-			}
-			messages := model.JSONField("[]")
-			if len(req.Messages) > 0 && json.Valid(req.Messages) {
-				messages = model.JSONField(req.Messages)
-			}
-			thread = &model.AIThread{
-				ID:          id,
-				UserID:      user.ID,
-				ClusterName: cs.Name,
-				Title:       title,
-				Mode:        mode,
-				Messages:    messages,
-			}
-			if createErr := model.CreateAIThread(thread); createErr != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to save thread: %v", createErr)})
-				return
-			}
-			c.JSON(http.StatusOK, toThreadResponse(thread, false))
-			return
-		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to load thread: %v", err)})
-		return
-	}
-
+	updates := map[string]interface{}{}
 	if req.Title != nil {
-		thread.Title = strings.TrimSpace(*req.Title)
+		updates["title"] = strings.TrimSpace(*req.Title)
 	}
 	if req.Mode != nil {
-		thread.Mode = normalizeAIMode(*req.Mode)
+		updates["mode"] = normalizeAIMode(*req.Mode)
 	}
 	if len(req.Messages) > 0 && json.Valid(req.Messages) {
-		thread.Messages = model.JSONField(req.Messages)
+		updates["messages"] = model.JSONField(req.Messages)
 	}
 
-	if err := model.UpdateAIThread(thread); err != nil {
+	updated, err := model.UpdateAIThreadFields(id, user.ID, cs.Name, updates)
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to update thread: %v", err)})
 		return
 	}
-	c.JSON(http.StatusOK, toThreadResponse(thread, true))
+	if !updated {
+		title := ""
+		if req.Title != nil {
+			title = strings.TrimSpace(*req.Title)
+		}
+		mode := AIModeReadWrite
+		if req.Mode != nil {
+			mode = normalizeAIMode(*req.Mode)
+		}
+		messages := model.JSONField("[]")
+		if len(req.Messages) > 0 && json.Valid(req.Messages) {
+			messages = model.JSONField(req.Messages)
+		}
+		thread := &model.AIThread{
+			ID:          id,
+			UserID:      user.ID,
+			ClusterName: cs.Name,
+			Title:       title,
+			Mode:        mode,
+			Messages:    messages,
+		}
+		if createErr := model.CreateAIThread(thread); createErr != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to save thread: %v", createErr)})
+			return
+		}
+		c.JSON(http.StatusOK, toThreadResponse(thread, false))
+		return
+	}
+
+	thread, err := model.GetAIThread(id, user.ID, cs.Name)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to reload thread: %v", err)})
+		return
+	}
+	c.JSON(http.StatusOK, toThreadResponse(thread, false))
 }
 
 func HandleDeleteThread(c *gin.Context) {

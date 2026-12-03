@@ -343,7 +343,7 @@ func (a *Agent) ContinuePending(
 
 	messages, paused := a.processToolBatch(c, session, false, sendEvent)
 	if !paused {
-		a.runConversation(c, session.SystemPrompt, AIModeReadWrite, messages, session.Iteration, sendEvent)
+		a.runConversation(c, session.SystemPrompt, normalizeAIMode(session.Mode), messages, session.Iteration, sendEvent)
 	}
 	return nil
 }
@@ -391,6 +391,7 @@ func (a *Agent) runConversation(
 		messages, paused = a.processToolBatch(c, pendingSession{
 			Provider:      a.providerName,
 			Model:         a.model,
+			Mode:          mode,
 			SystemPrompt:  systemPrompt,
 			Messages:      messages,
 			ToolCalls:     toolCalls,
@@ -494,7 +495,7 @@ func (a *Agent) processToolBatch(
 				sendEvent(AgentEvent{Type: "error", Data: ErrorEvent{Message: "Failed to save pending session"}})
 				return session.Messages, true
 			}
-			artifact := buildMutationPreview(c.Request.Context(), a.cs, toolCall.Name, toolCall.Arguments)
+			artifact := buildMutationPreview(c, a.cs, toolCall.Name, toolCall.Arguments)
 			sendEvent(AgentEvent{Type: "confirmation_required", Data: ConfirmationRequiredEvent{
 				SessionID: sessionID,
 				ToolCall:  toolCall,

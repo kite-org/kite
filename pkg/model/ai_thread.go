@@ -39,8 +39,14 @@ func CreateAIThread(thread *AIThread) error {
 	return DB.Create(thread).Error
 }
 
-func UpdateAIThread(thread *AIThread) error {
-	return DB.Save(thread).Error
+func UpdateAIThreadFields(id string, userID uint, clusterName string, updates map[string]interface{}) (bool, error) {
+	if len(updates) == 0 {
+		return true, nil
+	}
+	res := DB.Model(&AIThread{}).
+		Where("id = ? AND user_id = ? AND cluster_name = ?", id, userID, clusterName).
+		Updates(updates)
+	return res.RowsAffected > 0, res.Error
 }
 
 func DeleteAIThread(id string, userID uint, clusterName string) (bool, error) {

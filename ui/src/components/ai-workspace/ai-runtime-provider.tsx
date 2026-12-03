@@ -21,6 +21,7 @@ import {
   type ToolCallMessagePart,
 } from '@assistant-ui/react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { appendCurrentClusterHeader } from '@/lib/current-cluster'
 import { withSubPath } from '@/lib/subpath'
@@ -156,6 +157,7 @@ interface AIWorkspaceContextValue {
   refreshThreads: () => Promise<void>
   selectThread: (threadId: string) => Promise<void>
   createNewThread: () => void
+  flushCurrentThread: () => Promise<string | null>
 }
 
 const AIWorkspaceContext = createContext<AIWorkspaceContextValue | undefined>(
@@ -209,6 +211,7 @@ export function KiteAIRuntimeProvider({
   const abortControllerRef = useRef<AbortController | null>(null)
   const activeRunIdRef = useRef(0)
   const selectSeqRef = useRef(0)
+  const listSeqRef = useRef(0)
   const deletedThreadIdsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -308,17 +311,21 @@ export function KiteAIRuntimeProvider({
   )
 
   const refreshThreads = useCallback(async () => {
+    const seq = ++listSeqRef.current
     setIsLoadingThreads(true)
     try {
       const res = await fetch(withSubPath('/api/v1/ai/threads'), {
         credentials: 'include',
         headers: buildClusterHeaders(),
       })
-      if (!res.ok) return
+      if (!res.ok || listSeqRef.current !== seq) return
       const data = await res.json()
+      if (listSeqRef.current !== seq) return
       setThreads(Array.isArray(data.threads) ? data.threads : [])
     } finally {
-      setIsLoadingThreads(false)
+      if (listSeqRef.current === seq) {
+        setIsLoadingThreads(false)
+      }
     }
   }, [])
 
@@ -328,29 +335,39 @@ export function KiteAIRuntimeProvider({
       nextMessages: ThreadMessage[],
       nextMode?: AIMode,
       explicitTitle?: string
-    ) => {
-      if (deletedThreadIdsRef.current.has(threadId)) return
+    ): Promise<boolean> => {
+      if (deletedThreadIdsRef.current.has(threadId)) return false
       const title = explicitTitle ?? deriveThreadTitle(nextMessages)
       const resolvedMode = nextMode ?? modeRef.current
-      const res = await fetch(
-        withSubPath(`/api/v1/ai/threads/${encodeURIComponent(threadId)}`),
-        {
-          method: 'PUT',
-          credentials: 'include',
-          headers: buildClusterHeaders(),
-          body: JSON.stringify({
-            title,
-            mode: resolvedMode,
-            messages: nextMessages,
-          }),
+      try {
+        const res = await fetch(
+          withSubPath(`/api/v1/ai/threads/${encodeURIComponent(threadId)}`),
+          {
+            method: 'PUT',
+            credentials: 'include',
+            headers: buildClusterHeaders(),
+            body: JSON.stringify({
+              title,
+              mode: resolvedMode,
+              messages: nextMessages,
+            }),
+          }
+        )
+        if (!res.ok) {
+          toast.error('Failed to save AI conversation')
+          return false
         }
-      )
-      if (res.ok && !deletedThreadIdsRef.current.has(threadId)) {
-        const saved = (await res.json()) as AIThreadSummary
-        setThreads((prev) => {
-          const filtered = prev.filter((t) => t.id !== saved.id)
-          return [saved, ...filtered]
-        })
+        if (!deletedThreadIdsRef.current.has(threadId)) {
+          const saved = (await res.json()) as AIThreadSummary
+          setThreads((prev) => {
+            const filtered = prev.filter((t) => t.id !== saved.id)
+            return [saved, ...filtered]
+          })
+        }
+        return true
+      } catch {
+        toast.error('Failed to save AI conversation')
+        return false
       }
     },
     []
@@ -393,6 +410,8 @@ export function KiteAIRuntimeProvider({
   useEffect(() => {
     stopActiveRun(false)
     selectSeqRef.current += 1
+    listSeqRef.current += 1
+    setThreads([])
     setCurrentThreadId(initialThreadId || null)
     currentThreadIdRef.current = initialThreadId || null
     messagesRef.current = []
@@ -448,20 +467,37 @@ export function KiteAIRuntimeProvider({
     setInspectedTool(null)
   }, [stopActiveRun])
 
-  const setMode = useCallback(
-    (nextMode: AIMode) => {
-      modeRef.current = nextMode
-      setModeState(nextMode)
-      if (currentThreadIdRef.current && messagesRef.current.length > 0) {
-        void persistThread(
-          currentThreadIdRef.current,
-          messagesRef.current,
-          nextMode
-        )
-      }
-    },
-    [persistThread]
-  )
+  const setMode = useCallback((nextMode: AIMode) => {
+    modeRef.current = nextMode
+    setModeState(nextMode)
+    const threadId = currentThreadIdRef.current
+    if (
+      threadId &&
+      messagesRef.current.length > 0 &&
+      !deletedThreadIdsRef.current.has(threadId)
+    ) {
+      void fetch(
+        withSubPath(`/api/v1/ai/threads/${encodeURIComponent(threadId)}`),
+        {
+          method: 'PUT',
+          credentials: 'include',
+          headers: buildClusterHeaders(),
+          body: JSON.stringify({ mode: nextMode }),
+        }
+      ).then((res) => {
+        if (!res.ok) {
+          toast.error('Failed to update workspace mode')
+        }
+      })
+    }
+  }, [])
+
+  const flushCurrentThread = useCallback(async (): Promise<string | null> => {
+    const threadId = currentThreadIdRef.current
+    if (!threadId || messagesRef.current.length === 0) return null
+    const ok = await persistThread(threadId, messagesRef.current)
+    return ok ? threadId : null
+  }, [persistThread])
 
   const updateAssistantMessage = useCallback(
     (
@@ -957,6 +993,12 @@ export function KiteAIRuntimeProvider({
       values?: Record<string, unknown>
     ) => {
       if (isRunning) return
+      if (action === 'confirm' && modeRef.current === 'readonly') {
+        toast.error(
+          'Switch to Operate mode before confirming cluster mutations'
+        )
+        return
+      }
       let targetAssistantId: string | null = null
       let sessionId = ''
 
@@ -1187,10 +1229,12 @@ export function KiteAIRuntimeProvider({
       refreshThreads,
       selectThread,
       createNewThread,
+      flushCurrentThread,
     }),
     [
       createNewThread,
       currentThreadId,
+      flushCurrentThread,
       inspectedTool,
       inspectorOpen,
       isLoadingThreads,

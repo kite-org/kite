@@ -38,7 +38,7 @@ export function WorkspaceSidebar() {
   const { threads, isLoadingThreads } = useAIWorkspace()
 
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r bg-muted/20">
+    <aside className="hidden h-full w-64 shrink-0 flex-col border-r bg-muted/20 md:flex">
       <div className="flex items-center justify-between border-b px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <Server className="h-3.5 w-3.5 shrink-0" />
