@@ -4,6 +4,7 @@ import Icon from '@/assets/icon.svg'
 import { useAuth } from '@/contexts/auth-context'
 import { useSidebarConfig } from '@/contexts/sidebar-config-context'
 import {
+  AI_WORKSPACE_ITEM_ID,
   GENERAL_GROUP_ID,
   PLUGINS_ITEM_ID,
 } from '@/contexts/sidebar-config-defaults'
@@ -40,7 +41,7 @@ import { VersionInfo } from './version-info'
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { t } = useTranslation()
-  const { user } = useAuth()
+  const { user, capabilities } = useAuth()
   const location = useLocation()
   const { isMobile, setOpenMobile } = useSidebar()
   const { config, isLoading } = useSidebarConfig()
@@ -95,13 +96,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const isItemAvailable = useCallback(
     (item: SidebarItem) => {
       if (item.id === PLUGINS_ITEM_ID) return !!user?.isAdmin()
+      if (item.id === AI_WORKSPACE_ITEM_ID) return !!capabilities.aiEnabled
       if (crds === undefined || item.type === 'link') return true
       if (item.type === 'apiGroup') {
         return apiGroupItems.has(item.apiGroup)
       }
       return availableCRDURLs.has(item.url)
     },
-    [apiGroupItems, availableCRDURLs, crds, user]
+    [apiGroupItems, availableCRDURLs, capabilities.aiEnabled, crds, user]
   )
 
   const pinnedItems = useMemo(() => {

@@ -102,6 +102,7 @@ func InitDB() {
 		ResourceHistory{},
 		ResourceTemplate{},
 		PendingSession{},
+		AIThread{},
 		HelmRepository{},
 		ScheduledTask{},
 		Plugin{},

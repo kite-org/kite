@@ -8,8 +8,8 @@ import {
 } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 
-import { PageContext } from '@/components/ai-chat/ai-chat-types'
 import { toSingularResource } from '@/components/ai-chat/ai-chat-utils'
+import { PageContext } from '@/components/ai-workspace/types'
 
 interface AIChatContextType {
   isOpen: boolean
