@@ -3,6 +3,7 @@ import {
   IconBox,
   IconLayoutDashboard,
   IconPuzzle,
+  IconSparkles,
   type Icon,
   type IconProps,
 } from '@tabler/icons-react'
@@ -24,6 +25,7 @@ const sidebarIconMap = {
   ...resourceIconMap,
   IconLayoutDashboard,
   IconPuzzle,
+  IconSparkles,
 }
 type CatalogResource = (typeof resourceCatalog)[number]
 type StoredSidebarItem = {
@@ -81,9 +83,10 @@ defaultMenus['sidebar.groups.application'].push({
   icon: getResourceIconComponent('IconPackage'),
 })
 
-export const SIDEBAR_CONFIG_VERSION = 6
+export const SIDEBAR_CONFIG_VERSION = 7
 
 export const GENERAL_GROUP_ID = 'sidebar-groups-general'
+export const AI_WORKSPACE_ITEM_ID = 'sidebar-ai-workspace'
 export const PLUGINS_ITEM_ID = 'sidebar-plugins'
 
 const generalItems: SidebarItem[] = [
@@ -98,6 +101,16 @@ const generalItems: SidebarItem[] = [
     order: 0,
   },
   {
+    id: AI_WORKSPACE_ITEM_ID,
+    type: 'link',
+    titleKey: 'nav.aiWorkspace',
+    url: '/workspace',
+    icon: 'IconSparkles',
+    visible: true,
+    pinned: false,
+    order: 1,
+  },
+  {
     id: PLUGINS_ITEM_ID,
     type: 'link',
     titleKey: 'plugins.navLabel',
@@ -105,7 +118,7 @@ const generalItems: SidebarItem[] = [
     icon: 'IconPuzzle',
     visible: true,
     pinned: false,
-    order: 1,
+    order: 2,
   },
 ]
 

@@ -4,7 +4,7 @@ import { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useSearchParams } from 'react-router-dom'
 
-import { AIChatbox, StandaloneAIChatbox } from './components/ai-chat/ai-chatbox'
+import { AIChatbox } from './components/ai-chat/ai-chatbox'
 import { AppSidebar } from './components/app-sidebar'
 import { ErrorBoundary } from './components/error-boundary'
 import { FloatingTerminal } from './components/floating-terminal'
@@ -109,16 +109,6 @@ function App() {
     <AppProviders>
       <ClusterGate>
         <AppContent />
-      </ClusterGate>
-    </AppProviders>
-  )
-}
-
-export function StandaloneAIChatApp() {
-  return (
-    <AppProviders>
-      <ClusterGate>
-        <StandaloneAIChatbox />
       </ClusterGate>
     </AppProviders>
   )

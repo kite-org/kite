@@ -202,6 +202,12 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *hel
 	proxyHandler := proxy.NewProxyHandler()
 	proxyHandler.RegisterRoutes(api)
 
+	api.GET("/ai/models", ai.HandleListModels)
+	api.GET("/ai/threads", ai.HandleListThreads)
+	api.POST("/ai/threads", ai.HandleCreateThread)
+	api.GET("/ai/threads/:id", ai.HandleGetThread)
+	api.PUT("/ai/threads/:id", ai.HandleUpdateThread)
+	api.DELETE("/ai/threads/:id", ai.HandleDeleteThread)
 	api.POST("/ai/chat", ai.HandleChat)
 	api.POST("/ai/continue", ai.HandleContinue)
 
