@@ -38,7 +38,7 @@ function resourceRoutes(
   return [
     { index: true, element: overview },
     { path: 'dashboard', element: <Overview /> },
-    { path: 'workspace', element: <AIWorkspacePage /> },
+    { path: 'ai', element: <AIWorkspacePage /> },
     { path: 'plugins', element: <PluginManagementPage /> },
     { path: 'plugins/:pluginId/*', element: <PluginPage /> },
     { path: 'settings', element: settings },

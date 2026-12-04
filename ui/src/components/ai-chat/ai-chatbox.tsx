@@ -57,7 +57,7 @@ export function AIChatbox({
   const { capabilities, user } = useAuth()
   const aiEnabled = capabilities.aiEnabled
   const { pathname } = useLocation()
-  const shouldShowAIChatbox = !/^\/(settings|workspace)\/?$/.test(pathname)
+  const shouldShowAIChatbox = !/^\/(settings|ai)\/?$/.test(pathname)
 
   const [height, setHeight] = useState(() =>
     Math.round(

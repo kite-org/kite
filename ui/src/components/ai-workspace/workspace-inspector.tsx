@@ -150,21 +150,37 @@ export function WorkspaceInspector() {
             )}
 
             <div className="min-h-0 flex-1">
-              <MonacoDiffEditor
-                height="100%"
-                language="yaml"
-                original={inspectedTool.artifact.beforeYAML || ''}
-                modified={inspectedTool.artifact.afterYAML || ''}
-                theme={actualTheme === 'dark' ? 'vs-dark' : 'vs'}
-                options={{
-                  readOnly: true,
-                  renderSideBySide: false,
-                  minimap: { enabled: false },
-                  scrollBeyondLastLine: false,
-                  fontSize: 12,
-                  wordWrap: 'on',
-                }}
-              />
+              {inspectedTool.artifact.beforeYAML ||
+              inspectedTool.artifact.afterYAML ? (
+                <MonacoDiffEditor
+                  height="100%"
+                  language="yaml"
+                  original={inspectedTool.artifact.beforeYAML || ''}
+                  modified={inspectedTool.artifact.afterYAML || ''}
+                  theme={actualTheme === 'dark' ? 'vs-dark' : 'vs'}
+                  options={{
+                    readOnly: true,
+                    renderSideBySide: false,
+                    minimap: { enabled: false },
+                    scrollBeyondLastLine: false,
+                    fontSize: 12,
+                    wordWrap: 'off',
+                    maxComputationTime: 1500,
+                  }}
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">
+                  {inspectedTool.artifact.dryRunError
+                    ? t(
+                        'aiWorkspace.diffUnavailableOnError',
+                        'Preview diff is unavailable because dry-run failed.'
+                      )
+                    : t(
+                        'aiWorkspace.noDiffContent',
+                        'No diff content to display.'
+                      )}
+                </div>
+              )}
             </div>
 
             {inspectedTool.interrupt?.kind === 'confirmation' && (

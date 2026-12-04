@@ -52,6 +52,9 @@ type ToolResult struct {
 	ToolName   string `json:"tool_name"`
 	Content    string `json:"content"`
 	IsError    bool   `json:"is_error"`
+	Summary    string `json:"summary,omitempty"`
+	Severity   string `json:"severity,omitempty"`
+	DurationMs int64  `json:"duration_ms,omitempty"`
 }
 
 type ThreadMessagePartInput struct {

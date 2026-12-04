@@ -24,7 +24,7 @@ function AIWorkspaceShell() {
       <div className="flex h-11 shrink-0 items-center justify-between border-b bg-muted/30 px-3">
         <div className="flex min-w-0 items-center text-sm font-semibold">
           <span className="truncate">
-            {currentThread?.title || t('aiWorkspace.title', 'AI Workspace')}
+            {currentThread?.title || t('aiWorkspace.title', 'AI')}
           </span>
         </div>
 
@@ -63,7 +63,7 @@ export function AIWorkspacePage() {
       <div className="flex h-[calc(100dvh-8rem)] flex-col items-center justify-center gap-3 text-center">
         <Bot className="h-10 w-10 text-muted-foreground" />
         <h2 className="text-lg font-semibold">
-          {t('aiWorkspace.disabledTitle', 'AI Workspace is not enabled')}
+          {t('aiWorkspace.disabledTitle', 'AI is not enabled')}
         </h2>
         <p className="max-w-md text-sm text-muted-foreground">
           {t(

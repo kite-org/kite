@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import {
+  isValidElement,
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
 import {
   ActionBarPrimitive,
@@ -17,6 +26,7 @@ import {
   ChevronRight,
   Copy,
   FileText,
+  Loader2,
   Paperclip,
   Pencil,
   Plus,
@@ -26,11 +36,10 @@ import {
   X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { appendCurrentClusterHeader } from '@/lib/current-cluster'
-import { withSubPath } from '@/lib/subpath'
+import { apiClient } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -46,6 +55,7 @@ import {
 } from './k8s-tool-uis'
 import { K8sToolCallCard } from './tool-call-card'
 import type { AIEffort } from './types'
+import { isXYChartCode, parseXYChart, XYChartBlock } from './xychart-block'
 
 interface SearchResultItem {
   id: string
@@ -54,14 +64,48 @@ interface SearchResultItem {
   resourceType: string
 }
 
-const MarkdownText: TextMessagePartComponent = ({ text }) => {
+function extractTextContent(node: ReactNode): string {
+  if (typeof node === 'string') return node
+  if (typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(extractTextContent).join('')
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return extractTextContent(node.props.children)
+  }
+  return ''
+}
+
+const markdownComponents: Components = {
+  pre({ children, ...props }) {
+    if (
+      isValidElement<{ className?: string; children?: ReactNode }>(children)
+    ) {
+      const code = extractTextContent(children.props.children).trim()
+      if (isXYChartCode(code, children.props.className)) {
+        const parsed = parseXYChart(code)
+        if (parsed) {
+          return <XYChartBlock source={code} parsed={parsed} />
+        }
+      }
+    }
+    return <pre {...props}>{children}</pre>
+  },
+}
+
+const MarkdownText: TextMessagePartComponent = memo(function MarkdownText({
+  text,
+}) {
   if (!text) return null
   return (
     <div className="ai-markdown min-w-0 overflow-x-auto pl-1 text-sm leading-relaxed text-pretty [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={markdownComponents}
+      >
+        {text}
+      </ReactMarkdown>
     </div>
   )
-}
+})
 
 const ReasoningBlock: ReasoningMessagePartComponent = ({ text }) => {
   const [open, setOpen] = useState(false)
@@ -154,7 +198,7 @@ function createAssistantMessage(compact: boolean) {
             components={{
               Text: MarkdownText,
               Reasoning: ReasoningBlock,
-              ToolGroup: compact ? undefined : K8sToolGroup,
+              ToolGroup: K8sToolGroup,
               tools: {
                 by_name: {
                   get_cluster_overview: (props) => (
@@ -209,17 +253,12 @@ function ResourceMentionPicker({
     const timer = window.setTimeout(async () => {
       setLoading(true)
       try {
-        const headers: Record<string, string> = {}
-        appendCurrentClusterHeader(headers)
-        const res = await fetch(
-          withSubPath(
-            `/api/v1/search?q=${encodeURIComponent(trimmed || 'a')}&limit=12`
-          ),
-          { credentials: 'include', headers }
+        const data = await apiClient.get<{ results?: SearchResultItem[] }>(
+          `/search?q=${encodeURIComponent(trimmed || 'a')}&limit=12`
         )
-        if (!res.ok) return
-        const data = await res.json()
         setResults(Array.isArray(data.results) ? data.results : [])
+      } catch {
+        setResults([])
       } finally {
         setLoading(false)
       }
@@ -441,16 +480,137 @@ function ComposerAttachmentItem() {
   )
 }
 
+interface ActiveMention {
+  start: number
+  end: number
+  query: string
+}
+
+function findActiveMention(text: string, cursor: number): ActiveMention | null {
+  if (cursor < 0 || cursor > text.length) return null
+  const before = text.slice(0, cursor)
+  const match = before.match(/(?:^|\s)@([^\s@]*)$/)
+  if (!match) return null
+  const query = match[1]
+  const start = cursor - query.length - 1
+  return { start, end: cursor, query }
+}
+
+function formatResourceMention(item: SearchResultItem): string {
+  return item.namespace
+    ? `@${item.resourceType}/${item.namespace}/${item.name}`
+    : `@${item.resourceType}/${item.name}`
+}
+
 function WorkspaceComposer({ compact }: { compact: boolean }) {
   const { t } = useTranslation()
   const { mode, setMode, isRunning } = useAIWorkspace()
   const aui = useAui()
+  const inputRef = useRef<HTMLTextAreaElement | null>(null)
+  const [mention, setMention] = useState<ActiveMention | null>(null)
+  const [mentionResults, setMentionResults] = useState<SearchResultItem[]>([])
+  const [mentionLoading, setMentionLoading] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const searchSeqRef = useRef(0)
+
+  const syncMentionFromInput = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) {
+      setMention(null)
+      return
+    }
+    const cursor = el.selectionStart ?? el.value.length
+    setMention(findActiveMention(el.value, cursor))
+  }, [])
+
+  useEffect(() => {
+    if (!mention) {
+      setMentionResults([])
+      setMentionLoading(false)
+      return
+    }
+    const seq = ++searchSeqRef.current
+    const trimmed = mention.query.trim()
+    const timer = window.setTimeout(async () => {
+      setMentionLoading(true)
+      try {
+        const data = await apiClient.get<{ results?: SearchResultItem[] }>(
+          `/search?q=${encodeURIComponent(trimmed || 'a')}&limit=10`
+        )
+        if (searchSeqRef.current !== seq) return
+        setMentionResults(Array.isArray(data.results) ? data.results : [])
+        setActiveIndex(0)
+      } catch {
+        if (searchSeqRef.current === seq) {
+          setMentionResults([])
+        }
+      } finally {
+        if (searchSeqRef.current === seq) {
+          setMentionLoading(false)
+        }
+      }
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [mention])
+
+  const handleSelectMention = useCallback(
+    (item: SearchResultItem) => {
+      if (!mention) return
+      const refText = `${formatResourceMention(item)} `
+      const current = aui.composer().getState().text
+      const next =
+        current.slice(0, mention.start) + refText + current.slice(mention.end)
+      const nextCursor = mention.start + refText.length
+      aui.composer().setText(next)
+      setMention(null)
+      window.requestAnimationFrame(() => {
+        const el = inputRef.current
+        if (el) {
+          el.focus()
+          el.setSelectionRange(nextCursor, nextCursor)
+        }
+      })
+    },
+    [aui, mention]
+  )
+
+  const handleInputKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (!mention || e.nativeEvent.isComposing) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setMention(null)
+        return
+      }
+      if (mentionResults.length === 0) return
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setActiveIndex((prev) => (prev + 1) % mentionResults.length)
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setActiveIndex(
+          (prev) => (prev - 1 + mentionResults.length) % mentionResults.length
+        )
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault()
+        e.stopPropagation()
+        const target = mentionResults[activeIndex] ?? mentionResults[0]
+        if (target) {
+          handleSelectMention(target)
+        }
+      }
+    },
+    [activeIndex, handleSelectMention, mention, mentionResults]
+  )
 
   const handleInsertMention = useCallback(
-    (mention: string) => {
+    (mentionText: string) => {
       const current = aui.composer().getState().text
-      const next = current.trim() ? `${current} ${mention} ` : `${mention} `
+      const next = current.trim()
+        ? `${current} ${mentionText} `
+        : `${mentionText} `
       aui.composer().setText(next)
+      inputRef.current?.focus()
     },
     [aui]
   )
@@ -460,21 +620,77 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
       className={`shrink-0 bg-background ${compact ? 'border-t p-2.5' : 'px-4 pb-4 pt-2'}`}
     >
       <ComposerPrimitive.Root
-        className={`flex w-full flex-col rounded-2xl border bg-background shadow-xs focus-within:border-ring/60 focus-within:ring-1 focus-within:ring-ring/30 ${
+        className={`relative flex w-full flex-col rounded-2xl border bg-background shadow-xs focus-within:border-ring/60 focus-within:ring-1 focus-within:ring-ring/30 ${
           compact ? '' : 'mx-auto max-w-4xl'
         }`}
       >
+        {mention && (
+          <div className="absolute right-0 bottom-full left-0 z-40 mb-1.5 max-w-sm overflow-hidden rounded-xl border bg-popover p-1.5 shadow-lg">
+            <div className="max-h-56 overflow-y-auto">
+              {mentionLoading && mentionResults.length === 0 ? (
+                <div className="py-3 text-center text-xs text-muted-foreground">
+                  {t('common.loading', 'Loading...')}
+                </div>
+              ) : mentionResults.length === 0 ? (
+                <div className="py-3 text-center text-xs text-muted-foreground">
+                  {t(
+                    'aiWorkspace.noMatchingResources',
+                    'No matching resources'
+                  )}
+                </div>
+              ) : (
+                mentionResults.map((item, idx) => (
+                  <button
+                    key={`${item.resourceType}-${item.namespace || ''}-${item.name}`}
+                    type="button"
+                    className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                      idx === activeIndex
+                        ? 'bg-accent text-accent-foreground'
+                        : 'hover:bg-muted'
+                    }`}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      handleSelectMention(item)
+                    }}
+                  >
+                    <span className="truncate font-mono">{item.name}</span>
+                    <span className="ml-2 shrink-0 text-[10px] text-muted-foreground">
+                      {item.resourceType}
+                      {item.namespace ? ` · ${item.namespace}` : ''}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap gap-1.5 px-3.5 pt-2 empty:hidden">
           <ComposerPrimitive.Attachments
             components={{ Attachment: ComposerAttachmentItem }}
           />
         </div>
         <ComposerPrimitive.Input
+          ref={inputRef}
           rows={compact ? 1 : 2}
           autoFocus
+          onChange={(e) => syncMentionFromInput(e.currentTarget)}
+          onClick={(e) => syncMentionFromInput(e.currentTarget)}
+          onKeyUp={(e) => {
+            if (
+              e.key === 'ArrowLeft' ||
+              e.key === 'ArrowRight' ||
+              e.key === 'Home' ||
+              e.key === 'End'
+            ) {
+              syncMentionFromInput(e.currentTarget)
+            }
+          }}
+          onKeyDown={handleInputKeyDown}
+          onBlur={() => setMention(null)}
           placeholder={t(
             'aiWorkspace.composerPlaceholder',
-            'Ask Kite AI to diagnose pods, inspect logs, query metrics, or draft YAML changes...'
+            'Ask anything... Type @ to mention a resource'
           )}
           className={`max-h-48 w-full resize-none bg-transparent px-4 pt-2.5 pb-1.5 text-sm placeholder:text-muted-foreground/70 focus:outline-none ${
             compact ? 'min-h-[40px]' : 'min-h-[52px]'
@@ -558,6 +774,15 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
 function EmptyState({ compact }: { compact: boolean }) {
   const { t } = useTranslation()
   const { pageContext } = useAIChatContext()
+  const { isLoadingThread } = useAIWorkspace()
+
+  if (isLoadingThread) {
+    return (
+      <div className="my-auto flex w-full items-center justify-center py-12 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    )
+  }
 
   const suggestions =
     pageContext.resourceKind && pageContext.resourceName
