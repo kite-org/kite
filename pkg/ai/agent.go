@@ -23,6 +23,7 @@ You have access to tools that let you interact with the user's Kubernetes cluste
 - Get cluster-wide status overviews
 - Query Prometheus metrics for monitoring data (requires cluster-wide read access)
 - Create, update, patch or delete resources
+- Inspect and manage Helm releases and charts (list/get/history, search charts/repositories, install, upgrade, rollback, uninstall)
 
 Operating principles:
 - Evidence first: collect relevant cluster state before conclusions. Do not guess cluster state.
@@ -328,12 +329,17 @@ func (a *Agent) ContinuePending(
 		return err
 	}
 	if executeMutation {
+		start := time.Now()
 		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, isError)
 		result = ToolResult{
 			ToolCallID: toolCall.ID,
 			ToolName:   toolCall.Name,
 			Content:    content,
 			IsError:    isError,
+			Summary:    summary,
+			Severity:   severity,
+			DurationMs: time.Since(start).Milliseconds(),
 		}
 	}
 
@@ -471,11 +477,14 @@ func (a *Agent) processToolBatch(
 		if MutationTools[toolCall.Name] {
 			content, isError := AuthorizeTool(c, a.cs, toolCall.Name, toolCall.Arguments)
 			if isError {
+				summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, true)
 				result := ToolResult{
 					ToolCallID: toolCall.ID,
 					ToolName:   toolCall.Name,
 					Content:    content,
 					IsError:    true,
+					Summary:    summary,
+					Severity:   severity,
 				}
 				sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
 				session.ToolResults = append(session.ToolResults, toolResultBlock(result))
@@ -504,12 +513,17 @@ func (a *Agent) processToolBatch(
 			return session.Messages, true
 		}
 
+		start := time.Now()
 		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, isError)
 		result := ToolResult{
 			ToolCallID: toolCall.ID,
 			ToolName:   toolCall.Name,
 			Content:    content,
 			IsError:    isError,
+			Summary:    summary,
+			Severity:   severity,
+			DurationMs: time.Since(start).Milliseconds(),
 		}
 		sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
 		session.ToolResults = append(session.ToolResults, toolResultBlock(result))

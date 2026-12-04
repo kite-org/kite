@@ -14,6 +14,7 @@ type UpgradeReleaseOptions struct {
 	Namespace            string
 	Timeout              time.Duration
 	ReuseValues          bool
+	ResetValues          bool
 	ResetThenReuseValues bool
 	Description          string
 	ForceConflicts       bool
@@ -27,6 +28,7 @@ func UpgradeRelease(ctx context.Context, cfg *action.Configuration, name string,
 	upgrade.Namespace = opts.Namespace
 	upgrade.Timeout = opts.Timeout
 	upgrade.ReuseValues = opts.ReuseValues
+	upgrade.ResetValues = opts.ResetValues
 	upgrade.ResetThenReuseValues = opts.ResetThenReuseValues
 	upgrade.Description = opts.Description
 	upgrade.ForceConflicts = opts.ForceConflicts

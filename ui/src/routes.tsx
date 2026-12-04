@@ -52,7 +52,7 @@ export const router = createBrowserRouter(
           element: <Overview />,
         },
         {
-          path: 'workspace',
+          path: 'ai',
           element: <AIWorkspacePage />,
         },
         {

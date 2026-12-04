@@ -76,6 +76,25 @@ export function describeAction(
       }
       return 'Update resource'
     }
+    case 'install_helm_release': {
+      const releaseTarget = ns ? `${ns}/${name}` : name
+      return `Install HelmRelease ${releaseTarget}`
+    }
+    case 'upgrade_helm_release': {
+      const releaseTarget = ns ? `${ns}/${name}` : name
+      return `Upgrade HelmRelease ${releaseTarget}`
+    }
+    case 'rollback_helm_release': {
+      const releaseTarget = ns ? `${ns}/${name}` : name
+      const revision = Number(args.revision)
+      return revision > 0
+        ? `Rollback HelmRelease ${releaseTarget} to revision ${revision}`
+        : `Rollback HelmRelease ${releaseTarget}`
+    }
+    case 'uninstall_helm_release': {
+      const releaseTarget = ns ? `${ns}/${name}` : name
+      return `Uninstall HelmRelease ${releaseTarget}`
+    }
     default:
       return tool
   }
