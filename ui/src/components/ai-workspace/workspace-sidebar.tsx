@@ -12,8 +12,8 @@ import { useAIWorkspace } from './ai-runtime-provider'
 
 function ThreadItem() {
   return (
-    <ThreadListItemPrimitive.Root className="group flex items-center gap-1 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/70 data-[active]:bg-muted data-[active]:font-medium">
-      <ThreadListItemPrimitive.Trigger className="flex min-w-0 flex-1 items-center gap-2 text-left">
+    <ThreadListItemPrimitive.Root className="group flex items-center rounded-md pr-1 text-sm transition-colors hover:bg-muted/70 data-[active]:bg-muted data-[active]:font-medium">
+      <ThreadListItemPrimitive.Trigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-1 pl-2 text-left">
         <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         <span className="truncate text-xs">
           <ThreadListItemPrimitive.Title fallback="New Investigation" />
@@ -22,7 +22,7 @@ function ThreadItem() {
       <ThreadListItemPrimitive.Delete asChild>
         <button
           type="button"
-          className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
+          className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
           aria-label="Delete thread"
         >
           <Trash2 className="h-3 w-3" />

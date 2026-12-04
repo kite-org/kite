@@ -328,12 +328,17 @@ func (a *Agent) ContinuePending(
 		return err
 	}
 	if executeMutation {
+		start := time.Now()
 		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, isError)
 		result = ToolResult{
 			ToolCallID: toolCall.ID,
 			ToolName:   toolCall.Name,
 			Content:    content,
 			IsError:    isError,
+			Summary:    summary,
+			Severity:   severity,
+			DurationMs: time.Since(start).Milliseconds(),
 		}
 	}
 
@@ -471,11 +476,14 @@ func (a *Agent) processToolBatch(
 		if MutationTools[toolCall.Name] {
 			content, isError := AuthorizeTool(c, a.cs, toolCall.Name, toolCall.Arguments)
 			if isError {
+				summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, true)
 				result := ToolResult{
 					ToolCallID: toolCall.ID,
 					ToolName:   toolCall.Name,
 					Content:    content,
 					IsError:    true,
+					Summary:    summary,
+					Severity:   severity,
 				}
 				sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
 				session.ToolResults = append(session.ToolResults, toolResultBlock(result))
@@ -504,12 +512,17 @@ func (a *Agent) processToolBatch(
 			return session.Messages, true
 		}
 
+		start := time.Now()
 		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, isError)
 		result := ToolResult{
 			ToolCallID: toolCall.ID,
 			ToolName:   toolCall.Name,
 			Content:    content,
 			IsError:    isError,
+			Summary:    summary,
+			Severity:   severity,
+			DurationMs: time.Since(start).Milliseconds(),
 		}
 		sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
 		session.ToolResults = append(session.ToolResults, toolResultBlock(result))

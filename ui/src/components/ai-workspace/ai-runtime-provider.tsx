@@ -20,11 +20,11 @@ import {
   type ThreadMessage,
   type ToolCallMessagePart,
 } from '@assistant-ui/react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { appendCurrentClusterHeader } from '@/lib/current-cluster'
-import { withSubPath } from '@/lib/subpath'
+import { apiClient } from '@/lib/api-client'
 import { useCluster } from '@/hooks/use-cluster'
 import { readAIChatSSEStream } from '@/components/ai-chat/ai-chat-stream'
 
@@ -32,6 +32,7 @@ import type {
   AIEffort,
   AIMode,
   AIThreadSummary,
+  DiagnosticSeverity,
   InspectorSelection,
   K8sInterruptPayload,
   K8sToolArtifact,
@@ -62,13 +63,9 @@ function createId(prefix = 'msg') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
 }
 
-function buildClusterHeaders(extra?: Record<string, string>) {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...extra,
-  }
-  appendCurrentClusterHeader(headers)
-  return headers
+interface CachedThreadDetail {
+  messages: ThreadMessage[]
+  mode: AIMode
 }
 
 function rehydrateMessages(raw: unknown): ThreadMessage[] {
@@ -144,6 +141,7 @@ interface AIWorkspaceContextValue {
   currentThreadId: string | null
   isRunning: boolean
   isLoadingThreads: boolean
+  isLoadingThread: boolean
   inspectedTool: InspectorSelection | null
   setInspectedTool: (selection: InspectorSelection | null) => void
   inspectorOpen: boolean
@@ -183,21 +181,25 @@ export function KiteAIRuntimeProvider({
   const { i18n } = useTranslation()
   const { currentCluster } = useCluster()
   const { pageContext } = useAIChatContext()
+  const queryClient = useQueryClient()
 
-  const [threads, setThreads] = useState<AIThreadSummary[]>([])
+  const clusterKey = currentCluster || ''
+  const threadsQueryKey = useMemo(
+    () => ['ai-threads', clusterKey] as const,
+    [clusterKey]
+  )
+
   const [currentThreadId, setCurrentThreadId] = useState<string | null>(
     initialThreadId || null
   )
   const [messages, setMessages] = useState<ThreadMessage[]>([])
   const [mode, setModeState] = useState<AIMode>('readwrite')
-  const [models, setModels] = useState<string[]>([])
-  const [defaultModel, setDefaultModel] = useState<string>('')
   const [selectedModel, setSelectedModelState] = useState<string>(() =>
     loadStoredModel()
   )
   const [effort, setEffortState] = useState<AIEffort>(() => loadStoredEffort())
   const [isRunning, setIsRunning] = useState(false)
-  const [isLoadingThreads, setIsLoadingThreads] = useState(false)
+  const [isLoadingThread, setIsLoadingThread] = useState(false)
   const [inspectedTool, setInspectedTool] = useState<InspectorSelection | null>(
     null
   )
@@ -211,7 +213,6 @@ export function KiteAIRuntimeProvider({
   const abortControllerRef = useRef<AbortController | null>(null)
   const activeRunIdRef = useRef(0)
   const selectSeqRef = useRef(0)
-  const listSeqRef = useRef(0)
   const deletedThreadIdsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -263,42 +264,51 @@ export function KiteAIRuntimeProvider({
     }
   }, [])
 
+  const modelsQuery = useQuery({
+    queryKey: ['ai-models', clusterKey],
+    queryFn: () =>
+      apiClient.get<{ models?: unknown; defaultModel?: unknown }>('/ai/models'),
+    staleTime: 2 * 60 * 1000,
+    retry: false,
+  })
+
+  const models = useMemo(
+    () =>
+      Array.isArray(modelsQuery.data?.models)
+        ? modelsQuery.data.models.filter(
+            (m): m is string => typeof m === 'string'
+          )
+        : [],
+    [modelsQuery.data]
+  )
+  const defaultModel =
+    typeof modelsQuery.data?.defaultModel === 'string'
+      ? modelsQuery.data.defaultModel
+      : ''
+
   useEffect(() => {
-    let cancelled = false
-    const loadModels = async () => {
-      try {
-        const res = await fetch(withSubPath('/api/v1/ai/models'), {
-          credentials: 'include',
-          headers: buildClusterHeaders(),
-        })
-        if (!res.ok || cancelled) return
-        const data = await res.json()
-        if (cancelled) return
-        const list = Array.isArray(data.models)
-          ? data.models.filter(
-              (m: unknown): m is string => typeof m === 'string'
-            )
-          : []
-        const def =
-          typeof data.defaultModel === 'string' ? data.defaultModel : ''
-        setModels(list)
-        setDefaultModel(def)
-        if (
-          selectedModelRef.current &&
-          list.length > 0 &&
-          !list.includes(selectedModelRef.current)
-        ) {
-          setSelectedModel('')
-        }
-      } catch {
-        // ignore model fetch error
-      }
+    if (
+      selectedModelRef.current &&
+      models.length > 0 &&
+      !models.includes(selectedModelRef.current)
+    ) {
+      setSelectedModel('')
     }
-    void loadModels()
-    return () => {
-      cancelled = true
-    }
-  }, [currentCluster, setSelectedModel])
+  }, [models, setSelectedModel])
+
+  const threadsQuery = useQuery({
+    queryKey: threadsQueryKey,
+    queryFn: async () => {
+      const data = await apiClient.get<{ threads?: AIThreadSummary[] }>(
+        '/ai/threads'
+      )
+      return Array.isArray(data.threads) ? data.threads : []
+    },
+    staleTime: 30 * 1000,
+  })
+
+  const threads = useMemo(() => threadsQuery.data ?? [], [threadsQuery.data])
+  const isLoadingThreads = threadsQuery.isLoading
 
   const commitMessages = useCallback(
     (updater: (prev: ThreadMessage[]) => ThreadMessage[]) => {
@@ -311,23 +321,8 @@ export function KiteAIRuntimeProvider({
   )
 
   const refreshThreads = useCallback(async () => {
-    const seq = ++listSeqRef.current
-    setIsLoadingThreads(true)
-    try {
-      const res = await fetch(withSubPath('/api/v1/ai/threads'), {
-        credentials: 'include',
-        headers: buildClusterHeaders(),
-      })
-      if (!res.ok || listSeqRef.current !== seq) return
-      const data = await res.json()
-      if (listSeqRef.current !== seq) return
-      setThreads(Array.isArray(data.threads) ? data.threads : [])
-    } finally {
-      if (listSeqRef.current === seq) {
-        setIsLoadingThreads(false)
-      }
-    }
-  }, [])
+    await queryClient.invalidateQueries({ queryKey: threadsQueryKey })
+  }, [queryClient, threadsQueryKey])
 
   const persistThread = useCallback(
     async (
@@ -340,29 +335,26 @@ export function KiteAIRuntimeProvider({
       const title = explicitTitle ?? deriveThreadTitle(nextMessages)
       const resolvedMode = nextMode ?? modeRef.current
       try {
-        const res = await fetch(
-          withSubPath(`/api/v1/ai/threads/${encodeURIComponent(threadId)}`),
+        const saved = await apiClient.put<AIThreadSummary>(
+          `/ai/threads/${encodeURIComponent(threadId)}`,
           {
-            method: 'PUT',
-            credentials: 'include',
-            headers: buildClusterHeaders(),
-            body: JSON.stringify({
-              title,
-              mode: resolvedMode,
-              messages: nextMessages,
-            }),
+            title,
+            mode: resolvedMode,
+            messages: nextMessages,
           }
         )
-        if (!res.ok) {
-          toast.error('Failed to save AI conversation')
-          return false
-        }
         if (!deletedThreadIdsRef.current.has(threadId)) {
-          const saved = (await res.json()) as AIThreadSummary
-          setThreads((prev) => {
-            const filtered = prev.filter((t) => t.id !== saved.id)
-            return [saved, ...filtered]
-          })
+          queryClient.setQueryData<CachedThreadDetail>(
+            ['ai-thread', clusterKey, threadId],
+            {
+              messages: [...nextMessages],
+              mode: resolvedMode,
+            }
+          )
+          queryClient.setQueryData<AIThreadSummary[]>(
+            threadsQueryKey,
+            (prev = []) => [saved, ...prev.filter((t) => t.id !== saved.id)]
+          )
         }
         return true
       } catch {
@@ -370,7 +362,7 @@ export function KiteAIRuntimeProvider({
         return false
       }
     },
-    []
+    [clusterKey, queryClient, threadsQueryKey]
   )
 
   const stopActiveRun = useCallback(
@@ -410,15 +402,13 @@ export function KiteAIRuntimeProvider({
   useEffect(() => {
     stopActiveRun(false)
     selectSeqRef.current += 1
-    listSeqRef.current += 1
-    setThreads([])
+    setIsLoadingThread(false)
     setCurrentThreadId(initialThreadId || null)
     currentThreadIdRef.current = initialThreadId || null
     messagesRef.current = []
     setMessages([])
     setInspectedTool(null)
-    void refreshThreads()
-  }, [currentCluster, initialThreadId, refreshThreads, stopActiveRun])
+  }, [clusterKey, initialThreadId, stopActiveRun])
 
   const selectThread = useCallback(
     async (threadId: string) => {
@@ -426,29 +416,52 @@ export function KiteAIRuntimeProvider({
       const seq = ++selectSeqRef.current
       setCurrentThreadId(threadId)
       currentThreadIdRef.current = threadId
-      messagesRef.current = []
-      setMessages([])
       setInspectedTool(null)
 
-      const res = await fetch(
-        withSubPath(`/api/v1/ai/threads/${encodeURIComponent(threadId)}`),
-        {
-          credentials: 'include',
-          headers: buildClusterHeaders(),
+      const threadQueryKey = ['ai-thread', clusterKey, threadId] as const
+      const cached =
+        queryClient.getQueryData<CachedThreadDetail>(threadQueryKey)
+      if (cached) {
+        messagesRef.current = cached.messages
+        setMessages(cached.messages)
+        modeRef.current = cached.mode
+        setModeState(cached.mode)
+        setIsLoadingThread(false)
+      } else {
+        messagesRef.current = []
+        setMessages([])
+        setIsLoadingThread(true)
+      }
+
+      try {
+        const detail = await queryClient.fetchQuery<CachedThreadDetail>({
+          queryKey: threadQueryKey,
+          queryFn: async () => {
+            const data = await apiClient.get<{
+              messages?: unknown
+              mode?: string
+            }>(`/ai/threads/${encodeURIComponent(threadId)}`)
+            return {
+              messages: rehydrateMessages(data.messages),
+              mode: data.mode === 'readonly' ? 'readonly' : 'readwrite',
+            }
+          },
+          staleTime: 0,
+        })
+        if (selectSeqRef.current !== seq) return
+        messagesRef.current = detail.messages
+        setMessages(detail.messages)
+        modeRef.current = detail.mode
+        setModeState(detail.mode)
+      } catch {
+        // ignore fetch error when switching thread
+      } finally {
+        if (selectSeqRef.current === seq) {
+          setIsLoadingThread(false)
         }
-      )
-      if (!res.ok || selectSeqRef.current !== seq) return
-      const data = await res.json()
-      if (selectSeqRef.current !== seq) return
-      const loaded = rehydrateMessages(data.messages)
-      messagesRef.current = loaded
-      setMessages(loaded)
-      const nextMode: AIMode =
-        data.mode === 'readonly' ? 'readonly' : 'readwrite'
-      modeRef.current = nextMode
-      setModeState(nextMode)
+      }
     },
-    [stopActiveRun]
+    [clusterKey, queryClient, stopActiveRun]
   )
 
   useEffect(() => {
@@ -460,6 +473,7 @@ export function KiteAIRuntimeProvider({
   const createNewThread = useCallback(() => {
     stopActiveRun(true)
     selectSeqRef.current += 1
+    setIsLoadingThread(false)
     setCurrentThreadId(null)
     currentThreadIdRef.current = null
     messagesRef.current = []
@@ -467,30 +481,31 @@ export function KiteAIRuntimeProvider({
     setInspectedTool(null)
   }, [stopActiveRun])
 
-  const setMode = useCallback((nextMode: AIMode) => {
-    modeRef.current = nextMode
-    setModeState(nextMode)
-    const threadId = currentThreadIdRef.current
-    if (
-      threadId &&
-      messagesRef.current.length > 0 &&
-      !deletedThreadIdsRef.current.has(threadId)
-    ) {
-      void fetch(
-        withSubPath(`/api/v1/ai/threads/${encodeURIComponent(threadId)}`),
-        {
-          method: 'PUT',
-          credentials: 'include',
-          headers: buildClusterHeaders(),
-          body: JSON.stringify({ mode: nextMode }),
-        }
-      ).then((res) => {
-        if (!res.ok) {
-          toast.error('Failed to update workspace mode')
-        }
-      })
-    }
-  }, [])
+  const setMode = useCallback(
+    (nextMode: AIMode) => {
+      modeRef.current = nextMode
+      setModeState(nextMode)
+      const threadId = currentThreadIdRef.current
+      if (
+        threadId &&
+        messagesRef.current.length > 0 &&
+        !deletedThreadIdsRef.current.has(threadId)
+      ) {
+        queryClient.setQueryData<CachedThreadDetail>(
+          ['ai-thread', clusterKey, threadId],
+          (prev) => (prev ? { ...prev, mode: nextMode } : prev)
+        )
+        void apiClient
+          .put(`/ai/threads/${encodeURIComponent(threadId)}`, {
+            mode: nextMode,
+          })
+          .catch(() => {
+            toast.error('Failed to update workspace mode')
+          })
+      }
+    },
+    [clusterKey, queryClient]
+  )
 
   const flushCurrentThread = useCallback(async (): Promise<string | null> => {
     const threadId = currentThreadIdRef.current
@@ -569,6 +584,29 @@ export function KiteAIRuntimeProvider({
               tool_name: string
               content: string
               is_error?: boolean
+              summary?: string
+              severity?: DiagnosticSeverity
+              duration_ms?: number
+            }
+          }
+          const mergeTraceArtifact = (
+            existing: K8sToolArtifact | undefined
+          ): K8sToolArtifact | undefined => {
+            const hasMeta =
+              Boolean(tool_result.summary) ||
+              Boolean(tool_result.severity) ||
+              typeof tool_result.duration_ms === 'number'
+            if (!hasMeta) return existing
+            return {
+              kind: existing?.kind ?? 'k8s-trace',
+              ...existing,
+              ...(tool_result.summary ? { summary: tool_result.summary } : {}),
+              ...(tool_result.severity
+                ? { severity: tool_result.severity }
+                : {}),
+              ...(typeof tool_result.duration_ms === 'number'
+                ? { durationMs: tool_result.duration_ms }
+                : {}),
             }
           }
           updateAssistantMessage(assistantId, (parts) =>
@@ -577,10 +615,14 @@ export function KiteAIRuntimeProvider({
                 part.type === 'tool-call' &&
                 part.toolCallId === tool_result.tool_call_id
               ) {
+                const nextArtifact = mergeTraceArtifact(
+                  part.artifact as K8sToolArtifact | undefined
+                )
                 return {
                   ...part,
                   result: tool_result.content,
                   isError: Boolean(tool_result.is_error),
+                  ...(nextArtifact ? { artifact: nextArtifact } : {}),
                   interrupt: undefined,
                 }
               }
@@ -593,6 +635,7 @@ export function KiteAIRuntimeProvider({
                   ...prev,
                   result: tool_result.content,
                   isError: Boolean(tool_result.is_error),
+                  artifact: mergeTraceArtifact(prev.artifact),
                   interrupt: undefined,
                 }
               : prev
@@ -766,10 +809,9 @@ export function KiteAIRuntimeProvider({
       abortControllerRef.current = controller
 
       try {
-        const response = await fetch(withSubPath('/api/v1/ai/chat'), {
+        const response = await apiClient.request('/ai/chat', {
           method: 'POST',
-          credentials: 'include',
-          headers: buildClusterHeaders({ 'Accept-Language': requestLanguage }),
+          headers: { 'Accept-Language': requestLanguage },
           body: JSON.stringify({
             messages: requestMessages,
             mode: modeRef.current,
@@ -1041,10 +1083,8 @@ export function KiteAIRuntimeProvider({
       abortControllerRef.current = controller
 
       try {
-        const response = await fetch(withSubPath('/api/v1/ai/continue'), {
+        const response = await apiClient.request('/ai/continue', {
           method: 'POST',
-          credentials: 'include',
-          headers: buildClusterHeaders(),
           body: JSON.stringify({
             sessionId,
             action,
@@ -1134,52 +1174,51 @@ export function KiteAIRuntimeProvider({
 
   const onRenameThread = useCallback(
     async (threadId: string, newTitle: string) => {
-      const res = await fetch(
-        withSubPath(`/api/v1/ai/threads/${encodeURIComponent(threadId)}`),
-        {
-          method: 'PUT',
-          credentials: 'include',
-          headers: buildClusterHeaders(),
-          body: JSON.stringify({ title: newTitle }),
-        }
-      )
-      if (res.ok) {
-        setThreads((prev) =>
-          prev.map((t) => (t.id === threadId ? { ...t, title: newTitle } : t))
+      try {
+        await apiClient.put(`/ai/threads/${encodeURIComponent(threadId)}`, {
+          title: newTitle,
+        })
+        queryClient.setQueryData<AIThreadSummary[]>(
+          threadsQueryKey,
+          (prev = []) =>
+            prev.map((t) => (t.id === threadId ? { ...t, title: newTitle } : t))
         )
+      } catch {
+        toast.error('Failed to rename AI conversation')
       }
     },
-    []
+    [queryClient, threadsQueryKey]
   )
 
   const onDeleteThread = useCallback(
     async (threadId: string) => {
       deletedThreadIdsRef.current.add(threadId)
+      queryClient.removeQueries({
+        queryKey: ['ai-thread', clusterKey, threadId],
+      })
       if (currentThreadIdRef.current === threadId) {
         stopActiveRun(false)
         selectSeqRef.current += 1
+        setIsLoadingThread(false)
         setCurrentThreadId(null)
         currentThreadIdRef.current = null
         messagesRef.current = []
         setMessages([])
         setInspectedTool(null)
       }
-      setThreads((prev) => prev.filter((t) => t.id !== threadId))
-
-      const res = await fetch(
-        withSubPath(`/api/v1/ai/threads/${encodeURIComponent(threadId)}`),
-        {
-          method: 'DELETE',
-          credentials: 'include',
-          headers: buildClusterHeaders(),
-        }
+      queryClient.setQueryData<AIThreadSummary[]>(
+        threadsQueryKey,
+        (prev = []) => prev.filter((t) => t.id !== threadId)
       )
-      if (!res.ok) {
+
+      try {
+        await apiClient.delete(`/ai/threads/${encodeURIComponent(threadId)}`)
+      } catch {
         deletedThreadIdsRef.current.delete(threadId)
         void refreshThreads()
       }
     },
-    [refreshThreads, stopActiveRun]
+    [clusterKey, queryClient, refreshThreads, stopActiveRun, threadsQueryKey]
   )
 
   const attachmentAdapter = useMemo(() => new SimpleTextAttachmentAdapter(), [])
@@ -1220,6 +1259,7 @@ export function KiteAIRuntimeProvider({
       currentThreadId,
       isRunning,
       isLoadingThreads,
+      isLoadingThread,
       inspectedTool,
       setInspectedTool,
       inspectorOpen,
@@ -1238,6 +1278,7 @@ export function KiteAIRuntimeProvider({
       inspectedTool,
       inspectorOpen,
       isLoadingThreads,
+      isLoadingThread,
       isRunning,
       messages,
       mode,
