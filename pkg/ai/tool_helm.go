@@ -121,6 +121,9 @@ func requiredHelmToolPermissions(toolName string, args map[string]interface{}) (
 		if err != nil {
 			return nil, true, err
 		}
+		if namespace == common.AllNamespaces {
+			return nil, true, fmt.Errorf("namespace must be a specific namespace")
+		}
 		return []toolPermission{{
 			Resource:  string(common.HelmReleases),
 			Verb:      string(common.VerbGet),
@@ -288,6 +291,9 @@ func executeGetHelmRelease(_ context.Context, cs *cluster.ClientSet, args map[st
 	if err != nil {
 		return "Error: " + err.Error(), true
 	}
+	if namespace == common.AllNamespaces {
+		return "Error: namespace must be a specific namespace", true
+	}
 
 	cfg, err := helmActionConfig(cs, namespace)
 	if err != nil {
@@ -366,6 +372,9 @@ func executeGetHelmReleaseHistory(_ context.Context, cs *cluster.ClientSet, args
 	namespace, err := getRequiredString(args, "namespace")
 	if err != nil {
 		return "Error: " + err.Error(), true
+	}
+	if namespace == common.AllNamespaces {
+		return "Error: namespace must be a specific namespace", true
 	}
 
 	cfg, err := helmActionConfig(cs, namespace)
@@ -631,15 +640,19 @@ func searchArtifactHubCharts(ctx context.Context, query, repoFilter string, limi
 		if pkg.Repository.Kind != 0 {
 			continue
 		}
+		version := pkg.Version
 		chartURL := ""
 		if latestPkg, err := helmutil.LatestChartPackage(ctx, helmutil.ChartSourceArtifactHub, pkg.Repository.Name, pkg.Name); err == nil {
 			chartURL = latestPkg.URL
+			if strings.TrimSpace(latestPkg.Version) != "" {
+				version = latestPkg.Version
+			}
 		}
 		results = append(results, helmChartSearchResult{
 			Name:        pkg.Name,
 			Repository:  pkg.Repository.Name,
 			Source:      helmutil.ChartSourceArtifactHub,
-			Version:     pkg.Version,
+			Version:     version,
 			AppVersion:  pkg.AppVersion,
 			ChartURL:    chartURL,
 			Description: pkg.Description,
@@ -768,6 +781,7 @@ type helmUpgradeParams struct {
 	Values            map[string]interface{}
 	HasValues         bool
 	ReuseValues       bool
+	ResetValues       bool
 	Description       string
 	ForceConflicts    bool
 	RollbackOnFailure bool
@@ -794,7 +808,15 @@ func parseHelmUpgradeParams(args map[string]interface{}) (helmUpgradeParams, err
 	if values == nil {
 		values = map[string]interface{}{}
 	}
-	reuseValues := parseOptionalBool(args, "reuse_values", !hasValues)
+	explicitReuse, hasReuseArg := args["reuse_values"].(bool)
+	reuseValues := !hasValues
+	resetValues := false
+	if hasReuseArg {
+		reuseValues = explicitReuse
+		if !explicitReuse && len(values) == 0 {
+			resetValues = true
+		}
+	}
 	repoName, _ := args["repository_name"].(string)
 	source, _ := args["source"].(string)
 	desc, _ := args["description"].(string)
@@ -808,6 +830,7 @@ func parseHelmUpgradeParams(args map[string]interface{}) (helmUpgradeParams, err
 		Values:            values,
 		HasValues:         hasValues,
 		ReuseValues:       reuseValues,
+		ResetValues:       resetValues,
 		Description:       strings.TrimSpace(desc),
 		ForceConflicts:    parseOptionalBool(args, "force_conflicts", false),
 		RollbackOnFailure: parseOptionalBool(args, "rollback_on_failure", false),
@@ -854,6 +877,7 @@ func runHelmUpgrade(ctx context.Context, cs *cluster.ClientSet, params helmUpgra
 		Namespace:         params.Namespace,
 		Timeout:           helmAIToolTimeout,
 		ReuseValues:       params.ReuseValues,
+		ResetValues:       params.ResetValues,
 		Description:       desc,
 		ForceConflicts:    params.ForceConflicts,
 		RollbackOnFailure: params.RollbackOnFailure,
@@ -984,11 +1008,13 @@ func executeUninstallHelmRelease(_ context.Context, cs *cluster.ClientSet, user 
 		runErr = err
 		return fmt.Sprintf("Error uninstalling Helm release %s/%s: %v", namespace, name, err), true
 	}
+	var cleanupWarning string
 	if err := model.DB.
 		Where("cluster_name = ? AND type = ? AND key = ?", cs.Name, scheduler.HelmReleaseAutoUpgradeTaskType, scheduler.HelmReleaseAutoUpgradeTaskKey(namespace, name)).
 		Delete(&model.ScheduledTask{}).Error; err != nil {
 		klog.Errorf("Failed to delete helm release auto upgrade task: %v", err)
+		cleanupWarning = fmt.Sprintf(" Warning: failed to remove associated auto-upgrade task (%v).", err)
 	}
 	success = true
-	return fmt.Sprintf("Successfully uninstalled Helm release %s/%s.", namespace, name), false
+	return fmt.Sprintf("Successfully uninstalled Helm release %s/%s.%s", namespace, name, cleanupWarning), false
 }

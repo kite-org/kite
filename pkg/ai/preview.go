@@ -202,13 +202,6 @@ func canReadHelmReleaseForPreview(c *gin.Context, cs *cluster.ClientSet, namespa
 
 const maxPreviewYAMLChars = 32 * 1024
 
-func truncatePreviewYAML(content string) string {
-	if len(content) <= maxPreviewYAMLChars {
-		return content
-	}
-	return content[:maxPreviewYAMLChars] + "\n# ... preview truncated (manifest too large)\n"
-}
-
 func summarizeLargeManifestForPreview(manifest string) string {
 	if strings.TrimSpace(manifest) == "" {
 		return ""
@@ -262,22 +255,58 @@ func buildHelmDiffPreviewYAML(current, next *release.Release) (string, string) {
 	diff := helmutil.ToHelmReleaseDryRunDiffResponse(current, next)
 	beforeDocs := make([]string, 0)
 	afterDocs := make([]string, 0)
+	beforeSize := 0
+	afterSize := 0
+	omitted := 0
 	for _, res := range diff.Resources {
 		if res.Status == "unchanged" {
 			continue
 		}
+		var beforeDoc, afterDoc string
 		if res.OriginalContent != "" {
-			beforeDocs = append(beforeDocs, summarizeLargeManifestForPreview(res.OriginalContent))
+			beforeDoc = summarizeLargeManifestForPreview(res.OriginalContent)
 		}
 		if res.ModifiedContent != "" {
-			afterDocs = append(afterDocs, summarizeLargeManifestForPreview(res.ModifiedContent))
+			afterDoc = summarizeLargeManifestForPreview(res.ModifiedContent)
+		}
+		nextBeforeSize := beforeSize
+		if beforeDoc != "" {
+			if len(beforeDocs) > 0 {
+				nextBeforeSize += 5
+			}
+			nextBeforeSize += len(beforeDoc)
+		}
+		nextAfterSize := afterSize
+		if afterDoc != "" {
+			if len(afterDocs) > 0 {
+				nextAfterSize += 5
+			}
+			nextAfterSize += len(afterDoc)
+		}
+		if nextBeforeSize > maxPreviewYAMLChars || nextAfterSize > maxPreviewYAMLChars {
+			omitted++
+			continue
+		}
+		if beforeDoc != "" {
+			beforeDocs = append(beforeDocs, beforeDoc)
+			beforeSize = nextBeforeSize
+		}
+		if afterDoc != "" {
+			afterDocs = append(afterDocs, afterDoc)
+			afterSize = nextAfterSize
 		}
 	}
-	if len(beforeDocs) == 0 && len(afterDocs) == 0 {
+	if len(beforeDocs) == 0 && len(afterDocs) == 0 && omitted == 0 {
 		return "# No manifest changes detected\n", "# No manifest changes detected\n"
 	}
-	return truncatePreviewYAML(strings.Join(beforeDocs, "\n---\n")),
-		truncatePreviewYAML(strings.Join(afterDocs, "\n---\n"))
+	beforeYAML := strings.Join(beforeDocs, "\n---\n")
+	afterYAML := strings.Join(afterDocs, "\n---\n")
+	if omitted > 0 {
+		note := fmt.Sprintf("\n# ... %d additional changed resource(s) omitted (preview size limit reached)\n", omitted)
+		beforeYAML += note
+		afterYAML += note
+	}
+	return beforeYAML, afterYAML
 }
 
 func buildHelmInstallPreview(c *gin.Context, cs *cluster.ClientSet, args map[string]interface{}) *ToolArtifact {
