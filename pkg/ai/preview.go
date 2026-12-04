@@ -8,7 +8,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/cluster"
 	"github.com/zxh326/kite/pkg/common"
+	"github.com/zxh326/kite/pkg/helmutil"
 	"github.com/zxh326/kite/pkg/rbac"
+	"helm.sh/helm/v4/pkg/action"
+	release "helm.sh/helm/v4/pkg/release/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	k8stypes "k8s.io/apimachinery/pkg/types"
@@ -172,9 +175,261 @@ func buildMutationPreview(c *gin.Context, cs *cluster.ClientSet, toolName string
 			Container:    options.Container,
 			Command:      options.Command,
 		}
+
+	case "install_helm_release":
+		return buildHelmInstallPreview(c, cs, args)
+
+	case "upgrade_helm_release":
+		return buildHelmUpgradePreview(c, cs, args)
+
+	case "rollback_helm_release":
+		return buildHelmRollbackPreview(c, cs, args)
+
+	case "uninstall_helm_release":
+		return buildHelmUninstallPreview(c, cs, args)
 	}
 
 	return nil
+}
+
+func canReadHelmReleaseForPreview(c *gin.Context, cs *cluster.ClientSet, namespace string) bool {
+	user, ok := currentUserFromGin(c)
+	if !ok {
+		return false
+	}
+	return rbac.CanAccess(user, string(common.HelmReleases), string(common.VerbGet), cs.Name, namespace)
+}
+
+const maxPreviewYAMLChars = 32 * 1024
+
+func truncatePreviewYAML(content string) string {
+	if len(content) <= maxPreviewYAMLChars {
+		return content
+	}
+	return content[:maxPreviewYAMLChars] + "\n# ... preview truncated (manifest too large)\n"
+}
+
+func summarizeLargeManifestForPreview(manifest string) string {
+	if strings.TrimSpace(manifest) == "" {
+		return ""
+	}
+	parts := strings.Split(manifest, "\n---")
+	out := make([]string, 0, len(parts))
+	total := 0
+	truncated := false
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		if trimmed == "" {
+			continue
+		}
+		doc := trimmed
+		obj := &unstructured.Unstructured{}
+		if err := yaml.Unmarshal([]byte(trimmed), &obj.Object); err == nil && len(obj.Object) > 0 {
+			kind := strings.ToLower(strings.TrimSpace(obj.GetKind()))
+			switch kind {
+			case "secret", "configmap":
+				redactSensitiveResourceData(resourceInfo{Kind: obj.GetKind()}, obj)
+				if marshaled, err := yaml.Marshal(obj.Object); err == nil {
+					doc = strings.TrimSpace(string(marshaled))
+				}
+			case "customresourcedefinition":
+				doc = fmt.Sprintf(
+					"apiVersion: %s\nkind: %s\nmetadata:\n  name: %s\n# (CRD spec omitted from preview)",
+					obj.GetAPIVersion(),
+					obj.GetKind(),
+					obj.GetName(),
+				)
+			}
+		}
+		if total+len(doc) > maxPreviewYAMLChars {
+			truncated = true
+			break
+		}
+		out = append(out, doc)
+		total += len(doc) + 5
+	}
+	result := strings.Join(out, "\n---\n")
+	if truncated {
+		result += "\n# ... remaining resources omitted (manifest too large for preview)\n"
+	}
+	return result
+}
+
+func buildHelmDiffPreviewYAML(current, next *release.Release) (string, string) {
+	if current == nil || next == nil {
+		return "", ""
+	}
+	diff := helmutil.ToHelmReleaseDryRunDiffResponse(current, next)
+	beforeDocs := make([]string, 0)
+	afterDocs := make([]string, 0)
+	for _, res := range diff.Resources {
+		if res.Status == "unchanged" {
+			continue
+		}
+		if res.OriginalContent != "" {
+			beforeDocs = append(beforeDocs, summarizeLargeManifestForPreview(res.OriginalContent))
+		}
+		if res.ModifiedContent != "" {
+			afterDocs = append(afterDocs, summarizeLargeManifestForPreview(res.ModifiedContent))
+		}
+	}
+	if len(beforeDocs) == 0 && len(afterDocs) == 0 {
+		return "# No manifest changes detected\n", "# No manifest changes detected\n"
+	}
+	return truncatePreviewYAML(strings.Join(beforeDocs, "\n---\n")),
+		truncatePreviewYAML(strings.Join(afterDocs, "\n---\n"))
+}
+
+func buildHelmInstallPreview(c *gin.Context, cs *cluster.ClientSet, args map[string]interface{}) *ToolArtifact {
+	params, err := parseHelmInstallParams(args)
+	if err != nil {
+		return &ToolArtifact{
+			Kind:         "k8s-diff",
+			Operation:    "install",
+			ResourceKind: "HelmRelease",
+			DryRunError:  err.Error(),
+		}
+	}
+	artifact := &ToolArtifact{
+		Kind:         "k8s-diff",
+		Operation:    "install",
+		ResourceKind: "HelmRelease",
+		ResourceName: params.Name,
+		Namespace:    params.Namespace,
+	}
+	rel, dryRunErr := runHelmInstall(c.Request.Context(), cs, params, true)
+	if dryRunErr != nil {
+		artifact.DryRunError = dryRunErr.Error()
+		return artifact
+	}
+	artifact.AfterYAML = summarizeLargeManifestForPreview(rel.Manifest)
+	return artifact
+}
+
+func buildHelmUpgradePreview(c *gin.Context, cs *cluster.ClientSet, args map[string]interface{}) *ToolArtifact {
+	params, err := parseHelmUpgradeParams(args)
+	if err != nil {
+		return &ToolArtifact{
+			Kind:         "k8s-diff",
+			Operation:    "upgrade",
+			ResourceKind: "HelmRelease",
+			DryRunError:  err.Error(),
+		}
+	}
+	if !canReadHelmReleaseForPreview(c, cs, params.Namespace) {
+		return nil
+	}
+	artifact := &ToolArtifact{
+		Kind:         "k8s-diff",
+		Operation:    "upgrade",
+		ResourceKind: "HelmRelease",
+		ResourceName: params.Name,
+		Namespace:    params.Namespace,
+	}
+	current, next, dryRunErr := runHelmUpgrade(c.Request.Context(), cs, params, true)
+	if dryRunErr != nil {
+		artifact.DryRunError = dryRunErr.Error()
+		return artifact
+	}
+	artifact.BeforeYAML, artifact.AfterYAML = buildHelmDiffPreviewYAML(current, next)
+	return artifact
+}
+
+func buildHelmRollbackPreview(c *gin.Context, cs *cluster.ClientSet, args map[string]interface{}) *ToolArtifact {
+	name, err := getRequiredString(args, "name")
+	if err != nil {
+		return nil
+	}
+	namespace, err := getRequiredString(args, "namespace")
+	if err != nil {
+		return nil
+	}
+	if !canReadHelmReleaseForPreview(c, cs, namespace) {
+		return nil
+	}
+	artifact := &ToolArtifact{
+		Kind:         "k8s-diff",
+		Operation:    "rollback",
+		ResourceKind: "HelmRelease",
+		ResourceName: name,
+		Namespace:    namespace,
+	}
+	cfg, err := helmActionConfig(cs, namespace)
+	if err != nil {
+		artifact.DryRunError = err.Error()
+		return artifact
+	}
+	current, err := helmutil.GetRelease(cfg, name)
+	if err != nil {
+		artifact.DryRunError = err.Error()
+		return artifact
+	}
+
+	targetRevision := parseOptionalInt(args, "revision", 0)
+	if targetRevision == 0 {
+		targetRevision = current.Version - 1
+	}
+	if targetRevision <= 0 {
+		artifact.DryRunError = "no previous helm release revision found"
+		return artifact
+	}
+
+	releasers, err := action.NewHistory(cfg).Run(name)
+	if err != nil {
+		artifact.DryRunError = err.Error()
+		return artifact
+	}
+	releases, err := helmutil.ReleasesFromReleasers(releasers)
+	if err != nil {
+		artifact.DryRunError = err.Error()
+		return artifact
+	}
+	var target *release.Release
+	for _, rel := range releases {
+		if rel.Version == targetRevision {
+			target = rel
+			break
+		}
+	}
+	if target == nil {
+		artifact.DryRunError = fmt.Sprintf("revision %d not found", targetRevision)
+		return artifact
+	}
+	artifact.BeforeYAML, artifact.AfterYAML = buildHelmDiffPreviewYAML(current, target)
+	return artifact
+}
+
+func buildHelmUninstallPreview(c *gin.Context, cs *cluster.ClientSet, args map[string]interface{}) *ToolArtifact {
+	name, err := getRequiredString(args, "name")
+	if err != nil {
+		return nil
+	}
+	namespace, err := getRequiredString(args, "namespace")
+	if err != nil {
+		return nil
+	}
+	if !canReadHelmReleaseForPreview(c, cs, namespace) {
+		return nil
+	}
+	artifact := &ToolArtifact{
+		Kind:         "k8s-diff",
+		Operation:    "delete",
+		ResourceKind: "HelmRelease",
+		ResourceName: name,
+		Namespace:    namespace,
+	}
+	cfg, err := helmActionConfig(cs, namespace)
+	if err != nil {
+		artifact.DryRunError = err.Error()
+		return artifact
+	}
+	current, err := helmutil.GetRelease(cfg, name)
+	if err != nil {
+		artifact.DryRunError = err.Error()
+		return artifact
+	}
+	artifact.BeforeYAML = summarizeLargeManifestForPreview(current.Manifest)
+	return artifact
 }
 
 func buildPatchPreview(c *gin.Context, cs *cluster.ClientSet, args map[string]interface{}) *ToolArtifact {

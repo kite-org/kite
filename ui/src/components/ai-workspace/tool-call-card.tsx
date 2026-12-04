@@ -56,6 +56,25 @@ function summarizeToolTarget(
     const pod = ns ? `${ns}/${name}` : name
     return pod
   }
+  if (
+    toolName === 'get_helm_release' ||
+    toolName === 'get_helm_release_history' ||
+    toolName === 'install_helm_release' ||
+    toolName === 'upgrade_helm_release' ||
+    toolName === 'rollback_helm_release' ||
+    toolName === 'uninstall_helm_release'
+  ) {
+    return ns ? `${ns}/${name}` : name
+  }
+  if (toolName === 'list_helm_releases') {
+    return ns || 'all namespaces'
+  }
+  if (toolName === 'search_helm_charts') {
+    const query = typeof args.query === 'string' ? args.query : ''
+    const repo = typeof args.repository === 'string' ? args.repository : ''
+    if (query && repo) return `${repo}: ${query}`
+    return query || repo
+  }
   if (kind && name) return ns ? `${kind} ${ns}/${name}` : `${kind} ${name}`
   if (kind) return ns ? `${kind} (${ns})` : kind
   return ''

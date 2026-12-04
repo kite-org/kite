@@ -26,8 +26,8 @@ function FloatingChatInner({ onClose }: { onClose: () => void }) {
   const openWorkspace = async () => {
     const savedId = (await flushCurrentThread()) || currentThreadId
     const target = savedId
-      ? `/workspace?threadId=${encodeURIComponent(savedId)}`
-      : '/workspace'
+      ? `/ai?threadId=${encodeURIComponent(savedId)}`
+      : '/ai'
     closeChat()
     navigate(target)
   }
@@ -37,7 +37,7 @@ function FloatingChatInner({ onClose }: { onClose: () => void }) {
       <div className="flex h-11 shrink-0 items-center justify-between border-b bg-muted/50 px-3">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Bot className="h-4 w-4" />
-          {t('aiWorkspace.title', 'AI Workspace')}
+          {t('aiWorkspace.title', 'AI')}
         </div>
 
         <div className="flex items-center gap-0.5">
@@ -69,7 +69,7 @@ function FloatingChatInner({ onClose }: { onClose: () => void }) {
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top">
-              {t('aiWorkspace.openWorkspace', 'Open full AI Workspace')}
+              {t('aiWorkspace.openWorkspace', 'Open full view')}
             </TooltipContent>
           </Tooltip>
 

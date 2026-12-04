@@ -83,7 +83,7 @@ defaultMenus['sidebar.groups.application'].push({
   icon: getResourceIconComponent('IconPackage'),
 })
 
-export const SIDEBAR_CONFIG_VERSION = 7
+export const SIDEBAR_CONFIG_VERSION = 8
 
 export const GENERAL_GROUP_ID = 'sidebar-groups-general'
 export const AI_WORKSPACE_ITEM_ID = 'sidebar-ai-workspace'
@@ -103,8 +103,8 @@ const generalItems: SidebarItem[] = [
   {
     id: AI_WORKSPACE_ITEM_ID,
     type: 'link',
-    titleKey: 'nav.aiWorkspace',
-    url: '/workspace',
+    titleKey: 'AI',
+    url: '/ai',
     icon: 'IconSparkles',
     visible: true,
     pinned: false,
@@ -286,9 +286,10 @@ export function migrateSidebarConfig(
         .filter((item) => !removedItemIds.has(item.id))
         .map((item): SidebarItem => {
           const apiGroup = item.apiGroup || item.crdGroup
+          const isAIWorkspaceItem = item.id === AI_WORKSPACE_ITEM_ID
           const baseItem = {
             id: item.id,
-            titleKey: item.titleKey,
+            titleKey: isAIWorkspaceItem ? 'AI' : item.titleKey,
             icon: item.icon,
             visible: item.visible,
             pinned: item.pinned,
@@ -310,7 +311,7 @@ export function migrateSidebarConfig(
               (!item.type && item.url?.startsWith('/crds/'))
                 ? 'customResource'
                 : 'link',
-            url: item.url!,
+            url: isAIWorkspaceItem ? '/ai' : item.url!,
           }
         }),
     })),

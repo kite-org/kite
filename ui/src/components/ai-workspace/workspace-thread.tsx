@@ -690,7 +690,7 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
           onBlur={() => setMention(null)}
           placeholder={t(
             'aiWorkspace.composerPlaceholder',
-            'Ask Kite AI to diagnose pods, inspect logs, query metrics, or draft YAML changes...'
+            'Ask anything... Type @ to mention a resource'
           )}
           className={`max-h-48 w-full resize-none bg-transparent px-4 pt-2.5 pb-1.5 text-sm placeholder:text-muted-foreground/70 focus:outline-none ${
             compact ? 'min-h-[40px]' : 'min-h-[52px]'
