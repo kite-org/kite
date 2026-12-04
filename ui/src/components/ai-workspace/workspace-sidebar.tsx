@@ -1,8 +1,9 @@
 import {
   ThreadListItemPrimitive,
   ThreadListPrimitive,
+  useAuiState,
 } from '@assistant-ui/react'
-import { MessageSquare, Plus, Server, Trash2 } from 'lucide-react'
+import { Loader2, MessageSquare, Plus, Server, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { useCluster } from '@/hooks/use-cluster'
@@ -11,10 +12,18 @@ import { Button } from '@/components/ui/button'
 import { useAIWorkspace } from './ai-runtime-provider'
 
 function ThreadItem() {
+  const { runningThreadIds } = useAIWorkspace()
+  const threadId = useAuiState((s) => s.threadListItem.id)
+  const isThreadRunning = Boolean(threadId && runningThreadIds.has(threadId))
+
   return (
     <ThreadListItemPrimitive.Root className="group flex items-center rounded-md pr-1 text-sm transition-colors hover:bg-muted/70 data-[active]:bg-muted data-[active]:font-medium">
       <ThreadListItemPrimitive.Trigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-1 pl-2 text-left">
-        <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        {isThreadRunning ? (
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
+        ) : (
+          <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        )}
         <span className="truncate text-xs">
           <ThreadListItemPrimitive.Title fallback="New Investigation" />
         </span>
