@@ -149,7 +149,7 @@ spec:
       {{- if $tls.enabled }}
         - name: kite-tls
           secret:
-            secretName: {{ $tls.secretName }}
+            secretName: {{ $tls.secretName | quote }}
       {{- end }}
       {{- if eq .Values.db.type "sqlite"}}
         - name: {{ include "kite.fullname" . }}-storage

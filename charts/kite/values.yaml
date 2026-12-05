@@ -293,7 +293,7 @@ service:
 tls:
   enabled: false
   # Name of a kubernetes.io/tls Secret containing tls.crt and tls.key (e.g. created by cert-manager).
-  # Certificate changes take effect after a pod restart.
+  # Certificate changes are reloaded automatically on new TLS handshakes.
   secretName: ""
 
 # This block is for setting up the ingress for more information can be found here: https://kubernetes.io/docs/concepts/services-networking/ingress/

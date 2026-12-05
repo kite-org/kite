@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"flag"
 	"log"
 	"net/http"
@@ -50,10 +51,20 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 	useTLS := common.TLSCertFile != ""
+	if useTLS {
+		reloader, err := newTLSCertReloader(common.TLSCertFile, common.TLSKeyFile)
+		if err != nil {
+			klog.Fatalf("Failed to load TLS certificate: %v", err)
+		}
+		srv.TLSConfig = &tls.Config{
+			MinVersion:     tls.VersionTLS12,
+			GetCertificate: reloader.GetCertificate,
+		}
+	}
 	go func() {
 		var err error
 		if useTLS {
-			err = srv.ListenAndServeTLS(common.TLSCertFile, common.TLSKeyFile)
+			err = srv.ListenAndServeTLS("", "")
 		} else {
 			err = srv.ListenAndServe()
 		}
