@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -89,12 +90,70 @@ func parseHelmValuesYAML(args map[string]interface{}) (map[string]interface{}, b
 		if err := yaml.Unmarshal([]byte(trimmed), &values); err != nil {
 			return nil, false, fmt.Errorf("parsing values YAML failed: %w", err)
 		}
+		if containsRedactedHelmValue(values) {
+			return nil, false, errRedactedHelmValue
+		}
 		return values, true, nil
 	case map[string]interface{}:
+		if containsRedactedHelmValue(v) {
+			return nil, false, errRedactedHelmValue
+		}
 		return v, true, nil
 	default:
 		return nil, false, fmt.Errorf("values must be a YAML string")
 	}
+}
+
+const redactedHelmValue = "KITE_REDACTED"
+
+var (
+	sensitiveHelmValueKey = regexp.MustCompile(`(?i)(password|passwd|secret|token|api_?key|credential|private_?key|basic_?auth|dsn|connection_?string)`)
+	helmSecretRefKey      = regexp.MustCompile(`(?i)(^existing|name$|ref$)`)
+	errRedactedHelmValue  = fmt.Errorf("values contain the redacted placeholder %q; omit those keys so existing values are kept, or ask the user for the real value", redactedHelmValue)
+)
+
+// redactHelmValues returns a copy of values with string leaves under sensitive keys masked.
+func redactHelmValues(v interface{}, sensitive bool) interface{} {
+	switch t := v.(type) {
+	case map[string]interface{}:
+		out := make(map[string]interface{}, len(t))
+		for k, val := range t {
+			childSensitive := (sensitive || sensitiveHelmValueKey.MatchString(k)) && !helmSecretRefKey.MatchString(k)
+			out[k] = redactHelmValues(val, childSensitive)
+		}
+		return out
+	case []interface{}:
+		out := make([]interface{}, len(t))
+		for i, val := range t {
+			out[i] = redactHelmValues(val, sensitive)
+		}
+		return out
+	case string:
+		if sensitive && t != "" {
+			return redactedHelmValue
+		}
+	}
+	return v
+}
+
+func containsRedactedHelmValue(v interface{}) bool {
+	switch t := v.(type) {
+	case map[string]interface{}:
+		for _, val := range t {
+			if containsRedactedHelmValue(val) {
+				return true
+			}
+		}
+	case []interface{}:
+		for _, val := range t {
+			if containsRedactedHelmValue(val) {
+				return true
+			}
+		}
+	case string:
+		return strings.Contains(t, redactedHelmValue)
+	}
+	return false
 }
 
 func truncateHelmOutput(s string) string {
@@ -342,8 +401,8 @@ func executeGetHelmRelease(_ context.Context, cs *cluster.ClientSet, args map[st
 	if includeValues {
 		if len(hr.Spec.Values) == 0 {
 			sb.WriteString("\nUser-Supplied Values: (none)\n")
-		} else if raw, err := yaml.Marshal(hr.Spec.Values); err == nil {
-			sb.WriteString("\nUser-Supplied Values:\n```yaml\n")
+		} else if raw, err := yaml.Marshal(redactHelmValues(hr.Spec.Values, false)); err == nil {
+			sb.WriteString("\nUser-Supplied Values (sensitive values shown as " + redactedHelmValue + "; never pass it back in upgrade values):\n```yaml\n")
 			sb.WriteString(strings.TrimSpace(string(raw)))
 			sb.WriteString("\n```\n")
 		}
@@ -782,6 +841,7 @@ type helmUpgradeParams struct {
 	HasValues         bool
 	ReuseValues       bool
 	ResetValues       bool
+	ResetThenReuse    bool
 	Description       string
 	ForceConflicts    bool
 	RollbackOnFailure bool
@@ -809,7 +869,8 @@ func parseHelmUpgradeParams(args map[string]interface{}) (helmUpgradeParams, err
 		values = map[string]interface{}{}
 	}
 	explicitReuse, hasReuseArg := args["reuse_values"].(bool)
-	reuseValues := !hasValues
+	reuseValues := false
+	resetThenReuseValues := !hasReuseArg
 	resetValues := false
 	if hasReuseArg {
 		reuseValues = explicitReuse
@@ -831,6 +892,7 @@ func parseHelmUpgradeParams(args map[string]interface{}) (helmUpgradeParams, err
 		HasValues:         hasValues,
 		ReuseValues:       reuseValues,
 		ResetValues:       resetValues,
+		ResetThenReuse:    resetThenReuseValues,
 		Description:       strings.TrimSpace(desc),
 		ForceConflicts:    parseOptionalBool(args, "force_conflicts", false),
 		RollbackOnFailure: parseOptionalBool(args, "rollback_on_failure", false),
@@ -874,15 +936,16 @@ func runHelmUpgrade(ctx context.Context, cs *cluster.ClientSet, params helmUpgra
 	}
 
 	rel, err := helmutil.UpgradeRelease(ctx, cfg, params.Name, chartToUpgrade, params.Values, helmutil.UpgradeReleaseOptions{
-		Namespace:         params.Namespace,
-		Timeout:           helmAIToolTimeout,
-		ReuseValues:       params.ReuseValues,
-		ResetValues:       params.ResetValues,
-		Description:       desc,
-		ForceConflicts:    params.ForceConflicts,
-		RollbackOnFailure: params.RollbackOnFailure,
-		DryRun:            dryRun,
-		Wait:              params.Wait,
+		Namespace:            params.Namespace,
+		Timeout:              helmAIToolTimeout,
+		ReuseValues:          params.ReuseValues,
+		ResetValues:          params.ResetValues,
+		ResetThenReuseValues: params.ResetThenReuse,
+		Description:          desc,
+		ForceConflicts:       params.ForceConflicts,
+		RollbackOnFailure:    params.RollbackOnFailure,
+		DryRun:               dryRun,
+		Wait:                 params.Wait,
 	})
 	return current, rel, err
 }

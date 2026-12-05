@@ -299,7 +299,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				},
 				"include_values": map[string]any{
 					"type":        "boolean",
-					"description": "Include user-supplied values YAML. Defaults to true.",
+					"description": "Include user-supplied values YAML with sensitive values redacted. Defaults to true.",
 				},
 				"include_manifest": map[string]any{
 					"type":        "boolean",
@@ -426,11 +426,11 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				},
 				"values": map[string]any{
 					"type":        "string",
-					"description": "Optional YAML string of Helm values.",
+					"description": "Optional YAML string of only the Helm values to change; omitted keys keep their previous values. Set a key to null to remove a previously set value and fall back to the chart default.",
 				},
 				"reuse_values": map[string]any{
 					"type":        "boolean",
-					"description": "Reuse the last release's values and merge overrides. Defaults to true when values is omitted, false when values is provided.",
+					"description": "Reuse the last release's values and merge overrides. Defaults to merging values over the last release's user-supplied values on the new chart's defaults. Set false only to replace all previous values.",
 				},
 				"description": map[string]any{
 					"type":        "string",
