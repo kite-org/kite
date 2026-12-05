@@ -285,9 +285,6 @@ func (a *Agent) ContinuePending(
 	if !ok || user.ID != session.UserID || a.cs.Name != session.ClusterName {
 		return fmt.Errorf("pending action does not belong to the current user and cluster")
 	}
-	if a.providerName != session.Provider || a.model != session.Model {
-		return fmt.Errorf("AI provider or model changed while the action was pending")
-	}
 	if session.NextToolIndex < 0 || session.NextToolIndex >= len(session.ToolCalls) {
 		return fmt.Errorf("pending action is invalid")
 	}
