@@ -353,10 +353,13 @@ func (h *HelmReleaseHandler) runUpgrade(c *gin.Context, dryRun bool) (result hel
 		}
 	}
 
+	// Sent values are the complete override set; without ResetValues Helm
+	// treats an empty set as absent and carries the previous overrides forward.
 	rel, err := helmutil.UpgradeRelease(ctx, cfg, name, chartToUpgrade, values, helmutil.UpgradeReleaseOptions{
 		Namespace:         namespace,
 		Timeout:           helmActionTimeout,
 		ReuseValues:       req.Values == nil,
+		ResetValues:       req.Values != nil,
 		Description:       description,
 		ForceConflicts:    req.ForceConflicts,
 		RollbackOnFailure: req.RollbackOnFailure,
