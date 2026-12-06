@@ -89,6 +89,13 @@ const markdownComponents: Components = {
     }
     return <pre {...props}>{children}</pre>
   },
+  table({ children, ...props }) {
+    return (
+      <div className="overflow-x-auto">
+        <table {...props}>{children}</table>
+      </div>
+    )
+  },
 }
 
 const MarkdownText: TextMessagePartComponent = memo(function MarkdownText({
@@ -96,7 +103,7 @@ const MarkdownText: TextMessagePartComponent = memo(function MarkdownText({
 }) {
   if (!text) return null
   return (
-    <div className="ai-markdown min-w-0 overflow-x-auto pl-1 text-sm leading-relaxed text-pretty [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
+    <div className="ai-markdown min-w-0 text-sm leading-relaxed text-pretty">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={markdownComponents}
