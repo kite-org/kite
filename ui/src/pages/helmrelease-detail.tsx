@@ -1246,19 +1246,25 @@ function UpgradeHelmReleaseDialog({
   // merged on top (same keys auto-overridden). The diff against the deployed
   // baseline then shows exactly what the upgrade changes. After an edit, a new
   // prefill (another version) is rebased instead: only the keys the user
-  // changed are carried over, so untouched keys take the new version's
-  // defaults rather than being submitted as stale overrides.
+  // changed or deleted are carried over, so untouched keys take the new
+  // version's defaults rather than being submitted as stale overrides. Once the
+  // user clears the editor, the deployed overrides stay dropped and later
+  // versions are rebased onto their package defaults.
   const prefillRef = useRef(valuesModel.prefill)
+  const rebaseBaseRef = useRef(valuesModel.prefill)
+  const overridesClearedRef = useRef(false)
   useEffect(() => {
     // Rebase once, from the old version straight to the new one, rather than
     // through the installed-defaults fallback shown while the new one loads.
     if (valuesTouched && isDefaultValuesLoading) {
       return
     }
-    const previousPrefill = prefillRef.current
-    let next = valuesModel.prefill
-    if (valuesTouched) {
-      if (previousPrefill === valuesModel.prefill) {
+    let base = valuesModel.prefill
+    let next = base
+    if (!valuesTouched) {
+      overridesClearedRef.current = false
+    } else {
+      if (prefillRef.current === valuesModel.prefill) {
         return
       }
       let edited: unknown
@@ -1269,17 +1275,24 @@ function UpgradeHelmReleaseDialog({
         // Retried once the YAML parses again: valuesYaml is a dependency.
         return
       }
-      const previous = parseRecordYaml(previousPrefill)
-      // A cleared editor has no overrides: show the new defaults alone.
-      next = isDeepEqual(edited, {})
-        ? valuesModel.packageBaseline
+      const cleared = isDeepEqual(edited, {})
+      if (cleared) {
+        overridesClearedRef.current = true
+      }
+      if (overridesClearedRef.current) {
+        base = valuesModel.packageBaseline
+      }
+      const previous = parseRecordYaml(rebaseBaseRef.current)
+      next = cleared
+        ? base
         : (mergeValuesIntoYamlText(
-            valuesModel.prefill,
+            base,
             pruneDefaultsDeep(edited, previous),
             removedValuePaths(previous, edited)
-          ) ?? valuesModel.prefill)
+          ) ?? base)
     }
     prefillRef.current = valuesModel.prefill
+    rebaseBaseRef.current = base
     valuesYamlRef.current = next
     setValuesYaml(next)
   }, [
