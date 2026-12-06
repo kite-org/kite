@@ -10,7 +10,7 @@ import (
 	"k8s.io/klog/v2"
 )
 
-const pendingSessionTTL = 15 * time.Minute
+const pendingSessionTTL = 24 * time.Hour
 
 type pendingSession struct {
 	Provider      string
