@@ -1270,17 +1270,25 @@ function UpgradeHelmReleaseDialog({
         return
       }
       const previous = parseRecordYaml(previousPrefill)
-      next =
-        mergeValuesIntoYamlText(
-          valuesModel.prefill,
-          pruneDefaultsDeep(edited, previous),
-          removedValuePaths(previous, edited)
-        ) ?? valuesModel.prefill
+      // A cleared editor has no overrides: show the new defaults alone.
+      next = isDeepEqual(edited, {})
+        ? valuesModel.packageBaseline
+        : (mergeValuesIntoYamlText(
+            valuesModel.prefill,
+            pruneDefaultsDeep(edited, previous),
+            removedValuePaths(previous, edited)
+          ) ?? valuesModel.prefill)
     }
     prefillRef.current = valuesModel.prefill
     valuesYamlRef.current = next
     setValuesYaml(next)
-  }, [isDefaultValuesLoading, valuesModel.prefill, valuesTouched, valuesYaml])
+  }, [
+    isDefaultValuesLoading,
+    valuesModel.packageBaseline,
+    valuesModel.prefill,
+    valuesTouched,
+    valuesYaml,
+  ])
   const dryRunDiffFiles = useMemo(
     () =>
       dryRunPreview
