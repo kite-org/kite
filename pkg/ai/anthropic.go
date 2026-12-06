@@ -123,6 +123,11 @@ func (p *anthropicProvider) Stream(
 		},
 	}
 
+	effort := request.Effort
+	if effort == "" {
+		effort = p.effort
+	}
+	m := normalizeAnthropicModelID(request.Model)
 	if anthropicModelSupportsModernFeatures(request.Model) {
 		// Modern request surface — older models (e.g. claude-sonnet-4-5) 400 on
 		// these, so apply them only when the model supports them.
@@ -131,13 +136,9 @@ func (p *anthropicProvider) Stream(
 		params.Thinking = anthropic.BetaThinkingConfigParamUnion{OfAdaptive: &anthropic.BetaThinkingConfigAdaptiveParam{
 			Display: anthropic.BetaThinkingConfigAdaptiveDisplaySummarized,
 		}}
-		effort := request.Effort
-		if effort == "" {
-			effort = p.effort
-		}
 		outputEffort := anthropicOutputEffort(effort)
 		// xhigh arrived with Opus 4.7; the 4.6 models accept low/medium/high/max.
-		if m := normalizeAnthropicModelID(request.Model); outputEffort == anthropic.BetaOutputConfigEffortXhigh &&
+		if outputEffort == anthropic.BetaOutputConfigEffortXhigh &&
 			(strings.Contains(m, "opus-4-6") || strings.Contains(m, "sonnet-4-6")) {
 			outputEffort = anthropic.BetaOutputConfigEffortHigh
 		}
@@ -151,10 +152,12 @@ func (p *anthropicProvider) Stream(
 			},
 		}
 		params.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaContextManagement2025_06_27}
-	} else if request.Effort != "" && strings.Contains(normalizeAnthropicModelID(request.Model), "opus-4-5") {
-		// Opus 4.5 takes effort without adaptive thinking, at the levels the
-		// picker offers (low/medium/high); the xhigh default would 400.
-		params.OutputConfig = anthropic.BetaOutputConfigParam{Effort: anthropicOutputEffort(request.Effort)}
+	} else if strings.Contains(m, "opus-4-5") {
+		// Opus 4.5 takes low/medium/high effort without adaptive thinking.
+		switch outputEffort := anthropicOutputEffort(effort); outputEffort {
+		case anthropic.BetaOutputConfigEffortLow, anthropic.BetaOutputConfigEffortMedium, anthropic.BetaOutputConfigEffortHigh:
+			params.OutputConfig = anthropic.BetaOutputConfigParam{Effort: outputEffort}
+		}
 	}
 
 	stream := p.client.Beta.Messages.NewStreaming(ctx, params)

@@ -164,7 +164,8 @@ func summarizeEventList(content string) (string, string) {
 
 func summarizePodList(total int, content string) (string, string) {
 	pods := fmt.Sprintf("%d pods", total)
-	if total > maxListedResourceItems {
+	truncated := total > maxListedResourceItems
+	if truncated {
 		pods = fmt.Sprintf("%d pods (first %d checked)", total, maxListedResourceItems)
 	}
 	unhealthy := 0
@@ -193,6 +194,10 @@ func summarizePodList(total int, content string) (string, string) {
 			return fmt.Sprintf("%s, %d unhealthy (%s)", pods, unhealthy, strings.Join(signals, ", ")), diagnosticSeverityWarning
 		}
 		return fmt.Sprintf("%s, %d unhealthy", pods, unhealthy), diagnosticSeverityWarning
+	}
+	if truncated {
+		// The unchecked pods may be the unhealthy ones.
+		return pods, diagnosticSeverityWarning
 	}
 	if total >= 0 {
 		return pods, diagnosticSeverityOK
