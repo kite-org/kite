@@ -1250,7 +1250,9 @@ function UpgradeHelmReleaseDialog({
   // version's defaults rather than being submitted as stale overrides. Once the
   // user clears the editor, the deployed overrides stay dropped and later
   // versions are rebased onto their package defaults.
-  const prefillRef = useRef(valuesModel.prefill)
+  // Two versions can share a prefill yet differ in package defaults, so both
+  // identify the source the editor was last rebased from.
+  const sourceRef = useRef(valuesModel)
   const rebaseBaseRef = useRef(valuesModel.prefill)
   const overridesClearedRef = useRef(false)
   useEffect(() => {
@@ -1264,7 +1266,10 @@ function UpgradeHelmReleaseDialog({
     if (!valuesTouched) {
       overridesClearedRef.current = false
     } else {
-      if (prefillRef.current === valuesModel.prefill) {
+      if (
+        sourceRef.current.prefill === valuesModel.prefill &&
+        sourceRef.current.packageBaseline === valuesModel.packageBaseline
+      ) {
         return
       }
       let edited: unknown
@@ -1291,17 +1296,11 @@ function UpgradeHelmReleaseDialog({
             removedValuePaths(previous, edited)
           ) ?? base)
     }
-    prefillRef.current = valuesModel.prefill
+    sourceRef.current = valuesModel
     rebaseBaseRef.current = base
     valuesYamlRef.current = next
     setValuesYaml(next)
-  }, [
-    isDefaultValuesLoading,
-    valuesModel.packageBaseline,
-    valuesModel.prefill,
-    valuesTouched,
-    valuesYaml,
-  ])
+  }, [isDefaultValuesLoading, valuesModel, valuesTouched, valuesYaml])
   const dryRunDiffFiles = useMemo(
     () =>
       dryRunPreview
