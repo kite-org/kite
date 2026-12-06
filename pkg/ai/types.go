@@ -82,7 +82,7 @@ type ChatRequest struct {
 	PageContext *PageContext         `json:"page_context"`
 }
 
-func threadMessagesToAgentMessages(inputs []ThreadMessageInput) []AgentMessage {
+func threadMessagesToAgentMessages(inputs []ThreadMessageInput, limits conversationLimits) []AgentMessage {
 	out := make([]AgentMessage, 0, len(inputs))
 	for _, msg := range inputs {
 		switch msg.Role {
@@ -161,7 +161,7 @@ func threadMessagesToAgentMessages(inputs []ThreadMessageInput) []AgentMessage {
 			flush()
 		}
 	}
-	return normalizeAgentMessages(out)
+	return normalizeAgentMessages(out, limits)
 }
 
 type AgentEvent struct {
@@ -256,9 +256,14 @@ func toolResultBlock(result ToolResult) ContentBlock {
 	}
 }
 
-func normalizeAgentMessages(messages []AgentMessage) []AgentMessage {
-	if len(messages) > maxConversationMessages {
-		messages = messages[len(messages)-maxConversationMessages:]
+// normalizeAgentMessages bounds a replayed transcript before it is handed to a
+// provider. Limits are per-provider: an Anthropic-class context window absorbs
+// a far longer history than the smaller windows the OpenAI path is realistically
+// pointed at, and collapsing both onto one budget would silently truncate long
+// agent conversations on the provider that can afford them.
+func normalizeAgentMessages(messages []AgentMessage, limits conversationLimits) []AgentMessage {
+	if len(messages) > limits.maxMessages {
+		messages = messages[len(messages)-limits.maxMessages:]
 	}
 
 	normalized := make([]AgentMessage, 0, len(messages))
@@ -275,21 +280,25 @@ func normalizeAgentMessages(messages []AgentMessage) []AgentMessage {
 					continue
 				}
 				block.Text = strings.TrimSpace(block.Text)
+				if message.Role == messageRoleAssistant {
+					// Defensive rescue: strip tool calls a previous (broken)
+					// turn leaked as text/XML, so a poisoned history does not
+					// re-poison the model into emitting textual calls again.
+					block.Text = strings.TrimSpace(stripLeakedToolCalls(block.Text))
+				}
 				if block.Text == "" {
 					continue
 				}
-				if len(block.Text) > maxMessageChars {
-					block.Text = block.Text[:maxMessageChars]
-				}
+				block.Text = truncateWithNotice(block.Text, limits.maxChars, message.Role+" message")
 			case contentBlockThinking:
 				if message.Role != messageRoleAssistant {
 					continue
 				}
 				if block.Signature == "" {
-					block.Text = strings.TrimSpace(block.Text)
-					if len(block.Text) > maxMessageChars {
-						block.Text = block.Text[:maxMessageChars]
-					}
+					// An unsigned thinking block cannot be replayed to the
+					// provider verbatim, so it is safe to cut; a signed one is
+					// left byte-identical or its signature stops verifying.
+					block.Text = truncateRunes(strings.TrimSpace(block.Text), limits.maxChars)
 				}
 				if block.Text == "" {
 					continue
@@ -306,9 +315,7 @@ func normalizeAgentMessages(messages []AgentMessage) []AgentMessage {
 				if message.Role != messageRoleTool || block.ToolCallID == "" || block.ToolName == "" {
 					continue
 				}
-				if len(block.Text) > maxMessageChars {
-					block.Text = block.Text[:maxMessageChars]
-				}
+				block.Text = truncateWithNotice(block.Text, limits.maxToolResultChars, "tool result "+block.ToolName)
 			default:
 				continue
 			}
@@ -320,7 +327,14 @@ func normalizeAgentMessages(messages []AgentMessage) []AgentMessage {
 		message.Content = blocks
 		normalized = append(normalized, message)
 	}
-	for len(normalized) > 0 && normalized[0].Role == messageRoleTool {
+
+	// Per-message caps bound one message; only the aggregate budget bounds the
+	// request, which is what the provider's context window actually limits.
+	normalized = trimToTotalBudget(normalized, limits.maxTotalChars)
+
+	// Budget trimming can leave the transcript starting mid-exchange; drop up
+	// to the first user turn so no tool_result is orphaned from its tool_use.
+	for len(normalized) > 0 && normalized[0].Role != messageRoleUser {
 		normalized = normalized[1:]
 	}
 	return normalized
