@@ -196,6 +196,7 @@ body {
 
 .ai-markdown {
   line-height: 1.5;
+  overflow-wrap: break-word;
 }
 
 .ai-markdown > *:first-child {
@@ -233,15 +234,16 @@ body {
 .ai-markdown ul,
 .ai-markdown ol {
   margin: 0.3em 0;
-  padding-left: 1.4em;
 }
 
 .ai-markdown ul {
   list-style-type: disc;
+  padding-left: 1.5em;
 }
 
 .ai-markdown ol {
   list-style-type: decimal;
+  padding-left: 2.2em;
 }
 
 .ai-markdown li {
