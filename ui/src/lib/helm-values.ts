@@ -1,5 +1,5 @@
 import * as yaml from 'js-yaml'
-import { isMap, parseDocument } from 'yaml'
+import { isMap, parseDocument, visit } from 'yaml'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return (
@@ -33,7 +33,7 @@ export function parseRecordYaml(
 // normalized through a key-sorted dump so the diff only highlights real
 // changes, never key-order differences between sources.
 export function dumpSortedYaml(value: unknown) {
-  return yaml.dump(value ?? {}, { indent: 2, sortKeys: true })
+  return yaml.dump(value ?? {}, { indent: 2, sortKeys: true, noRefs: true })
 }
 
 /**
@@ -65,7 +65,8 @@ export function mergeValuesDeep(
  * comments and key order intact. Same-key values are overridden, records
  * recurse only where the document also has a map, arrays are atomic, and keys
  * missing from the document are appended. `removedPaths` are deleted first.
- * Returns null when the text cannot be parsed so callers can fall back to
+ * Returns null when the text cannot be parsed, or uses aliases (writing into
+ * an anchored map would change its aliases too), so callers can fall back to
  * {@link mergeValuesDeep}.
  */
 export function mergeValuesIntoYamlText(
@@ -74,7 +75,14 @@ export function mergeValuesIntoYamlText(
   removedPaths: string[][] = []
 ): string | null {
   const doc = parseDocument(defaultsText)
-  if (doc.errors.length > 0) {
+  let hasAlias = false
+  visit(doc, {
+    Alias: () => {
+      hasAlias = true
+      return visit.BREAK
+    },
+  })
+  if (doc.errors.length > 0 || hasAlias) {
     return null
   }
   for (const path of removedPaths) {

@@ -693,7 +693,9 @@ function HelmReleaseHistoryTable({
                   <Checkbox
                     checked={selectedRevisions.includes(item.revision)}
                     onCheckedChange={() => toggleRevision(item.revision)}
-                    aria-label={`Select revision ${item.revision}`}
+                    aria-label={t('helm.fields.selectRevision', {
+                      revision: item.revision,
+                    })}
                   />
                 )
               },
@@ -1171,14 +1173,14 @@ function UpgradeHelmReleaseDialog({
   const isDefaultValuesLoading = defaultValuesQuery.isLoading
   const readableError = error.replace(/\s&&\s/g, '\n')
   // Default values of the currently selected chart version (falls back to the
-  // installed version's defaults until the query resolves).
+  // installed version's defaults until the query resolves; a chart without a
+  // values.yaml has none).
   const selectedVersionDefaultsObj = useMemo(
     () =>
-      parseRecordYaml(
-        defaultValuesQuery.data?.content,
-        release.spec?.defaultValues || {}
-      ),
-    [defaultValuesQuery.data?.content, release.spec?.defaultValues]
+      defaultValuesQuery.data
+        ? parseRecordYaml(defaultValuesQuery.data.content)
+        : release.spec?.defaultValues || {},
+    [defaultValuesQuery.data, release.spec?.defaultValues]
   )
   // Prefill and both diff baselines, always built from the same source shape
   // so the diff never shows phantom changes. Preferred: comment-preserving
@@ -1261,7 +1263,8 @@ function UpgradeHelmReleaseDialog({
       }
       let edited: unknown
       try {
-        edited = yaml.load(valuesYaml)
+        // A cleared editor is an empty override set, as on submit.
+        edited = yaml.load(valuesYaml) ?? {}
       } catch {
         // Retried once the YAML parses again: valuesYaml is a dependency.
         return

@@ -1497,6 +1497,7 @@
       "packageValues": "Chart 默认值",
       "highlightChanges": "高亮差异",
       "sideBySide": "左右分屏",
+      "selectRevision": "选择版本 {{revision}}",
       "ignoreLabelsAnnotationsChanges": "忽略标签/注解变更（仅 Diff）",
       "forceConflicts": "force-conflicts",
       "wait": "wait",

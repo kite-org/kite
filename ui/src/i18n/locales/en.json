@@ -1410,6 +1410,7 @@
       "packageValues": "Package values",
       "highlightChanges": "Highlight changes",
       "sideBySide": "Side-by-side",
+      "selectRevision": "Select revision {{revision}}",
       "ignoreLabelsAnnotationsChanges": "Ignore labels/annotations changes (diff only)",
       "forceConflicts": "force-conflicts",
       "wait": "wait",
