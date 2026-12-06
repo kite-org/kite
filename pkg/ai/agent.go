@@ -245,7 +245,9 @@ func truncateWithNotice(s string, max int, label string) string {
 
 // trimToTotalBudget drops whole messages, oldest first, until the transcript
 // fits maxTotalChars. Per-message caps bound one message; only this bounds the
-// request, which is what the provider's context window actually limits.
+// request, which is what the provider's context window actually limits. The
+// newest message is always kept, bounded only by its per-block caps: dropping
+// it would leave nothing to answer.
 func trimToTotalBudget(messages []AgentMessage, maxTotalChars int) []AgentMessage {
 	if maxTotalChars <= 0 {
 		return messages

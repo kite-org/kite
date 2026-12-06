@@ -38,10 +38,10 @@ func newUpgradeTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-// TestAutoMigrateAddsAIEffortToExistingInstall is the check I had skipped: that
-// AutoMigrate actually adds ai_effort to a pre-existing table, and that a row
-// written before the column existed reads back with a usable value rather than
-// an empty string that would reach the provider as an invalid effort.
+// TestAutoMigrateAddsAIEffortToExistingInstall checks that migrating a
+// pre-existing table adds ai_effort, that a row written before the column
+// existed reads back with a usable effort, and that the legacy 4096 max_tokens
+// default is replaced by the provider default.
 func TestAutoMigrateAddsAIEffortToExistingInstall(t *testing.T) {
 	db := newUpgradeTestDB(t)
 
@@ -66,7 +66,7 @@ func TestAutoMigrateAddsAIEffortToExistingInstall(t *testing.T) {
 	}
 
 	// 2. The upgraded binary migrates the same table.
-	if err := db.AutoMigrate(&GeneralSetting{}); err != nil {
+	if err := autoMigrateGeneralSetting(db); err != nil {
 		t.Fatalf("migrating to current schema: %v", err)
 	}
 	if !db.Migrator().HasColumn(&GeneralSetting{}, "ai_effort") {
@@ -86,6 +86,9 @@ func TestAutoMigrateAddsAIEffortToExistingInstall(t *testing.T) {
 	}
 	if setting.AIEffort != DefaultGeneralAIEffort {
 		t.Fatalf("ai_effort after upgrade = %q, want %q", setting.AIEffort, DefaultGeneralAIEffort)
+	}
+	if setting.AIMaxTokens != DefaultGeneralAnthropicMaxTokens {
+		t.Fatalf("ai_max_tokens after upgrade = %d, want %d", setting.AIMaxTokens, DefaultGeneralAnthropicMaxTokens)
 	}
 
 	// 4. The backfill must be persisted, not just applied in memory — otherwise

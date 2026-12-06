@@ -84,6 +84,22 @@ func DefaultGeneralAIMaxTokensByProvider(provider string) int {
 	}
 }
 
+// autoMigrateGeneralSetting migrates general_settings. Installs created before
+// the default became 16384 still store 4096, which truncates answers on current
+// Claude models. That value is replaced once, when ai_effort is first added, so
+// a 4096 chosen afterwards is kept.
+func autoMigrateGeneralSetting(db *gorm.DB) error {
+	upgrading := db.Migrator().HasTable(&GeneralSetting{}) && !db.Migrator().HasColumn(&GeneralSetting{}, "ai_effort")
+	if err := db.AutoMigrate(&GeneralSetting{}); err != nil || !upgrading {
+		return err
+	}
+	if err := db.Model(&GeneralSetting{}).Where("ai_max_tokens = 4096 AND ai_provider = ?", GeneralAIProviderAnthropic).
+		Update("ai_max_tokens", DefaultGeneralAnthropicMaxTokens).Error; err != nil {
+		return err
+	}
+	return db.Model(&GeneralSetting{}).Where("ai_max_tokens = 4096").Update("ai_max_tokens", DefaultGeneralOpenAIMaxTokens).Error
+}
+
 func DefaultGeneralNodeTerminalImageValue() string {
 	image := strings.TrimSpace(common.NodeTerminalImage)
 	if image == "" {

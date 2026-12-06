@@ -151,6 +151,10 @@ func (p *anthropicProvider) Stream(
 			},
 		}
 		params.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaContextManagement2025_06_27}
+	} else if request.Effort != "" && strings.Contains(normalizeAnthropicModelID(request.Model), "opus-4-5") {
+		// Opus 4.5 takes effort without adaptive thinking, at the levels the
+		// picker offers (low/medium/high); the xhigh default would 400.
+		params.OutputConfig = anthropic.BetaOutputConfigParam{Effort: anthropicOutputEffort(request.Effort)}
 	}
 
 	stream := p.client.Beta.Messages.NewStreaming(ctx, params)

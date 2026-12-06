@@ -163,6 +163,10 @@ func summarizeEventList(content string) (string, string) {
 }
 
 func summarizePodList(total int, content string) (string, string) {
+	pods := fmt.Sprintf("%d pods", total)
+	if total > maxListedResourceItems {
+		pods = fmt.Sprintf("%d pods (first %d checked)", total, maxListedResourceItems)
+	}
 	unhealthy := 0
 	signals := make([]string, 0, 2)
 	seen := make(map[string]struct{})
@@ -186,12 +190,12 @@ func summarizePodList(total int, content string) (string, string) {
 
 	if unhealthy > 0 {
 		if len(signals) > 0 {
-			return fmt.Sprintf("%d pods, %d unhealthy (%s)", total, unhealthy, strings.Join(signals, ", ")), diagnosticSeverityWarning
+			return fmt.Sprintf("%s, %d unhealthy (%s)", pods, unhealthy, strings.Join(signals, ", ")), diagnosticSeverityWarning
 		}
-		return fmt.Sprintf("%d pods, %d unhealthy", total, unhealthy), diagnosticSeverityWarning
+		return fmt.Sprintf("%s, %d unhealthy", pods, unhealthy), diagnosticSeverityWarning
 	}
 	if total >= 0 {
-		return fmt.Sprintf("%d pods", total), diagnosticSeverityOK
+		return pods, diagnosticSeverityOK
 	}
 	return "", diagnosticSeverityOK
 }

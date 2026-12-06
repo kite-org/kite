@@ -622,7 +622,7 @@ func executeGetPodLogs(ctx context.Context, cs *cluster.ClientSet, args map[stri
 			notice = fmt.Sprintf("\n[The requested window exceeded %d KB, so it was cut at both ends: the newest lines were dropped by the API and only %d KB of what remained is shown. Use a smaller tail_lines, or filter by container, to read a specific section.]",
 				maxPodLogReadBytes/1024, maxPodLogBytes/1024)
 		} else {
-			notice = fmt.Sprintf("\n[Older lines were dropped: only the most recent %d KB of the requested window is shown. Use a smaller tail_lines, or filter by container, to read an earlier section.]",
+			notice = fmt.Sprintf("\n[Older lines were dropped: only the most recent %d KB of the requested window is shown.]",
 				maxPodLogBytes/1024)
 		}
 	}
