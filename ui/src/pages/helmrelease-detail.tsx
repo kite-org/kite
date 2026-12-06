@@ -1053,6 +1053,20 @@ function HelmReleaseTextCard({
   )
 }
 
+// Stands in for each value the user set, in the reference the next rebase
+// diffs against. It equals nothing, so the value is carried over even when it
+// matches the defaults of a version in between.
+const userEdit = Symbol('user edit')
+
+function markUserEdits(values: unknown): unknown {
+  if (!isRecord(values)) {
+    return values === undefined ? undefined : userEdit
+  }
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [key, markUserEdits(value)])
+  )
+}
+
 function UpgradeHelmReleaseDialog({
   release,
   open,
@@ -1247,13 +1261,14 @@ function UpgradeHelmReleaseDialog({
   // baseline then shows exactly what the upgrade changes. After an edit, a new
   // prefill (another version) is rebased instead: only the keys the user
   // changed or deleted are carried over, so untouched keys take the new
-  // version's defaults rather than being submitted as stale overrides. Once the
-  // user clears the editor, the deployed overrides stay dropped and later
-  // versions are rebased onto their package defaults.
+  // version's defaults rather than being submitted as stale overrides. A value
+  // the user set stays theirs across later switches, even one equal to the
+  // defaults. Once the user clears the editor, the deployed overrides stay
+  // dropped and later versions are rebased onto their package defaults.
   // Two versions can share a prefill yet differ in package defaults, so both
   // identify the source the editor was last rebased from.
   const sourceRef = useRef(valuesModel)
-  const rebaseBaseRef = useRef(valuesModel.prefill)
+  const rebaseReferenceRef = useRef<unknown>({})
   const overridesClearedRef = useRef(false)
   useEffect(() => {
     // Rebase once, from the old version straight to the new one, rather than
@@ -1263,6 +1278,7 @@ function UpgradeHelmReleaseDialog({
     }
     let base = valuesModel.prefill
     let next = base
+    let overrides: unknown
     if (!valuesTouched) {
       overridesClearedRef.current = false
     } else {
@@ -1287,17 +1303,23 @@ function UpgradeHelmReleaseDialog({
       if (overridesClearedRef.current) {
         base = valuesModel.packageBaseline
       }
-      const previous = parseRecordYaml(rebaseBaseRef.current)
-      next = cleared
-        ? base
-        : (mergeValuesIntoYamlText(
+      next = base
+      if (!cleared) {
+        const reference = rebaseReferenceRef.current
+        overrides = pruneDefaultsDeep(edited, reference)
+        next =
+          mergeValuesIntoYamlText(
             base,
-            pruneDefaultsDeep(edited, previous),
-            removedValuePaths(previous, edited)
-          ) ?? base)
+            overrides,
+            removedValuePaths(reference, edited)
+          ) ?? base
+      }
     }
     sourceRef.current = valuesModel
-    rebaseBaseRef.current = base
+    rebaseReferenceRef.current = mergeValuesDeep(
+      parseRecordYaml(base),
+      markUserEdits(overrides)
+    )
     valuesYamlRef.current = next
     setValuesYaml(next)
   }, [isDefaultValuesLoading, valuesModel, valuesTouched, valuesYaml])
