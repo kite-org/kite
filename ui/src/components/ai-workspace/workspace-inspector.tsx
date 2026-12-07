@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileDiff,
   Terminal,
+  X,
   XCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -35,8 +36,14 @@ interface TouchedResource {
 export function WorkspaceInspector() {
   const { t } = useTranslation()
   const { actualTheme } = useTheme()
-  const { mode, inspectedTool, messages, respondToTool, isRunning } =
-    useAIWorkspace()
+  const {
+    mode,
+    inspectedTool,
+    messages,
+    respondToTool,
+    isRunning,
+    setInspectorOpen,
+  } = useAIWorkspace()
   const [copied, setCopied] = useState(false)
 
   const touchedResources = useMemo<TouchedResource[]>(() => {
@@ -92,8 +99,8 @@ export function WorkspaceInspector() {
         defaultValue={defaultTab}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="border-b px-3 py-2">
-          <TabsList className="h-8 w-full justify-start">
+        <div className="flex items-center gap-2 border-b px-3 py-2">
+          <TabsList className="h-8 flex-1 justify-start">
             {hasDiff && (
               <TabsTrigger value="diff" className="gap-1.5 text-xs">
                 <FileDiff className="h-3.5 w-3.5" />
@@ -114,6 +121,15 @@ export function WorkspaceInspector() {
               )}
             </TabsTrigger>
           </TabsList>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => setInspectorOpen(false)}
+            aria-label={t('common.actions.close', 'Close')}
+          >
+            <X className="size-4" />
+          </Button>
         </div>
 
         {hasDiff && inspectedTool?.artifact && (

@@ -73,6 +73,9 @@ export function DynamicBreadcrumb() {
       if (label === 'pvcs') {
         return { label: t('sidebar.short.pvcs'), href }
       }
+      if (label === 'ai') {
+        return { label: t('aiWorkspace.title', 'AI'), href }
+      }
 
       const resource = getResourceCatalogEntry(label)
       if (!resource) {

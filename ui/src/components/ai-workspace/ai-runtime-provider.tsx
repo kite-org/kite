@@ -68,6 +68,8 @@ interface CachedThreadDetail {
   mode: AIMode
 }
 
+export type ThreadAttention = 'unread' | 'approval'
+
 interface ActiveThreadRun {
   runId: number
   threadId: string
@@ -128,6 +130,18 @@ function rehydrateMessages(raw: unknown): ThreadMessage[] {
     })
 }
 
+// Display-only: hide inlined attachment blocks that leak into stored titles.
+function formatThreadTitle(title: string): string {
+  // Titles are truncated, so the last placeholder may be missing its "]".
+  const fileName = title.match(/\[Attached file: ([^\]\n…]+)/)?.[1]?.trim()
+  const text = title
+    .replace(/\[Attached file:[^\]]*(\]|$)/g, ' ')
+    .replace(/```[\s\S]*?(```|$)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text || fileName || 'New Investigation'
+}
+
 function deriveThreadTitle(messages: readonly ThreadMessage[]): string {
   const firstUser = messages.find((m) => m.role === 'user')
   if (!firstUser) return 'New Investigation'
@@ -150,6 +164,7 @@ interface AIWorkspaceContextValue {
   currentThreadId: string | null
   isRunning: boolean
   runningThreadIds: ReadonlySet<string>
+  threadAttention: ReadonlyMap<string, ThreadAttention>
   isLoadingThreads: boolean
   isLoadingThread: boolean
   inspectedTool: InspectorSelection | null
@@ -211,6 +226,10 @@ export function KiteAIRuntimeProvider({
   const [runningThreadIds, setRunningThreadIds] = useState<Set<string>>(
     () => new Set()
   )
+  const [threadAttention, setThreadAttention] = useState<
+    Map<string, ThreadAttention>
+  >(() => new Map())
+  const [titleBadge, setTitleBadge] = useState(false)
   const [isLoadingThread, setIsLoadingThread] = useState(false)
   const [inspectedTool, setInspectedTool] = useState<InspectorSelection | null>(
     null
@@ -329,6 +348,52 @@ export function KiteAIRuntimeProvider({
   const syncRunningThreadIds = useCallback(() => {
     setRunningThreadIds(new Set(runsRef.current.keys()))
   }, [])
+
+  const clearThreadAttention = useCallback((threadId: string) => {
+    setThreadAttention((prev) => {
+      if (!prev.has(threadId)) return prev
+      const next = new Map(prev)
+      next.delete(threadId)
+      return next
+    })
+  }, [])
+
+  // Flag finished runs the user is not looking at.
+  const markThreadAttention = useCallback(
+    (threadId: string, runMessages: ThreadMessage[]) => {
+      if (currentThreadIdRef.current === threadId && !document.hidden) return
+      const last = runMessages[runMessages.length - 1]
+      const kind: ThreadAttention =
+        last?.role === 'assistant' && last.status?.type === 'requires-action'
+          ? 'approval'
+          : 'unread'
+      setThreadAttention((prev) => new Map(prev).set(threadId, kind))
+      if (document.hidden) setTitleBadge(true)
+    },
+    []
+  )
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) return
+      setTitleBadge(false)
+      if (currentThreadIdRef.current) {
+        clearThreadAttention(currentThreadIdRef.current)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () =>
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [clearThreadAttention])
+
+  useEffect(() => {
+    if (!titleBadge) return
+    const title = document.title
+    document.title = `● ${title}`
+    return () => {
+      document.title = title
+    }
+  }, [titleBadge])
 
   const commitThreadMessages = useCallback(
     (
@@ -470,6 +535,7 @@ export function KiteAIRuntimeProvider({
       setCurrentThreadId(threadId)
       currentThreadIdRef.current = threadId
       setInspectedTool(null)
+      clearThreadAttention(threadId)
 
       const activeRun = runsRef.current.get(threadId)
       if (activeRun && activeRun.clusterKey === clusterKey) {
@@ -526,7 +592,7 @@ export function KiteAIRuntimeProvider({
         }
       }
     },
-    [clusterKey, queryClient]
+    [clearThreadAttention, clusterKey, queryClient]
   )
 
   useEffect(() => {
@@ -894,6 +960,8 @@ export function KiteAIRuntimeProvider({
       runsRef.current.set(threadId, run)
       syncRunningThreadIds()
       ensureOptimisticThread(threadId, initialMessages, runMode)
+      // Save the user turn up front so a reload mid-run keeps the thread.
+      const initialSave = persistThread(threadId, requestMessages, runMode)
 
       const isRunActive = () =>
         runsRef.current.get(threadId)?.runId === runId &&
@@ -957,7 +1025,9 @@ export function KiteAIRuntimeProvider({
         if (runsRef.current.get(threadId)?.runId === runId) {
           runsRef.current.delete(threadId)
           syncRunningThreadIds()
+          await initialSave
           if (!deletedThreadIdsRef.current.has(threadId)) {
+            markThreadAttention(threadId, run.messages)
             await persistThread(threadId, run.messages, run.mode)
           }
         }
@@ -968,6 +1038,7 @@ export function KiteAIRuntimeProvider({
       ensureOptimisticThread,
       finalizeAssistantStatus,
       handleStreamEvent,
+      markThreadAttention,
       i18n.language,
       i18n.resolvedLanguage,
       pageContext,
@@ -1257,6 +1328,7 @@ export function KiteAIRuntimeProvider({
           runsRef.current.delete(threadId)
           syncRunningThreadIds()
           if (!deletedThreadIdsRef.current.has(threadId)) {
+            markThreadAttention(threadId, run.messages)
             await persistThread(threadId, run.messages, run.mode)
           }
         }
@@ -1267,6 +1339,7 @@ export function KiteAIRuntimeProvider({
       finalizeAssistantStatus,
       handleStreamEvent,
       isRunning,
+      markThreadAttention,
       persistThread,
       syncRunningThreadIds,
       updateAssistantMessage,
@@ -1299,7 +1372,7 @@ export function KiteAIRuntimeProvider({
       threads.map((t) => ({
         status: 'regular' as const,
         id: t.id,
-        title: t.title || 'New Investigation',
+        title: formatThreadTitle(t.title || ''),
       })),
     [threads]
   )
@@ -1326,6 +1399,7 @@ export function KiteAIRuntimeProvider({
     async (threadId: string) => {
       deletedThreadIdsRef.current.add(threadId)
       abortThreadRun(threadId)
+      clearThreadAttention(threadId)
       queryClient.removeQueries({
         queryKey: ['ai-thread', clusterKey, threadId],
       })
@@ -1350,7 +1424,14 @@ export function KiteAIRuntimeProvider({
         void refreshThreads()
       }
     },
-    [abortThreadRun, clusterKey, queryClient, refreshThreads, threadsQueryKey]
+    [
+      abortThreadRun,
+      clearThreadAttention,
+      clusterKey,
+      queryClient,
+      refreshThreads,
+      threadsQueryKey,
+    ]
   )
 
   const attachmentAdapter = useMemo(() => new SimpleTextAttachmentAdapter(), [])
@@ -1391,6 +1472,7 @@ export function KiteAIRuntimeProvider({
       currentThreadId,
       isRunning,
       runningThreadIds,
+      threadAttention,
       isLoadingThreads,
       isLoadingThread,
       inspectedTool,
@@ -1414,6 +1496,7 @@ export function KiteAIRuntimeProvider({
       isLoadingThread,
       isRunning,
       runningThreadIds,
+      threadAttention,
       messages,
       mode,
       models,

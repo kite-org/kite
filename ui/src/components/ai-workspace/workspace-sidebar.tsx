@@ -1,32 +1,78 @@
+import { useMemo } from 'react'
 import {
   ThreadListItemPrimitive,
   ThreadListPrimitive,
   useAuiState,
 } from '@assistant-ui/react'
-import { Loader2, MessageSquare, Plus, Server, Trash2 } from 'lucide-react'
+import {
+  Loader2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { useCluster } from '@/hooks/use-cluster'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 
 import { useAIWorkspace } from './ai-runtime-provider'
 
+type ThreadGroupKey = 'today' | 'yesterday' | 'previous7Days' | 'older'
+
+const THREAD_GROUP_ORDER: ThreadGroupKey[] = [
+  'today',
+  'yesterday',
+  'previous7Days',
+  'older',
+]
+
+function getThreadGroup(updatedAt: string, now: Date): ThreadGroupKey {
+  const startOfToday = new Date(now)
+  startOfToday.setHours(0, 0, 0, 0)
+  const time = new Date(updatedAt).getTime()
+  const day = 24 * 60 * 60 * 1000
+  if (Number.isNaN(time) || time >= startOfToday.getTime()) return 'today'
+  if (time >= startOfToday.getTime() - day) return 'yesterday'
+  if (time >= startOfToday.getTime() - 7 * day) return 'previous7Days'
+  return 'older'
+}
+
 function ThreadItem() {
-  const { runningThreadIds } = useAIWorkspace()
+  const { t } = useTranslation()
+  const { runningThreadIds, threadAttention } = useAIWorkspace()
   const threadId = useAuiState((s) => s.threadListItem.id)
   const isThreadRunning = Boolean(threadId && runningThreadIds.has(threadId))
+  const attention = isThreadRunning ? undefined : threadAttention.get(threadId)
 
   return (
     <ThreadListItemPrimitive.Root className="group flex items-center rounded-md pr-1 text-sm transition-colors hover:bg-muted/70 data-[active]:bg-muted data-[active]:font-medium">
-      <ThreadListItemPrimitive.Trigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-2 pr-1 pl-2 text-left">
+      <ThreadListItemPrimitive.Trigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5 pr-1 pl-2 text-left">
         {isThreadRunning ? (
-          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
-        ) : (
-          <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        )}
-        <span className="truncate text-xs">
+          <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+        ) : null}
+        <span className={cn('truncate', attention && 'font-medium')}>
           <ThreadListItemPrimitive.Title fallback="New Investigation" />
         </span>
+        {attention ? (
+          <span
+            role="status"
+            aria-label={
+              attention === 'approval'
+                ? t('aiWorkspace.approvalRequired')
+                : t('aiWorkspace.newReply')
+            }
+            className={cn(
+              'ml-auto size-1.5 shrink-0 rounded-full',
+              attention === 'approval' ? 'bg-amber-500' : 'bg-primary'
+            )}
+          />
+        ) : null}
       </ThreadListItemPrimitive.Trigger>
       <ThreadListItemPrimitive.Delete asChild>
         <button
@@ -34,55 +80,159 @@ function ThreadItem() {
           className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
           aria-label="Delete thread"
         >
-          <Trash2 className="h-3 w-3" />
+          <Trash2 className="size-3" />
         </button>
       </ThreadListItemPrimitive.Delete>
     </ThreadListItemPrimitive.Root>
   )
 }
 
-export function WorkspaceSidebar() {
+function IconButton({
+  label,
+  onClick,
+  active,
+  children,
+}: {
+  label: string
+  onClick?: () => void
+  active?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          size="icon"
+          variant={active ? 'secondary' : 'ghost'}
+          className="relative size-7 text-muted-foreground hover:text-foreground"
+          onClick={onClick}
+          aria-label={label}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function WorkspaceSidebar({
+  open,
+  onOpenChange,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
   const { t } = useTranslation()
-  const { currentCluster } = useCluster()
-  const { threads, isLoadingThreads } = useAIWorkspace()
+  const { threads, isLoadingThreads, threadAttention } = useAIWorkspace()
+
+  // Group by the runtime's own id list so ItemByIndex indexes always resolve.
+  const threadIds = useAuiState((s) => s.threads.threadIds)
+  const groups = useMemo(() => {
+    const now = new Date()
+    const updatedAtById = new Map(threads.map((th) => [th.id, th.updatedAt]))
+    const byGroup = new Map<ThreadGroupKey, { id: string; index: number }[]>()
+    threadIds.forEach((id, index) => {
+      const key = getThreadGroup(updatedAtById.get(id) ?? '', now)
+      byGroup.set(key, [...(byGroup.get(key) || []), { id, index }])
+    })
+    return THREAD_GROUP_ORDER.filter((key) => byGroup.has(key)).map((key) => ({
+      key,
+      items: byGroup.get(key)!,
+    }))
+  }, [threadIds, threads])
 
   return (
-    <aside className="hidden h-full w-64 shrink-0 flex-col border-r bg-muted/20 md:flex">
-      <div className="flex items-center justify-between border-b px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Server className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{currentCluster || 'Cluster'}</span>
-        </div>
-        <ThreadListPrimitive.New asChild>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 gap-1 px-2 text-xs"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {t('aiWorkspace.newThread', 'New')}
-          </Button>
-        </ThreadListPrimitive.New>
-      </div>
-
-      <ThreadListPrimitive.Root className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-        {isLoadingThreads && threads.length === 0 ? (
-          <div className="px-2 py-6 text-center text-xs text-muted-foreground">
-            {t('common.loading', 'Loading...')}
-          </div>
-        ) : threads.length === 0 ? (
-          <div className="px-2 py-8 text-center text-xs text-muted-foreground">
-            {t(
-              'aiWorkspace.emptyThreads',
-              'No investigations yet. Start a new thread to diagnose your cluster.'
-            )}
-          </div>
-        ) : (
-          <ThreadListPrimitive.Items
-            components={{ ThreadListItem: ThreadItem }}
-          />
+    <>
+      <aside
+        className={cn(
+          'h-full w-11 shrink-0 flex-col items-center gap-1 border-r bg-muted/20 py-2',
+          open ? 'flex md:hidden' : 'flex'
         )}
-      </ThreadListPrimitive.Root>
-    </aside>
+      >
+        <IconButton
+          label={t('aiWorkspace.expandSidebar', 'Expand sidebar')}
+          onClick={() => onOpenChange(true)}
+        >
+          <PanelLeftOpen className="size-4" />
+          {threadAttention.size > 0 ? (
+            <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" />
+          ) : null}
+        </IconButton>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <ThreadListPrimitive.New asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-7 text-muted-foreground hover:text-foreground"
+                aria-label={t('common.actions.newChat', 'New Chat')}
+              >
+                <Plus className="size-4" />
+              </Button>
+            </ThreadListPrimitive.New>
+          </TooltipTrigger>
+          <TooltipContent>
+            {t('common.actions.newChat', 'New Chat')}
+          </TooltipContent>
+        </Tooltip>
+      </aside>
+
+      <aside
+        className={cn(
+          'hidden h-full w-64 shrink-0 flex-col border-r bg-muted/20',
+          open && 'md:flex'
+        )}
+      >
+        <div className="flex items-center gap-1 px-2 py-2">
+          <ThreadListPrimitive.New asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 justify-start gap-1.5 text-xs"
+            >
+              <Plus className="size-3.5" />
+              {t('common.actions.newChat', 'New Chat')}
+            </Button>
+          </ThreadListPrimitive.New>
+          <IconButton
+            label={t('aiWorkspace.collapseSidebar', 'Collapse sidebar')}
+            onClick={() => onOpenChange(false)}
+          >
+            <PanelLeftClose className="size-4" />
+          </IconButton>
+        </div>
+
+        <ThreadListPrimitive.Root className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
+          {isLoadingThreads && threads.length === 0 ? (
+            <div className="px-2 py-6 text-center text-xs text-muted-foreground">
+              {t('common.loading', 'Loading...')}
+            </div>
+          ) : threadIds.length === 0 ? (
+            <div className="px-2 py-8 text-center text-xs text-muted-foreground">
+              {t(
+                'aiWorkspace.emptyThreads',
+                'No investigations yet. Start a new thread to diagnose your cluster.'
+              )}
+            </div>
+          ) : (
+            groups.map((group) => (
+              <div key={group.key} className="flex flex-col gap-0.5">
+                <div className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+                  {t(`aiWorkspace.threadGroups.${group.key}`)}
+                </div>
+                {group.items.map(({ id, index }) => (
+                  <ThreadListPrimitive.ItemByIndex
+                    key={id}
+                    index={index}
+                    components={{ ThreadListItem: ThreadItem }}
+                  />
+                ))}
+              </div>
+            ))
+          )}
+        </ThreadListPrimitive.Root>
+      </aside>
+    </>
   )
 }
