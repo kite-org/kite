@@ -252,12 +252,15 @@ export function ResponsiveTabs({
   }
 
   const currentTab = visibleTabs.find((tab) => tab.value === value)
-  const primaryTabs = visibleTabs.filter(
-    (tab) => !overflowTabValues?.includes(tab.value)
-  )
-  const overflowTabs = visibleTabs.filter((tab) =>
+  const matchedOverflowTabs = visibleTabs.filter((tab) =>
     overflowTabValues?.includes(tab.value)
   )
+  const shouldCollapseOverflow =
+    matchedOverflowTabs.length >= 2 && visibleTabs.length > 7
+  const primaryTabs = shouldCollapseOverflow
+    ? visibleTabs.filter((tab) => !overflowTabValues?.includes(tab.value))
+    : visibleTabs
+  const overflowTabs = shouldCollapseOverflow ? matchedOverflowTabs : []
   const activeOverflowTab = overflowTabs.find((tab) => tab.value === value)
   const visibleTabCount = orderedTabs.filter(
     (tab) => !hiddenValues.has(tab.value)
