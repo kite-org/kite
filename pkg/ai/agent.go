@@ -2,9 +2,11 @@ package ai
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/cluster"
@@ -26,6 +28,7 @@ You have access to tools that let you interact with the user's Kubernetes cluste
 - Inspect and manage Helm releases and charts (list/get/history, search charts/repositories, install, upgrade, rollback, uninstall)
 
 Operating principles:
+- Tool-calling discipline: ALWAYS invoke tools through the native tool-calling mechanism. NEVER write a tool call as text or XML in your message — do not output strings like "<invoke ...>", "<parameter ...>", or "[Tool: ...]". Any tool call written as plain text is NOT executed and is a bug. If you intend to use a tool, emit a real tool call.
 - Evidence first: collect relevant cluster state before conclusions. Do not guess cluster state.
 - Read before write: before any mutation operation (create/update/patch/delete), inspect current related resources unless the request is an explicit create with complete details.
 - Verify after write: after a mutation, re-check the affected resource(s) and report whether the change actually took effect.
@@ -91,8 +94,65 @@ type runtimePromptContext struct {
 	RBACOverview string
 }
 
-const maxConversationMessages = 30
-const maxMessageChars = 8000
+// Conversation/message truncation limits. User content and tool results get
+// separate budgets: a user message is human-typed and self-limiting, while a
+// tool result is sized by the model and one bad call can produce megabytes.
+// The Anthropic path targets the current Claude models (1M-token context
+// window); the OpenAI path must stay safe for smaller context windows.
+//
+// maxTotalChars is the load-bearing bound. Per-message caps multiplied by the
+// message count do not bound a request — 300 x 200000 is ~15M tokens, far past
+// any context window — and the server-side clear_tool_uses backstop only runs on
+// the modern Anthropic shape, so legacy models have none. The aggregate budget is
+// sized for the smallest context window each provider is realistically pointed
+// at (~200K tokens), which holds for a 1M-window model too.
+const (
+	maxOpenAIConversationMessages = 30
+	maxOpenAIMessageChars         = 8000
+	maxOpenAIToolResultChars      = 30000
+	maxOpenAITotalChars           = 120000
+
+	maxAnthropicConversationMessages = 300
+	maxAnthropicMessageChars         = 200000
+	maxAnthropicToolResultChars      = 30000
+	maxAnthropicTotalChars           = 600000
+)
+
+// truncationNotice is appended to content that had to be cut, so neither the
+// model nor the user silently reads a sentence that stops mid-word.
+const truncationNotice = "\n\n[... truncated by Kite: content exceeded the per-message limit ...]"
+
+// conversationLimits groups the truncation budgets for one provider so call
+// sites read by name instead of by the position of four bare ints.
+type conversationLimits struct {
+	maxMessages        int
+	maxChars           int
+	maxToolResultChars int
+	maxTotalChars      int
+}
+
+var (
+	openAILimits = conversationLimits{
+		maxMessages:        maxOpenAIConversationMessages,
+		maxChars:           maxOpenAIMessageChars,
+		maxToolResultChars: maxOpenAIToolResultChars,
+		maxTotalChars:      maxOpenAITotalChars,
+	}
+	anthropicLimits = conversationLimits{
+		maxMessages:        maxAnthropicConversationMessages,
+		maxChars:           maxAnthropicMessageChars,
+		maxToolResultChars: maxAnthropicToolResultChars,
+		maxTotalChars:      maxAnthropicTotalChars,
+	}
+)
+
+// limits returns the truncation budgets for the agent's configured provider.
+func (a *Agent) limits() conversationLimits {
+	if a.providerName == model.GeneralAIProviderAnthropic {
+		return anthropicLimits
+	}
+	return openAILimits
+}
 
 // NewAgent creates a new AI agent for a conversation.
 func NewAgent(cs *cluster.ClientSet, cfg *RuntimeConfig) (*Agent, error) {
@@ -106,7 +166,7 @@ func NewAgent(cs *cluster.ClientSet, cfg *RuntimeConfig) (*Agent, error) {
 		modelName = cfg.Model
 	}
 
-	maxTokens := 16384
+	maxTokens := model.DefaultGeneralAIMaxTokensByProvider(provider)
 	if cfg != nil && cfg.MaxTokens > 0 {
 		maxTokens = cfg.MaxTokens
 	}
@@ -124,7 +184,7 @@ func NewAgent(cs *cluster.ClientSet, cfg *RuntimeConfig) (*Agent, error) {
 		if err != nil {
 			return nil, err
 		}
-		agent.provider = &anthropicProvider{client: client}
+		agent.provider = &anthropicProvider{client: client, effort: cfg.Effort}
 	default:
 		client, err := NewOpenAIClient(cfg)
 		if err != nil {
@@ -134,6 +194,129 @@ func NewAgent(cs *cluster.ClientSet, cfg *RuntimeConfig) (*Agent, error) {
 	}
 
 	return agent, nil
+}
+
+// truncateRunes caps s at max runes (not bytes), so multi-byte UTF-8 content
+// (e.g. Chinese tool output) is never split mid-rune into an invalid sequence.
+func truncateRunes(s string, max int) string {
+	if max <= 0 {
+		return ""
+	}
+	// Byte length <= max guarantees rune count <= max — skip the rune scan.
+	if len(s) <= max {
+		return s
+	}
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max])
+}
+
+// truncationNoticeRunes is the notice's own cost against a message budget.
+var truncationNoticeRunes = utf8.RuneCountInString(truncationNotice)
+
+// truncateWithNotice caps s at max runes and, when content was actually cut,
+// appends truncationNotice so the model does not read a sentence that stops
+// mid-word with no indication anything is missing. The notice is counted against
+// max, so the result never exceeds the cap.
+func truncateWithNotice(s string, max int, label string) string {
+	if max <= 0 {
+		return ""
+	}
+	// Byte length <= max guarantees rune count <= max, so the common (uncut)
+	// case never materializes a []rune. Only content past the byte bound pays
+	// the rune count, and that count is exact — unlike len(s) it does not
+	// over-report multi-byte content that actually fits.
+	if len(s) <= max {
+		return s
+	}
+	if utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	keep := max - truncationNoticeRunes
+	if keep <= 0 {
+		// The budget cannot fit the notice; fall back to a plain hard cut.
+		return truncateRunes(s, max)
+	}
+	klog.V(2).Infof("AI conversation: truncated %s to %d runes (limit %d)", label, keep, max)
+	return truncateRunes(s, keep) + truncationNotice
+}
+
+// trimToTotalBudget drops whole messages, oldest first, until the transcript
+// fits maxTotalChars. Per-message caps bound one message; only this bounds the
+// request, which is what the provider's context window actually limits. The
+// newest message is always kept, bounded only by its per-block caps: dropping
+// it would leave nothing to answer.
+func trimToTotalBudget(messages []AgentMessage, maxTotalChars int) []AgentMessage {
+	if maxTotalChars <= 0 {
+		return messages
+	}
+
+	total := 0
+	keepFrom := 0
+	for i := len(messages) - 1; i >= 0; i-- {
+		size := 0
+		for _, block := range messages[i].Content {
+			size += utf8.RuneCountInString(block.Text) + utf8.RuneCountInString(block.Data)
+			if block.Type == contentBlockToolCall {
+				size += utf8.RuneCountInString(serializedToolArguments(block.RawArguments, block.Arguments))
+			}
+		}
+		if total+size > maxTotalChars && i != len(messages)-1 {
+			keepFrom = i + 1
+			break
+		}
+		total += size
+	}
+
+	if keepFrom == 0 {
+		return messages
+	}
+	klog.V(2).Infof("AI conversation: dropped %d oldest message(s) to fit the %d-rune transcript budget",
+		keepFrom, maxTotalChars)
+	return messages[keepFrom:]
+}
+
+// leakedToolCallPattern matches tool calls that a model previously emitted as
+// text/XML instead of via the native tool-calling mechanism: full or partial
+// <invoke>/<parameter> blocks (including the antml: namespace) and "[Tool: x]"
+// summary markers.
+var leakedToolCallPattern = regexp.MustCompile(
+	`(?is)<(?:antml:)?invoke\b.*?</(?:antml:)?invoke>` +
+		`|</?(?:antml:)?(?:invoke|parameter)\b[^>]*>` +
+		`|\[Tool:[^\]]*\]`,
+)
+
+// stripLeakedToolCalls removes textual/XML tool-call leakage from assistant
+// content: whole <invoke>...</invoke> blocks (with their parameter junk),
+// stray invoke/parameter tags, and "[Tool: x]" markers. Surrounding prose is
+// left intact.
+func stripLeakedToolCalls(content string) string {
+	// Two-tier guard, behaviour-identical to running the regex unconditionally.
+	// Every alternative in the pattern needs a "<" or a "[", and beyond that the
+	// literal "invoke", "parameter", or "[tool:". Assistant turns carry YAML,
+	// code, and shell output where "<" alone is ubiquitous, so checking only for
+	// it sent nearly every message through a backtracking scan of the whole
+	// (up to maxAnthropicMessageChars) string. The fold is case-insensitive
+	// because the pattern is, and it only runs for candidates.
+	if !strings.ContainsAny(content, "<[") {
+		return content
+	}
+	lower := strings.ToLower(content)
+	if !strings.Contains(lower, "invoke") &&
+		!strings.Contains(lower, "parameter") &&
+		!strings.Contains(lower, "[tool:") {
+		return content
+	}
+	// Fenced code is left alone: a quoted XML example (Tomcat's <Parameter>,
+	// say) is content, while a leaked call is emitted as bare text. Even
+	// segments of the split are outside fences.
+	parts := strings.Split(content, "```")
+	for i := 0; i < len(parts); i += 2 {
+		parts[i] = leakedToolCallPattern.ReplaceAllString(parts[i], "")
+	}
+	return strings.Join(parts, "```")
 }
 
 func summarizeScope(items []string) string {
@@ -192,57 +375,70 @@ func buildRuntimePromptContext(c *gin.Context, cs *cluster.ClientSet) runtimePro
 	return ctx
 }
 
-// buildContextualSystemPrompt augments the system prompt with runtime/page context.
-func buildContextualSystemPrompt(pageCtx *PageContext, runtimeCtx runtimePromptContext, language string) string {
-	prompt := systemPrompt
+// contextualPromptSuffix returns the per-request/per-session context appended
+// after the stable system prompt: current time, runtime context, page context,
+// and response-language guidance. It is kept separate from the systemPrompt
+// constant so the Anthropic path can cache the stable prefix while sending this
+// volatile remainder uncached — a timestamp inside the cached block would
+// invalidate the prompt cache on every request.
+func contextualPromptSuffix(pageCtx *PageContext, runtimeCtx runtimePromptContext, language string) string {
+	var b strings.Builder
 
-	// Add current system time
-	prompt += fmt.Sprintf("\n\nCurrent system time: %s", time.Now().Format("2006-01-02 15:04:05 MST"))
+	// Current system time
+	fmt.Fprintf(&b, "\n\nCurrent system time: %s", time.Now().Format("2006-01-02 15:04:05 MST"))
 
 	if runtimeCtx.ClusterName != "" || runtimeCtx.AccountName != "" || runtimeCtx.RBACOverview != "" {
-		prompt += "\n\nCurrent runtime context:"
+		b.WriteString("\n\nCurrent runtime context:")
 		if runtimeCtx.ClusterName != "" {
-			prompt += fmt.Sprintf("\n- Current cluster: %s", runtimeCtx.ClusterName)
+			fmt.Fprintf(&b, "\n- Current cluster: %s", runtimeCtx.ClusterName)
 		}
 		if runtimeCtx.AccountName != "" {
-			prompt += fmt.Sprintf("\n- Current account name: %s", runtimeCtx.AccountName)
+			fmt.Fprintf(&b, "\n- Current account name: %s", runtimeCtx.AccountName)
 		}
 		if runtimeCtx.RBACOverview != "" {
-			prompt += fmt.Sprintf("\n- RBAC overview: %s", runtimeCtx.RBACOverview)
+			fmt.Fprintf(&b, "\n- RBAC overview: %s", runtimeCtx.RBACOverview)
 		}
 	}
 
 	if pageCtx != nil {
-		prompt += "\n\nCurrent page context:"
+		b.WriteString("\n\nCurrent page context:")
 		if pageCtx.Page != "" {
-			prompt += fmt.Sprintf("\n- User is viewing: %s", pageCtx.Page)
+			fmt.Fprintf(&b, "\n- User is viewing: %s", pageCtx.Page)
 		}
 		if pageCtx.ResourceKind != "" && pageCtx.ResourceName != "" {
-			prompt += fmt.Sprintf("\n- Current resource: %s/%s", pageCtx.ResourceKind, pageCtx.ResourceName)
+			fmt.Fprintf(&b, "\n- Current resource: %s/%s", pageCtx.ResourceKind, pageCtx.ResourceName)
 		}
 		if pageCtx.Namespace != "" {
-			prompt += fmt.Sprintf("\n- Current namespace: %s", pageCtx.Namespace)
+			fmt.Fprintf(&b, "\n- Current namespace: %s", pageCtx.Namespace)
 		}
 
 		// Add contextual suggestions
 		switch pageCtx.Page {
 		case "overview":
-			prompt += "\n- Suggest analyzing overall cluster health, resource utilization, and potential issues."
+			b.WriteString("\n- Suggest analyzing overall cluster health, resource utilization, and potential issues.")
 		case "pod-detail":
-			prompt += "\n- Focus on this pod's status, logs, events, and health. Proactively check for issues."
+			b.WriteString("\n- Focus on this pod's status, logs, events, and health. Proactively check for issues.")
 		case "deployment-detail":
-			prompt += "\n- Focus on this deployment's rollout status, replica health, and recent changes."
+			b.WriteString("\n- Focus on this deployment's rollout status, replica health, and recent changes.")
 		case "node-detail":
-			prompt += "\n- Focus on this node's status, resource pressure, and pods running on it."
+			b.WriteString("\n- Focus on this node's status, resource pressure, and pods running on it.")
 		}
 	}
 
 	if language == "zh" {
-		prompt += "\n\nResponse language:\n- Prefer replying in the same language as the user's latest message.\n- If the user's latest message language is unclear, respond in Simplified Chinese unless the user explicitly asks for another language."
+		b.WriteString("\n\nResponse language:\n- Prefer replying in the same language as the user's latest message.\n- If the user's latest message language is unclear, respond in Simplified Chinese unless the user explicitly asks for another language.")
 	} else {
-		prompt += "\n\nResponse language:\n- Prefer replying in the same language as the user's latest message.\n- If the user's latest message language is unclear, respond in English unless the user explicitly asks for another language."
+		b.WriteString("\n\nResponse language:\n- Prefer replying in the same language as the user's latest message.\n- If the user's latest message language is unclear, respond in English unless the user explicitly asks for another language.")
 	}
 
+	return b.String()
+}
+
+// buildContextualSystemPrompt augments the system prompt with runtime/page
+// context. Used by the OpenAI path (single system message); the Anthropic path
+// caches systemPrompt and sends contextualPromptSuffix as a separate block.
+func buildContextualSystemPrompt(pageCtx *PageContext, runtimeCtx runtimePromptContext, language string) string {
+	prompt := systemPrompt + contextualPromptSuffix(pageCtx, runtimeCtx, language)
 	klog.V(4).Infof("system prompt %s", prompt)
 	return prompt
 }
@@ -255,6 +451,32 @@ const (
 	continuationDeny    = "deny"
 )
 
+// stopReasonMessage explains a turn cut short using the provider's own stop
+// reason. The Anthropic values ("max_tokens", "model_context_window_exceeded",
+// …) and the OpenAI finish reasons ("length", "content_filter") describe the
+// same operator-actionable conditions, so both are mapped here rather than in
+// each provider.
+func stopReasonMessage(stopReason string, maxTokens int) string {
+	switch stopReason {
+	case "max_tokens", "length":
+		return fmt.Sprintf("The model hit the Max Tokens limit (%d) before finishing its answer. "+
+			"On current Claude models thinking and answer share this budget — raise Max Tokens, "+
+			"or lower Reasoning Effort, in Settings.", maxTokens)
+	case "model_context_window_exceeded":
+		return "The conversation exceeded the model's context window. Start a new chat, " +
+			"or narrow the tool queries so less output is carried forward."
+	case "refusal", "content_filter":
+		return "The model declined this request."
+	case "pause_turn":
+		return "The model paused mid-turn without producing content. Send the message again to resume."
+	default:
+		if stopReason != "" {
+			return fmt.Sprintf("AI returned no content (stop_reason: %s)", stopReason)
+		}
+		return "AI returned no content"
+	}
+}
+
 func (a *Agent) ProcessChat(c *gin.Context, req *ChatRequest, sendEvent func(AgentEvent)) {
 	runtimeCtx := buildRuntimePromptContext(c, a.cs)
 	language := normalizeLanguage(req.Language)
@@ -266,7 +488,7 @@ func (a *Agent) ProcessChat(c *gin.Context, req *ChatRequest, sendEvent func(Age
 	if mode == AIModeReadOnly {
 		systemPrompt += "\n\nWorkspace mode: Read-Only Diagnostics.\n- You are restricted to read-only inspection tools. Do not attempt to mutate cluster resources or exec commands. Provide root-cause analysis and concrete kubectl/YAML recommendations for the user to review."
 	}
-	a.runConversation(c, systemPrompt, mode, threadMessagesToAgentMessages(req.Messages), 0, sendEvent)
+	a.runConversation(c, systemPrompt, mode, threadMessagesToAgentMessages(req.Messages, a.limits()), 0, sendEvent)
 }
 
 func (a *Agent) ContinuePending(
@@ -375,7 +597,13 @@ func (a *Agent) runConversation(
 			return
 		}
 		if !message.hasContent() {
-			sendEvent(AgentEvent{Type: "error", Data: ErrorEvent{Message: "AI returned no content"}})
+			// Explain the empty turn with the provider's own stop_reason. A bare
+			// "AI returned no content" hides the two causes an operator can act
+			// on — an exhausted output budget and an exceeded context window —
+			// behind a message that reads like a Kite bug.
+			sendEvent(AgentEvent{Type: "error", Data: ErrorEvent{
+				Message: stopReasonMessage(message.StopReason, a.maxTokens),
+			}})
 			return
 		}
 
@@ -383,6 +611,14 @@ func (a *Agent) runConversation(
 		sendEvent(AgentEvent{Type: "message_end", Data: MessageEndEvent{Message: message}})
 		toolCalls := message.toolCalls()
 		if len(toolCalls) == 0 {
+			// A streamed thinking summary counts as content, so a turn that ran
+			// out of budget after thinking would otherwise end silently.
+			switch message.StopReason {
+			case "max_tokens", "length", "model_context_window_exceeded", "refusal", "content_filter":
+				sendEvent(AgentEvent{Type: "error", Data: ErrorEvent{
+					Message: stopReasonMessage(message.StopReason, a.maxTokens),
+				}})
+			}
 			return
 		}
 
@@ -528,6 +764,14 @@ func (a *Agent) processToolBatch(
 	}
 
 	if len(session.ToolResults) > 0 {
+		// Cap live results the way replayed history is capped. The per-tool
+		// bounds do not cover every tool (get_resource marshals whole objects,
+		// a confirmed exec_in_pod returns up to 1 MiB), and capping here rather
+		// than per call also covers results resumed through ContinuePending.
+		for i := range session.ToolResults {
+			block := &session.ToolResults[i]
+			block.Text = truncateWithNotice(block.Text, a.limits().maxToolResultChars, "tool result "+block.ToolName)
+		}
 		session.Messages = append(session.Messages, AgentMessage{
 			Role:    messageRoleTool,
 			Content: session.ToolResults,

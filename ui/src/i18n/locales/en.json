@@ -815,7 +815,17 @@
         "apiKey": "API Key",
         "apiKeyPlaceholder": "Leave empty to keep current API Key",
         "baseUrl": "Base URL",
-        "maxTokens": "Max Tokens"
+        "maxTokens": "Max Tokens",
+        "maxTokensHint": "Ceiling on a single response. On Claude models thinking and answer share this budget, so a small value truncates the answer.",
+        "effort": "Reasoning Effort",
+        "effortHint": "How much the model reasons and how many tools it uses. Higher costs more tokens; xhigh suits cluster troubleshooting. Models that do not support effort (e.g. Claude Sonnet 4.5) ignore it.",
+        "effortLevel": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "xhigh": "Extra high",
+          "max": "Max"
+        }
       }
     },
     "kubectl": {
