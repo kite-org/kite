@@ -1458,7 +1458,6 @@
       "sources": "源码",
       "keywords": "关键词",
       "versions": "版本",
-      "defaultValues": "默认 Values",
       "customValues": "自定义 Values",
       "updatedAt": "更新时间"
     },
@@ -1506,7 +1505,8 @@
       "dryRun": "Dry Run",
       "upgrade": "升级",
       "rollback": "回滚",
-      "autoUpgrade": "自动升级"
+      "autoUpgrade": "自动升级",
+      "compareValues": "对比 Values"
     },
     "fields": {
       "chart": "Chart",
@@ -1517,6 +1517,12 @@
       "releaseName": "Release 名称",
       "createNamespace": "创建 Namespace",
       "dryRunPreview": "Dry Run 预览",
+      "compareAgainst": "对比基准",
+      "deployedValues": "已部署的值",
+      "packageValues": "Chart 默认值",
+      "highlightChanges": "高亮差异",
+      "sideBySide": "左右分屏",
+      "selectRevision": "选择版本 {{revision}}",
       "ignoreLabelsAnnotationsChanges": "忽略标签/注解变更（仅 Diff）",
       "forceConflicts": "force-conflicts",
       "wait": "wait",
