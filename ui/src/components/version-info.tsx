@@ -29,7 +29,7 @@ export function VersionInfo() {
   )
 
   return (
-    <div className="text-xs text-muted-foreground/60 font-mono leading-none">
+    <div className="truncate text-[11px] text-muted-foreground/60 font-mono leading-none">
       {versionHasCommit ? (
         commitButton
       ) : (

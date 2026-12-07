@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import {
   ThreadListItemPrimitive,
   ThreadListPrimitive,
@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -43,16 +44,22 @@ function getThreadGroup(updatedAt: string, now: Date): ThreadGroupKey {
   return 'older'
 }
 
+const CloseMobileDrawerContext = createContext<(() => void) | null>(null)
+
 function ThreadItem() {
   const { t } = useTranslation()
   const { runningThreadIds, threadAttention } = useAIWorkspace()
+  const closeMobileDrawer = useContext(CloseMobileDrawerContext)
   const threadId = useAuiState((s) => s.threadListItem.id)
   const isThreadRunning = Boolean(threadId && runningThreadIds.has(threadId))
   const attention = isThreadRunning ? undefined : threadAttention.get(threadId)
 
   return (
     <ThreadListItemPrimitive.Root className="group flex items-center rounded-md pr-1 text-sm transition-colors hover:bg-muted/70 data-[active]:bg-muted data-[active]:font-medium">
-      <ThreadListItemPrimitive.Trigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5 pr-1 pl-2 text-left">
+      <ThreadListItemPrimitive.Trigger
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5 pr-1 pl-2 text-left"
+        onClick={() => closeMobileDrawer?.()}
+      >
         {isThreadRunning ? (
           <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
         ) : null}
@@ -124,7 +131,13 @@ export function WorkspaceSidebar({
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation()
+  const isMobile = useIsMobile()
+  const [mobileOpen, setMobileOpen] = useState(false)
   const { threads, isLoadingThreads, threadAttention } = useAIWorkspace()
+  const showMobileDrawer = isMobile && mobileOpen
+  const hasApprovalAttention = Array.from(threadAttention.values()).includes(
+    'approval'
+  )
 
   // Group by the runtime's own id list so ItemByIndex indexes always resolve.
   const threadIds = useAuiState((s) => s.threads.threadIds)
@@ -142,21 +155,31 @@ export function WorkspaceSidebar({
     }))
   }, [threadIds, threads])
 
+  const closeMobileDrawer = () => setMobileOpen(false)
+
   return (
-    <>
+    <CloseMobileDrawerContext.Provider
+      value={showMobileDrawer ? closeMobileDrawer : null}
+    >
       <aside
         className={cn(
           'h-full w-11 shrink-0 flex-col items-center gap-1 border-r bg-muted/20 py-2',
-          open ? 'flex md:hidden' : 'flex'
+          showMobileDrawer ? 'hidden' : 'flex',
+          open ? 'md:hidden' : 'md:flex'
         )}
       >
         <IconButton
           label={t('aiWorkspace.expandSidebar', 'Expand sidebar')}
-          onClick={() => onOpenChange(true)}
+          onClick={() => (isMobile ? setMobileOpen(true) : onOpenChange(true))}
         >
           <PanelLeftOpen className="size-4" />
           {threadAttention.size > 0 ? (
-            <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" />
+            <span
+              className={cn(
+                'absolute top-1 right-1 size-1.5 rounded-full',
+                hasApprovalAttention ? 'bg-amber-500' : 'bg-primary'
+              )}
+            />
           ) : null}
         </IconButton>
         <Tooltip>
@@ -178,10 +201,21 @@ export function WorkspaceSidebar({
         </Tooltip>
       </aside>
 
+      {showMobileDrawer ? (
+        <div
+          className="absolute inset-0 z-10 bg-background/60 md:hidden"
+          onClick={closeMobileDrawer}
+          aria-hidden="true"
+        />
+      ) : null}
+
       <aside
         className={cn(
-          'hidden h-full w-64 shrink-0 flex-col border-r bg-muted/20',
-          open && 'md:flex'
+          'h-full w-64 shrink-0 flex-col border-r',
+          showMobileDrawer
+            ? 'absolute inset-y-0 left-0 z-20 flex bg-background shadow-lg md:static md:z-auto md:bg-muted/20 md:shadow-none'
+            : 'hidden bg-muted/20',
+          open ? 'md:flex' : 'md:hidden'
         )}
       >
         <div className="flex items-center gap-1 px-2 py-2">
@@ -190,6 +224,7 @@ export function WorkspaceSidebar({
               size="sm"
               variant="outline"
               className="flex-1 justify-start gap-1.5 text-xs"
+              onClick={showMobileDrawer ? closeMobileDrawer : undefined}
             >
               <Plus className="size-3.5" />
               {t('common.actions.newChat', 'New Chat')}
@@ -197,7 +232,9 @@ export function WorkspaceSidebar({
           </ThreadListPrimitive.New>
           <IconButton
             label={t('aiWorkspace.collapseSidebar', 'Collapse sidebar')}
-            onClick={() => onOpenChange(false)}
+            onClick={() =>
+              isMobile ? setMobileOpen(false) : onOpenChange(false)
+            }
           >
             <PanelLeftClose className="size-4" />
           </IconButton>
@@ -233,6 +270,6 @@ export function WorkspaceSidebar({
           )}
         </ThreadListPrimitive.Root>
       </aside>
-    </>
+    </CloseMobileDrawerContext.Provider>
   )
 }

@@ -49,6 +49,7 @@ func DefaultGeneralClusterAgentImageValue() string {
 type GeneralSetting struct {
 	Model
 	AIAgentEnabled          bool         `json:"aiAgentEnabled" gorm:"column:ai_agent_enabled;type:boolean;not null;default:false"`
+	AIFloatingEnabled       bool         `json:"aiFloatingEnabled" gorm:"column:ai_floating_enabled;type:boolean;not null;default:true"`
 	AIProvider              string       `json:"aiProvider" gorm:"column:ai_provider;type:varchar(50);not null;default:'openai'"`
 	AIModel                 string       `json:"aiModel" gorm:"column:ai_model;type:varchar(255);not null;default:'gpt-4o-mini'"`
 	AIAPIKey                SecretString `json:"aiApiKey" gorm:"column:ai_api_key;type:text"`
@@ -144,6 +145,7 @@ func GetGeneralSetting() (*GeneralSetting, error) {
 	setting = GeneralSetting{
 		Model:              Model{ID: 1},
 		AIAgentEnabled:     false,
+		AIFloatingEnabled:  true,
 		AIProvider:         DefaultGeneralAIProvider,
 		AIModel:            DefaultGeneralAIModel,
 		AIMaxTokens:        16384,

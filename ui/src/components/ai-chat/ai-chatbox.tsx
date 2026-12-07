@@ -25,6 +25,7 @@ export function AIChatbox() {
   const { isOpen, openChat, closeChat } = useAIChatContext()
   const { capabilities } = useAuth()
   const aiEnabled = capabilities.aiEnabled
+  const aiFloatingEnabled = capabilities.aiFloatingEnabled ?? true
   const { pathname } = useLocation()
   const shouldShowAIChatbox = !/^\/(settings|ai)\/?$/.test(pathname)
 
@@ -156,7 +157,7 @@ export function AIChatbox() {
     widthDragging.current = false
   }, [])
 
-  if (!shouldShowAIChatbox || !aiEnabled) return null
+  if (!shouldShowAIChatbox || !aiEnabled || !aiFloatingEnabled) return null
 
   if (!isOpen) {
     return <AIChatTrigger onOpen={openChat} />

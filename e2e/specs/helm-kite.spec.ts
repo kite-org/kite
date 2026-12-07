@@ -173,7 +173,8 @@ async function expectDryRunPreview(dialog: Locator) {
 }
 
 async function deleteReleaseFromCurrentPage(page: Page, releaseName: string) {
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   const deleteDialog = page
     .getByRole("dialog")
     .filter({ hasText: releaseName });
@@ -213,8 +214,12 @@ async function deleteRepositoryFromChartsPage(
 async function cleanupReleaseFromUI(page: Page, releaseName: string) {
   try {
     await page.goto(`/helmrelease/${namespace}/${releaseName}`);
-    const deleteButton = page.getByRole("button", { name: "Delete" });
-    if (await deleteButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
+    const moreActionsButton = page.getByRole("button", {
+      name: "More actions",
+    });
+    if (
+      await moreActionsButton.isVisible({ timeout: 5_000 }).catch(() => false)
+    ) {
       await deleteReleaseFromCurrentPage(page, releaseName);
     }
   } catch {

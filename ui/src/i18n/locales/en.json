@@ -1193,6 +1193,10 @@
     "form": {
       "provider": "Provider"
     },
+    "floatingChat": {
+      "title": "Show Floating AI Button",
+      "description": "Show the quick-access AI button in the bottom-right corner. You can still open AI from the sidebar when hidden."
+    },
     "messages": {
       "updated": "AI settings updated"
     }

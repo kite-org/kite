@@ -245,6 +245,7 @@ export function KiteAIRuntimeProvider({
   const activeRunIdRef = useRef(0)
   const selectSeqRef = useRef(0)
   const deletedThreadIdsRef = useRef<Set<string>>(new Set())
+  const pendingSavesRef = useRef<Map<string, Promise<boolean>>>(new Map())
 
   const isRunning = Boolean(
     currentThreadId && runningThreadIds.has(currentThreadId)
@@ -464,32 +465,45 @@ export function KiteAIRuntimeProvider({
       if (deletedThreadIdsRef.current.has(threadId)) return false
       const title = explicitTitle ?? deriveThreadTitle(nextMessages)
       const resolvedMode = nextMode ?? modeRef.current
-      try {
-        const saved = await apiClient.put<AIThreadSummary>(
-          `/ai/threads/${encodeURIComponent(threadId)}`,
-          {
-            title,
-            mode: resolvedMode,
-            messages: nextMessages,
-          }
-        )
-        if (!deletedThreadIdsRef.current.has(threadId)) {
-          queryClient.setQueryData<CachedThreadDetail>(
-            ['ai-thread', clusterKey, threadId],
+      const prevSave = pendingSavesRef.current.get(threadId)
+      const saveTask = (async () => {
+        if (prevSave) await prevSave
+        if (deletedThreadIdsRef.current.has(threadId)) return false
+        try {
+          const saved = await apiClient.put<AIThreadSummary>(
+            `/ai/threads/${encodeURIComponent(threadId)}`,
             {
-              messages: [...nextMessages],
+              title,
               mode: resolvedMode,
+              messages: nextMessages,
             }
           )
-          queryClient.setQueryData<AIThreadSummary[]>(
-            threadsQueryKey,
-            (prev = []) => [saved, ...prev.filter((t) => t.id !== saved.id)]
-          )
+          if (!deletedThreadIdsRef.current.has(threadId)) {
+            queryClient.setQueryData<CachedThreadDetail>(
+              ['ai-thread', clusterKey, threadId],
+              {
+                messages: [...nextMessages],
+                mode: resolvedMode,
+              }
+            )
+            queryClient.setQueryData<AIThreadSummary[]>(
+              threadsQueryKey,
+              (prev = []) => [saved, ...prev.filter((t) => t.id !== saved.id)]
+            )
+          }
+          return true
+        } catch {
+          toast.error('Failed to save AI conversation')
+          return false
         }
-        return true
-      } catch {
-        toast.error('Failed to save AI conversation')
-        return false
+      })()
+      pendingSavesRef.current.set(threadId, saveTask)
+      try {
+        return await saveTask
+      } finally {
+        if (pendingSavesRef.current.get(threadId) === saveTask) {
+          pendingSavesRef.current.delete(threadId)
+        }
       }
     },
     [clusterKey, queryClient, threadsQueryKey]
@@ -527,6 +541,8 @@ export function KiteAIRuntimeProvider({
     messagesRef.current = []
     setMessages([])
     setInspectedTool(null)
+    setThreadAttention(new Map())
+    setTitleBadge(false)
   }, [clusterKey, initialThreadId, abortAllRuns])
 
   const selectThread = useCallback(
@@ -961,7 +977,7 @@ export function KiteAIRuntimeProvider({
       syncRunningThreadIds()
       ensureOptimisticThread(threadId, initialMessages, runMode)
       // Save the user turn up front so a reload mid-run keeps the thread.
-      const initialSave = persistThread(threadId, requestMessages, runMode)
+      void persistThread(threadId, requestMessages, runMode)
 
       const isRunActive = () =>
         runsRef.current.get(threadId)?.runId === runId &&
@@ -1025,7 +1041,6 @@ export function KiteAIRuntimeProvider({
         if (runsRef.current.get(threadId)?.runId === runId) {
           runsRef.current.delete(threadId)
           syncRunningThreadIds()
-          await initialSave
           if (!deletedThreadIdsRef.current.has(threadId)) {
             markThreadAttention(threadId, run.messages)
             await persistThread(threadId, run.messages, run.mode)
@@ -1416,6 +1431,11 @@ export function KiteAIRuntimeProvider({
         threadsQueryKey,
         (prev = []) => prev.filter((t) => t.id !== threadId)
       )
+
+      const pendingSave = pendingSavesRef.current.get(threadId)
+      if (pendingSave) {
+        await pendingSave
+      }
 
       try {
         await apiClient.delete(`/ai/threads/${encodeURIComponent(threadId)}`)

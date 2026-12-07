@@ -1201,6 +1201,10 @@
     "form": {
       "provider": "模型提供方"
     },
+    "floatingChat": {
+      "title": "显示右下角 AI 悬浮窗",
+      "description": "在页面右下角显示快捷 AI 入口，关闭后仍可从左侧导航进入 AI 工作台"
+    },
     "messages": {
       "updated": "AI 设置已更新"
     }
