@@ -30,6 +30,8 @@
       "jumpToBottom": "跳到底部",
       "moveDown": "下移",
       "moveUp": "上移",
+      "showLess": "收起",
+      "showMoreCount": "+{{count}} 项",
       "moreActions": "更多操作",
       "newChat": "新对话",
       "patch": "Patch",

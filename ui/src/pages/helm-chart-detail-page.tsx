@@ -485,7 +485,7 @@ export function HelmChartDetailPage() {
   }
 
   return (
-    <div className={cn(isIframe && 'px-4 py-3 lg:px-6')}>
+    <div className={cn(isIframe && 'px-4 py-3 lg:px-5')}>
       <ResponsiveTabs
         className="gap-4"
         stickyHeader={
@@ -530,8 +530,8 @@ export function HelmChartDetailPage() {
         stickyHeaderClassName={cn(
           'sticky z-40 bg-background px-4',
           isIframe
-            ? 'top-0 -mx-4 lg:-mx-6 lg:px-6'
-            : 'top-(--header-height) -mx-4 -mt-4 pt-4 lg:-mx-6 lg:px-6'
+            ? 'top-0 -mx-4 lg:-mx-5 lg:px-5'
+            : 'top-(--header-height) -mx-4 -mt-4 pt-4 lg:-mx-5 lg:px-5'
         )}
         tabs={tabs}
       />

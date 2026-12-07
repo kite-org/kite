@@ -302,7 +302,7 @@ export function ResponsiveTabs({
         {isCustomizing ? (
           <div
             className={cn(
-              'flex min-h-11 h-auto w-full flex-wrap justify-start gap-x-4 gap-y-0 overflow-x-visible rounded-none border-b bg-transparent p-0 text-muted-foreground',
+              'flex min-h-10 h-auto w-full flex-wrap justify-start gap-x-4 gap-y-0 overflow-x-visible rounded-none border-b bg-transparent p-0 text-muted-foreground',
               '**:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:border-transparent **:data-[slot=badge]:bg-muted-foreground/20 **:data-[slot=badge]:px-1 **:data-[slot=badge]:text-muted-foreground',
               tabsListClassName
             )}
@@ -321,7 +321,7 @@ export function ResponsiveTabs({
                   onDrop={(event) => handleTabDrop(event, tab.value)}
                   onDragEnd={() => setDraggedTabValue(null)}
                   className={cn(
-                    'flex h-11 flex-none cursor-grab items-center gap-1 border-b-2 border-transparent px-0 py-0 text-sm font-medium whitespace-nowrap',
+                    'flex h-10 flex-none cursor-grab items-center gap-1 border-b-2 border-transparent px-0 py-0 text-sm font-medium whitespace-nowrap',
                     tab.value === value &&
                       !isHidden &&
                       'border-primary text-primary',
@@ -373,8 +373,8 @@ export function ResponsiveTabs({
         ) : (
           <TabsList
             className={cn(
-              'min-h-11 h-auto w-full flex-wrap justify-start gap-x-4 gap-y-0 overflow-x-visible rounded-none border-b bg-transparent p-0 text-muted-foreground',
-              '**:data-[slot=tabs-trigger]:h-11 **:data-[slot=tabs-trigger]:flex-none **:data-[slot=tabs-trigger]:rounded-none **:data-[slot=tabs-trigger]:border-0 **:data-[slot=tabs-trigger]:border-b-2 **:data-[slot=tabs-trigger]:border-transparent **:data-[slot=tabs-trigger]:bg-transparent **:data-[slot=tabs-trigger]:px-0 **:data-[slot=tabs-trigger]:py-0 **:data-[slot=tabs-trigger]:text-muted-foreground **:data-[slot=tabs-trigger]:shadow-none **:data-[slot=tabs-trigger]:transition-colors **:data-[slot=tabs-trigger]:hover:text-foreground **:data-[slot=tabs-trigger]:data-[state=active]:border-primary **:data-[slot=tabs-trigger]:data-[state=active]:bg-transparent **:data-[slot=tabs-trigger]:data-[state=active]:text-primary **:data-[slot=tabs-trigger]:data-[state=active]:shadow-none',
+              'min-h-10 h-auto w-full flex-wrap justify-start gap-x-4 gap-y-0 overflow-x-visible rounded-none border-b bg-transparent p-0 text-muted-foreground',
+              '**:data-[slot=tabs-trigger]:h-10 **:data-[slot=tabs-trigger]:flex-none **:data-[slot=tabs-trigger]:rounded-none **:data-[slot=tabs-trigger]:border-0 **:data-[slot=tabs-trigger]:border-b-2 **:data-[slot=tabs-trigger]:border-transparent **:data-[slot=tabs-trigger]:bg-transparent **:data-[slot=tabs-trigger]:px-0 **:data-[slot=tabs-trigger]:py-0 **:data-[slot=tabs-trigger]:text-muted-foreground **:data-[slot=tabs-trigger]:shadow-none **:data-[slot=tabs-trigger]:transition-colors **:data-[slot=tabs-trigger]:hover:text-foreground **:data-[slot=tabs-trigger]:data-[state=active]:border-primary **:data-[slot=tabs-trigger]:data-[state=active]:bg-transparent **:data-[slot=tabs-trigger]:data-[state=active]:text-primary **:data-[slot=tabs-trigger]:data-[state=active]:shadow-none',
               '**:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:border-transparent **:data-[slot=badge]:bg-muted-foreground/20 **:data-[slot=badge]:px-1 **:data-[slot=badge]:text-muted-foreground',
               tabsListClassName
             )}
@@ -396,7 +396,7 @@ export function ResponsiveTabs({
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger
                   className={cn(
-                    'inline-flex h-11 flex-none items-center gap-1.5 border-b-2 border-transparent text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground focus-visible:outline-none',
+                    'inline-flex h-10 flex-none items-center gap-1.5 border-b-2 border-transparent text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground focus-visible:outline-none',
                     activeOverflowTab && 'border-primary text-primary'
                   )}
                 >

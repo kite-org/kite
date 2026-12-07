@@ -285,7 +285,7 @@ function NativeYamlFileTree<T extends { path: string }>({
             {label ? (
               <span
                 className={cn(
-                  'ml-2 shrink-0 text-[10px] font-semibold tabular-nums',
+                  'ml-2 shrink-0 text-xs font-semibold tabular-nums',
                   statusClassName(node.status)
                 )}
               >

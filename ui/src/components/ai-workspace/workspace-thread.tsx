@@ -121,7 +121,7 @@ const ReasoningBlock: ReasoningMessagePartComponent = ({ text }) => {
     <div className="mb-2">
       <button
         type="button"
-        className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
         onClick={() => setOpen((v) => !v)}
       >
         <ChevronRight
@@ -324,7 +324,7 @@ function ResourceMentionPicker({
                   }}
                 >
                   <span className="truncate font-mono">{item.name}</span>
-                  <span className="ml-2 shrink-0 text-[10px] text-muted-foreground">
+                  <span className="ml-2 shrink-0 text-xs text-muted-foreground">
                     {item.resourceType}
                     {item.namespace ? ` · ${item.namespace}` : ''}
                   </span>
@@ -402,7 +402,7 @@ function ModelPicker() {
                   <span className="truncate font-mono">{modelId}</span>
                   <span className="flex shrink-0 items-center gap-1">
                     {isDefault && (
-                      <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                      <span className="rounded bg-muted px-1 text-xs text-muted-foreground">
                         {t('aiWorkspace.effortDefault', 'Default')}
                       </span>
                     )}
@@ -472,7 +472,7 @@ function ComposerAttachmentItem() {
   return (
     <AttachmentPrimitive.Root className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs">
       <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      <span className="max-w-[160px] truncate font-mono text-[11px]">
+      <span className="max-w-[160px] truncate font-mono text-xs">
         <AttachmentPrimitive.Name />
       </span>
       <AttachmentPrimitive.Remove asChild>
@@ -662,7 +662,7 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
                     }}
                   >
                     <span className="truncate font-mono">{item.name}</span>
-                    <span className="ml-2 shrink-0 text-[10px] text-muted-foreground">
+                    <span className="ml-2 shrink-0 text-xs text-muted-foreground">
                       {item.resourceType}
                       {item.namespace ? ` · ${item.namespace}` : ''}
                     </span>

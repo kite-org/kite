@@ -1,8 +1,9 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
-const MIN_DISPLAY_SCALE = 80
-const MAX_DISPLAY_SCALE = 120
+// Keep in sync with the pre-render script in index.html.
+const MIN_DISPLAY_SCALE = 85
+const MAX_DISPLAY_SCALE = 115
 const DISPLAY_SCALE_STEP = 5
 
 type DisplayScaleProviderProps = {
@@ -17,7 +18,7 @@ type DisplayScaleProviderState = {
 }
 
 const initialState: DisplayScaleProviderState = {
-  displayScale: 90,
+  displayScale: 100,
   setDisplayScale: () => null,
 }
 
@@ -36,8 +37,8 @@ function normalizeDisplayScale(value: number) {
 
 export function DisplayScaleProvider({
   children,
-  defaultDisplayScale = 90,
-  storageKey = 'vite-ui-display-scale',
+  defaultDisplayScale = 100,
+  storageKey = 'kite-display-scale',
   ...props
 }: DisplayScaleProviderProps) {
   const [displayScale, setDisplayScaleState] = useState(() => {
@@ -54,17 +55,19 @@ export function DisplayScaleProvider({
       '--app-display-scale',
       `${displayScale}%`
     )
-    localStorage.setItem(storageKey, String(displayScale))
-  }, [displayScale, storageKey])
+  }, [displayScale])
 
   const value = useMemo(
     () => ({
       displayScale,
+      // Persist only explicit choices so future default changes reach everyone else.
       setDisplayScale: (nextDisplayScale: number) => {
-        setDisplayScaleState(normalizeDisplayScale(nextDisplayScale))
+        const normalized = normalizeDisplayScale(nextDisplayScale)
+        localStorage.setItem(storageKey, String(normalized))
+        setDisplayScaleState(normalized)
       },
     }),
-    [displayScale]
+    [displayScale, storageKey]
   )
 
   return (

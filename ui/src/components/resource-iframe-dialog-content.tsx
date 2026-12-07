@@ -35,7 +35,7 @@ export function ResourceIframeDialogContent({
             aria-label="Open resource in current page"
             onClick={handleOpenCurrentPage}
           >
-            <IconMaximize size={12} />
+            <IconMaximize className="size-3" />
           </Button>
           <Button asChild variant="outline" size="icon">
             <a
@@ -44,7 +44,7 @@ export function ResourceIframeDialogContent({
               rel="noopener noreferrer"
               aria-label="Open resource in new tab"
             >
-              <IconExternalLink size={12} />
+              <IconExternalLink className="size-3" />
             </a>
           </Button>
         </div>

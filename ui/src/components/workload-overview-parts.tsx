@@ -82,6 +82,51 @@ export function WorkloadInfoRow({
   )
 }
 
+const COLLAPSED_SELECTOR_COUNT = 2
+
+export function SelectorBadges({ entries }: { entries: [string, string][] }) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+
+  if (entries.length === 0) {
+    return <span className="text-muted-foreground">-</span>
+  }
+
+  const hiddenCount = entries.length - COLLAPSED_SELECTOR_COUNT
+  const visibleEntries =
+    expanded || hiddenCount <= 0
+      ? entries
+      : entries.slice(0, COLLAPSED_SELECTOR_COUNT)
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {visibleEntries.map(([key, value]) => (
+        <Badge
+          key={key}
+          variant="outline"
+          className="max-w-full justify-start font-mono font-normal"
+          title={`${key}=${value}`}
+        >
+          <span className="truncate">
+            {key}={value}
+          </span>
+        </Badge>
+      ))}
+      {hiddenCount > 0 ? (
+        <button
+          type="button"
+          className="rounded-sm px-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          onClick={() => setExpanded((prev) => !prev)}
+        >
+          {expanded
+            ? t('common.actions.showLess')
+            : t('common.actions.showMoreCount', { count: hiddenCount })}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 export function ContainerImagesList({
   containers,
   initContainers = [],
@@ -141,7 +186,7 @@ export function ContainerImagesList({
                   {image}
                 </span>
                 <span
-                  className="max-w-full justify-self-end truncate rounded border border-border/70 px-1 text-[11px] text-muted-foreground"
+                  className="max-w-full justify-self-end truncate rounded border border-border/70 px-1 text-xs text-muted-foreground"
                   title={`imagePullPolicy: ${imagePullPolicy}`}
                 >
                   {imagePullPolicy}
@@ -170,7 +215,7 @@ export function ContainerImagesList({
                 {image}
               </span>
               <span
-                className="max-w-full justify-self-end truncate rounded border border-border/70 px-1 text-[11px] text-muted-foreground"
+                className="max-w-full justify-self-end truncate rounded border border-border/70 px-1 text-xs text-muted-foreground"
                 title={`imagePullPolicy: ${imagePullPolicy}`}
               >
                 {imagePullPolicy}

@@ -12,11 +12,11 @@ import { useRelatedResources } from '@/lib/api'
 import { getDeploymentStatus, getEventTime } from '@/lib/k8s'
 import { formatDate, getAge } from '@/lib/utils'
 import { useOwnerInfo } from '@/hooks/use-owner-info'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DeploymentStatusIcon } from '@/components/deployment-status-icon'
 import {
   ContainerImagesList,
+  SelectorBadges,
   WorkloadInfoRow,
   WorkloadSummaryCard,
 } from '@/components/workload-overview-parts'
@@ -218,7 +218,15 @@ function DeploymentInformationCard({
       </CardHeader>
       <CardContent className="px-3 pb-3 pt-1">
         <div className="space-y-3">
-          <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+          <WorkloadInfoRow label={t('common.fields.images')} truncate={false}>
+            <ContainerImagesList
+              initContainers={templateSpec?.initContainers || []}
+              containers={templateSpec?.containers || []}
+              onContainerUpdate={onContainerUpdate}
+            />
+          </WorkloadInfoRow>
+
+          <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
             <WorkloadInfoRow
               label={t('common.fields.owner')}
               truncate={!!ownerInfo}
@@ -242,41 +250,6 @@ function DeploymentInformationCard({
                 </span>
               )}
             </WorkloadInfoRow>
-            <WorkloadInfoRow
-              label={t('common.fields.selector')}
-              truncate={selectorEntries.length === 0}
-            >
-              {selectorEntries.length > 0 ? (
-                <div className="flex min-w-0 flex-wrap gap-1">
-                  {selectorEntries.map(([key, value]) => (
-                    <Badge
-                      key={key}
-                      variant="outline"
-                      className="h-auto max-w-full justify-start whitespace-normal break-all text-left font-mono"
-                      title={`${key}=${value}`}
-                    >
-                      {key}={value}
-                    </Badge>
-                  ))}
-                </div>
-              ) : (
-                <span className="text-muted-foreground">-</span>
-              )}
-            </WorkloadInfoRow>
-            <WorkloadInfoRow
-              label={t('common.fields.images')}
-              truncate={false}
-              className="md:col-span-2"
-            >
-              <ContainerImagesList
-                initContainers={templateSpec?.initContainers || []}
-                containers={templateSpec?.containers || []}
-                onContainerUpdate={onContainerUpdate}
-              />
-            </WorkloadInfoRow>
-          </div>
-
-          <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
             <WorkloadInfoRow label={t('common.fields.strategy')}>
               {strategy?.type || 'RollingUpdate'}
             </WorkloadInfoRow>
@@ -325,7 +298,13 @@ function DeploymentInformationCard({
             ) : null}
           </div>
 
-          <div className="border-t border-border/60 pt-2">
+          <div className="space-y-2 border-t border-border/60 pt-2">
+            <WorkloadInfoRow
+              label={t('common.fields.selector')}
+              truncate={false}
+            >
+              <SelectorBadges entries={selectorEntries} />
+            </WorkloadInfoRow>
             <WorkloadInfoRow label="UID" mono truncate={false}>
               <span className="break-all">
                 {deployment.metadata?.uid || '-'}

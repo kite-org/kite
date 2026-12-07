@@ -101,7 +101,7 @@ export function PodContainersCard({
             <TableRow className="hover:bg-transparent">
               <TableCell
                 colSpan={5}
-                className="px-3 py-1.5 text-[11px] leading-none text-muted-foreground"
+                className="px-3 py-1.5 text-xs leading-none text-muted-foreground"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <IconBulb className="size-3 shrink-0" />

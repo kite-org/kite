@@ -79,7 +79,7 @@ export function ClusterOverviewToolUI(
               key={item.label}
               className="rounded-md border border-border/70 bg-card/50 px-2.5 py-2"
             >
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Icon className="h-3 w-3" />
                 <span>{item.label}</span>
               </div>
@@ -150,16 +150,16 @@ export function PrometheusToolUI(
             >
               <XAxis
                 dataKey="name"
-                tick={{ fontSize: 10 }}
+                tick={{ fontSize: 12 }}
                 interval={0}
                 angle={-15}
                 textAnchor="end"
                 height={36}
               />
-              <YAxis tick={{ fontSize: 10 }} width={42} />
+              <YAxis tick={{ fontSize: 12 }} width={42} />
               <Tooltip
                 contentStyle={{
-                  fontSize: 11,
+                  fontSize: 12,
                   borderRadius: 8,
                 }}
               />
@@ -275,7 +275,7 @@ export function K8sToolGroup({
               })}
         </span>
         {!isAnyRunning && warningCount > 0 && (
-          <span className="text-[11px] text-amber-600 dark:text-amber-400">
+          <span className="text-xs text-amber-600 dark:text-amber-400">
             ·{' '}
             {t('aiWorkspace.trace.signalsFound', {
               count: warningCount,
@@ -284,7 +284,7 @@ export function K8sToolGroup({
           </span>
         )}
         {!isAnyRunning && errorCount > 0 && (
-          <span className="text-[11px] text-destructive">
+          <span className="text-xs text-destructive">
             ·{' '}
             {t('aiWorkspace.trace.errorsFound', {
               count: errorCount,

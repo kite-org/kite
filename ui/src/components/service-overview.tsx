@@ -18,10 +18,12 @@ import { getEventTime, getServiceExternalIP } from '@/lib/k8s'
 import { withSubPath } from '@/lib/subpath'
 import { formatDate } from '@/lib/utils'
 import { useOwnerInfo } from '@/hooks/use-owner-info'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Column, SimpleTable } from '@/components/simple-table'
-import { WorkloadInfoRow } from '@/components/workload-overview-parts'
+import {
+  SelectorBadges,
+  WorkloadInfoRow,
+} from '@/components/workload-overview-parts'
 import { WorkloadPodsCard } from '@/components/workload-pods-card'
 
 import {
@@ -248,27 +250,6 @@ function ServiceInformationCard({
                 </span>
               )}
             </WorkloadInfoRow>
-            <WorkloadInfoRow label={t('common.fields.selector')}>
-              {selectorEntries.length > 0 ? (
-                <div className="flex min-w-0 flex-wrap gap-1">
-                  {selectorEntries.map(([key, value]) => (
-                    <Badge
-                      key={key}
-                      variant="outline"
-                      className="h-auto max-w-full justify-start whitespace-normal break-all text-left font-mono"
-                      title={`${key}=${value}`}
-                    >
-                      {key}={value}
-                    </Badge>
-                  ))}
-                </div>
-              ) : (
-                <span className="text-muted-foreground">-</span>
-              )}
-            </WorkloadInfoRow>
-          </div>
-
-          <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
             <WorkloadInfoRow label={t('common.fields.type')}>
               {service.spec?.type || 'ClusterIP'}
             </WorkloadInfoRow>
@@ -291,7 +272,13 @@ function ServiceInformationCard({
             />
           </div>
 
-          <div className="border-t border-border/60 pt-2">
+          <div className="space-y-2 border-t border-border/60 pt-2">
+            <WorkloadInfoRow
+              label={t('common.fields.selector')}
+              truncate={false}
+            >
+              <SelectorBadges entries={selectorEntries} />
+            </WorkloadInfoRow>
             <WorkloadInfoRow
               label={t('common.fields.uid')}
               mono

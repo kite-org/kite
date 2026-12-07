@@ -30,6 +30,8 @@
       "jumpToBottom": "Jump to bottom",
       "moveDown": "Move down",
       "moveUp": "Move up",
+      "showLess": "Show less",
+      "showMoreCount": "+{{count}} more",
       "moreActions": "More actions",
       "newChat": "New Chat",
       "patch": "Patch",
