@@ -465,6 +465,9 @@ export function KiteAIRuntimeProvider({
       if (deletedThreadIdsRef.current.has(threadId)) return false
       const title = explicitTitle ?? deriveThreadTitle(nextMessages)
       const resolvedMode = nextMode ?? modeRef.current
+      const requestOptions = clusterKey
+        ? { headers: { 'x-cluster-name': encodeURIComponent(clusterKey) } }
+        : undefined
       const prevSave = pendingSavesRef.current.get(threadId)
       const saveTask = (async () => {
         if (prevSave) await prevSave
@@ -476,7 +479,8 @@ export function KiteAIRuntimeProvider({
               title,
               mode: resolvedMode,
               messages: nextMessages,
-            }
+            },
+            requestOptions
           )
           if (!deletedThreadIdsRef.current.has(threadId)) {
             queryClient.setQueryData<CachedThreadDetail>(
@@ -1432,13 +1436,19 @@ export function KiteAIRuntimeProvider({
         (prev = []) => prev.filter((t) => t.id !== threadId)
       )
 
+      const requestOptions = clusterKey
+        ? { headers: { 'x-cluster-name': encodeURIComponent(clusterKey) } }
+        : undefined
       const pendingSave = pendingSavesRef.current.get(threadId)
       if (pendingSave) {
         await pendingSave
       }
 
       try {
-        await apiClient.delete(`/ai/threads/${encodeURIComponent(threadId)}`)
+        await apiClient.delete(
+          `/ai/threads/${encodeURIComponent(threadId)}`,
+          requestOptions
+        )
       } catch {
         deletedThreadIdsRef.current.delete(threadId)
         void refreshThreads()

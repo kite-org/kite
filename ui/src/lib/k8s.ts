@@ -225,7 +225,7 @@ export function getStatusDotClassName(status: string) {
   }
   if (
     status === 'Terminated' ||
-    /Error|BackOff|ErrImage|OOMKilled|Failed|Evicted|CannotRun|DeadlineExceeded|(^|:)(ExitCode|Signal):/.test(
+    /Error|BackOff|ErrImage|InvalidImageName|OOMKilled|Failed|Evicted|CannotRun|DeadlineExceeded|(^|:)(ExitCode|Signal):/.test(
       status
     )
   ) {

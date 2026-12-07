@@ -44,7 +44,7 @@ export function WorkloadPodsCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="max-h-96 overflow-y-auto px-0">
-        <Table className="w-full table-fixed">
+        <Table className="w-full min-w-[520px] table-fixed">
           <colgroup>
             <col />
             <col className="w-32" />
