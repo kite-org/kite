@@ -30,6 +30,9 @@
       "jumpToBottom": "跳到底部",
       "moveDown": "下移",
       "moveUp": "上移",
+      "showLess": "收起",
+      "showMoreCount": "+{{count}} 项",
+      "moreActions": "更多操作",
       "newChat": "新对话",
       "patch": "Patch",
       "refresh": "刷新",
@@ -291,6 +294,7 @@
       "jobs": "Jobs",
       "logs": "日志",
       "monitor": "监控",
+      "more": "更多",
       "overview": "概览",
       "pods": "Pods",
       "related": "相关资源",
@@ -1197,6 +1201,10 @@
     "form": {
       "provider": "模型提供方"
     },
+    "floatingChat": {
+      "title": "显示右下角 AI 悬浮窗",
+      "description": "在页面右下角显示快捷 AI 入口，关闭后仍可从左侧导航进入 AI 工作台"
+    },
     "messages": {
       "updated": "AI 设置已更新"
     }
@@ -1206,7 +1214,6 @@
     "newThread": "新建会话",
     "openWorkspace": "全屏打开",
     "toggleSidebar": "切换会话列表",
-    "inspectorTitle": "K8s 检查器",
     "emptyThreads": "暂无排查记录，新建会话以开始诊断集群问题。",
     "welcomeTitle": "Kite AI",
     "welcomeSubtitle": "排查异常 Pod、查看集群事件与监控指标，并在应用变更前审查 YAML Diff。",
@@ -1215,11 +1222,12 @@
     "modeOperate": "允许变更",
     "readonlyTooltip": "只读诊断模式：禁用所有集群变更与容器执行操作",
     "readwriteTooltip": "操作模式：允许变更，执行前需审查 YAML Diff 并手动确认",
-    "mentionResource": "引用 Kubernetes 资源",
+    "mentionResource": "引用资源 (@)",
     "resource": "引用资源",
     "searchResourcesPlaceholder": "搜索 Pod、Deployment、Service...",
     "noMatchingResources": "未找到匹配资源",
     "inspectOutput": "在右侧检查器中查看",
+    "newReply": "有新回复",
     "approvalRequired": "需要确认变更",
     "reviewDiff": "审查 YAML Diff",
     "diffSubtitle": "集群当前状态（左）与拟应用变更（右）",
@@ -1243,7 +1251,7 @@
     "effortLow": "低",
     "effortMedium": "中",
     "effortHigh": "高",
-    "attachFile": "附加 YAML、日志或文本文件",
+    "attachFile": "上传附件",
     "chart": "图表",
     "source": "源码",
     "chartTitle": "图表",
@@ -1277,6 +1285,15 @@
       "promNetworkDone": "查询网络指标",
       "promGenericRunning": "正在查询监控指标…",
       "promGenericDone": "查询监控指标"
+    },
+    "expandSidebar": "展开侧边栏",
+    "collapseSidebar": "收起侧边栏",
+    "emptyContext": "在 {{cluster}} 中提问或管理资源",
+    "threadGroups": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "previous7Days": "过去 7 天",
+      "older": "更早"
     }
   },
   "aiChat": {
@@ -1321,6 +1338,14 @@
         "healthCheck": "快速检查集群健康状况，列出 Top 3 风险",
         "workloadIssues": "列出异常工作负载及可能根因",
         "runbook": "给出按优先级排序的排障清单"
+      },
+      "titles": {
+        "clusterHealth": "集群健康",
+        "errorPods": "异常 Pod",
+        "namespaceSummary": "Namespace 概况",
+        "summary": "状态汇总",
+        "anomaly": "异常排查",
+        "nextSteps": "下一步建议"
       }
     }
   },

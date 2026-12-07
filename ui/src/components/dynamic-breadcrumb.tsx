@@ -12,6 +12,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { Separator } from '@/components/ui/separator'
 import { PluginIndicator } from '@/components/plugins/plugin-indicator'
 
 interface BreadcrumbSegment {
@@ -72,6 +73,9 @@ export function DynamicBreadcrumb() {
     ): BreadcrumbSegment => {
       if (label === 'pvcs') {
         return { label: t('sidebar.short.pvcs'), href }
+      }
+      if (label === 'ai') {
+        return { label: t('aiWorkspace.title', 'AI'), href }
       }
 
       const resource = getResourceCatalogEntry(label)
@@ -138,25 +142,35 @@ export function DynamicBreadcrumb() {
 
   const breadcrumbs = generateBreadcrumbs()
 
+  if (breadcrumbs.length === 0) {
+    return null
+  }
+
   return (
-    <Breadcrumb className="hidden md:block">
-      <BreadcrumbList>
-        {breadcrumbs.map((crumb, index) => (
-          <div key={index} className="flex items-center">
-            {index > 0 && <BreadcrumbSeparator />}
-            <BreadcrumbItem>
-              {crumb.href && crumb.href !== location.pathname ? (
-                <BreadcrumbLink asChild>
-                  <Link to={crumb.href}>{crumb.label}</Link>
-                </BreadcrumbLink>
-              ) : (
-                <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-              )}
-              <PluginIndicator pluginId={crumb.pluginId} />
-            </BreadcrumbItem>
-          </div>
-        ))}
-      </BreadcrumbList>
-    </Breadcrumb>
+    <>
+      <Separator
+        orientation="vertical"
+        className="mx-2 hidden data-[orientation=vertical]:h-4 md:block"
+      />
+      <Breadcrumb className="hidden md:block">
+        <BreadcrumbList>
+          {breadcrumbs.map((crumb, index) => (
+            <div key={index} className="flex items-center">
+              {index > 0 && <BreadcrumbSeparator />}
+              <BreadcrumbItem>
+                {crumb.href && crumb.href !== location.pathname ? (
+                  <BreadcrumbLink asChild>
+                    <Link to={crumb.href}>{crumb.label}</Link>
+                  </BreadcrumbLink>
+                ) : (
+                  <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                )}
+                <PluginIndicator pluginId={crumb.pluginId} />
+              </BreadcrumbItem>
+            </div>
+          ))}
+        </BreadcrumbList>
+      </Breadcrumb>
+    </>
   )
 }

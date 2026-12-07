@@ -256,7 +256,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const pinnedGroup = pinnedItems.length > 0 && (
     <SidebarGroup>
-      <SidebarGroupLabel className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+      <SidebarGroupLabel className="text-xs font-medium uppercase tracking-wide text-muted-foreground/80">
         {t('sidebar.pinned', 'Pinned')}
       </SidebarGroupLabel>
       <SidebarGroupContent>
@@ -268,13 +268,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   if (isLoading || !config) {
     return (
       <Sidebar collapsible="offcanvas" {...props}>
-        <SidebarHeader>
+        <SidebarHeader className="py-1.5">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
+              <SidebarMenuButton
+                asChild
+                className="h-auto data-[slot=sidebar-menu-button]:!p-1"
+              >
                 <Link to="/" onClick={handleMenuItemClick}>
-                  <img src={Icon} alt="Kite Logo" className="ml-1 h-8 w-8" />
-                  <span className="text-base font-semibold">Kite</span>
+                  <img src={Icon} alt="Kite Logo" className="ml-0.5 size-6" />
+                  <span className="text-sm font-semibold">Kite</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -291,19 +294,23 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader>
+      <SidebarHeader className="py-1.5">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              className="data-[slot=sidebar-menu-button]:!p-1.5 hover:bg-accent/50 transition-colors"
+              className="h-auto data-[slot=sidebar-menu-button]:!p-1 hover:bg-accent/50 transition-colors"
             >
               <Link to="/" onClick={handleMenuItemClick}>
                 <div className="relative flex items-center justify-between w-full">
                   <div className="flex items-center gap-2">
-                    <img src={Icon} alt="Kite Logo" className="h-8 w-8" />
-                    <div className="flex flex-col">
-                      <span className="text-base font-semibold bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+                    <img
+                      src={Icon}
+                      alt="Kite Logo"
+                      className="size-6 shrink-0"
+                    />
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-sm font-semibold leading-tight bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
                         Kite
                       </span>
                       <VersionInfo />
@@ -319,7 +326,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                           window.open(versionInfo.releaseUrl, '_blank')
                         }
                       }}
-                      className="absolute right-0 top-0 mr-1 mt-1 rounded-sm bg-red-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-red-500 hover:bg-red-500/20"
+                      className="absolute right-0 top-0 mr-1 mt-1 rounded-sm bg-red-500/10 px-1.5 py-0.5 text-xs font-semibold uppercase text-red-500 hover:bg-red-500/20"
                       title={t('sidebar.updateAvailable')}
                     >
                       New
@@ -332,7 +339,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
         {visibleGroups[0]?.id !== GENERAL_GROUP_ID && pinnedGroup}
 
         {visibleGroups.map((group, index) =>
@@ -351,9 +358,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             >
               <SidebarGroup>
                 <SidebarGroupLabel asChild>
-                  <CollapsibleTrigger className="flex items-center justify-between w-full text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors group-data-[state=open]:text-foreground">
+                  <CollapsibleTrigger className="flex items-center justify-between w-full text-sm font-medium text-muted-foreground/80 hover:text-foreground transition-colors">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate uppercase tracking-wide text-xs font-bold">
+                      <span className="truncate uppercase tracking-wide text-xs font-medium">
                         {group.nameKey
                           ? t(group.nameKey, { defaultValue: group.nameKey })
                           : ''}

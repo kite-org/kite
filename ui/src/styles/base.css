@@ -29,17 +29,23 @@
   Font families
   - --font-sans holds the system UI font stack
   - --font-mono enforces Maple Mono for all monospace usages
-  - --app-font-sans controls the app's primary font; default to Maple to keep current look
+  - --app-font-sans controls the app's primary font; defaults to --font-sans
 */
 :root {
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif,
-    'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
   --font-mono:
     'Maple Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     'Liberation Mono', 'Courier New', monospace;
   --app-font-sans: var(--font-sans);
+}
+
+/* Grayscale smoothing only in dark mode; light mode keeps native stroke weight. */
+.dark {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
@@ -62,6 +68,9 @@ samp {
 }
 
 @theme inline {
+  /* Compact body size at 100% root scale; text-xs (12px) is the floor. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -100,12 +109,12 @@ samp {
 }
 
 :root {
-  --header-height: 3.5rem;
+  --header-height: 3rem;
   --radius: 0.5rem;
 }
 
 html {
-  font-size: var(--app-display-scale);
+  font-size: var(--app-display-scale, 100%);
   overscroll-behavior: none;
 }
 

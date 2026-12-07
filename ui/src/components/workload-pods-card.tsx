@@ -3,7 +3,7 @@ import { Pod } from 'kubernetes-types/core/v1'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { getPodStatus } from '@/lib/k8s'
+import { getPodStatus, getStatusDotClassName } from '@/lib/k8s'
 import { cn, formatDate, getAge } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogTrigger } from '@/components/ui/dialog'
@@ -44,19 +44,19 @@ export function WorkloadPodsCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="max-h-96 overflow-y-auto px-0">
-        <Table className="w-full min-w-[820px] table-fixed">
+        <Table className="w-full min-w-[520px] table-fixed">
           <colgroup>
             <col />
-            <col className="w-44" />
-            <col className="w-20" />
-            <col className="w-20" />
             <col className="w-32" />
+            <col className="w-16" />
             <col className="w-20" />
+            <col className="w-[22%]" />
+            <col className="w-16" />
           </colgroup>
           <TableHeader className="sticky top-0 z-10 bg-background">
             <TableRow>
               <TableHead className="h-8 px-4">{t('nav.pods')}</TableHead>
-              <TableHead className="h-8 px-1 text-center">
+              <TableHead className="h-8 px-1">
                 {t('common.fields.status')}
               </TableHead>
               <TableHead className="h-8 px-1 text-center">
@@ -65,10 +65,12 @@ export function WorkloadPodsCard({
               <TableHead className="h-8 px-1 text-center">
                 {t('common.fields.restart')}
               </TableHead>
-              <TableHead className="h-8 px-1 text-center">
+              <TableHead className="h-8 px-1">
                 {t('common.fields.node')}
               </TableHead>
-              <TableHead className="h-8 px-1 text-center">{ageLabel}</TableHead>
+              <TableHead className="h-8 px-1 pr-4 text-right">
+                {ageLabel}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -154,19 +156,22 @@ function WorkloadPodRow({ pod }: { pod: Pod }) {
             </span>
           )}
           <div
-            className="truncate text-xs text-muted-foreground"
+            className="truncate font-mono text-xs text-muted-foreground"
             title={pod.status?.podIP || '-'}
           >
             {pod.status?.podIP || '-'}
           </div>
         </div>
       </TableCell>
-      <TableCell className="px-1 py-1.5 text-center">
-        <span className="inline-flex max-w-full items-center justify-center gap-2">
+      <TableCell className="px-1 py-1.5">
+        <span
+          className="flex min-w-0 items-center gap-2"
+          title={podStatus.reason}
+        >
           <span
             className={cn(
               'size-2 shrink-0 rounded-full',
-              getPodStatusDotClassName(podStatus.reason)
+              getStatusDotClassName(podStatus.reason)
             )}
           />
           <span className="truncate">
@@ -177,15 +182,18 @@ function WorkloadPodRow({ pod }: { pod: Pod }) {
       <TableCell className="px-1 py-1.5 text-center tabular-nums">
         {podStatus.readyContainers}/{podStatus.totalContainers}
       </TableCell>
-      <TableCell className="px-1 py-1.5 text-center tabular-nums">
+      <TableCell
+        className="truncate px-1 py-1.5 text-center tabular-nums"
+        title={podStatus.restartString}
+      >
         {podStatus.restartString}
       </TableCell>
       <TableCell className="px-1 py-1.5">
-        <div className="flex min-w-0 justify-center text-center">
+        <div className="flex min-w-0">
           {pod.spec?.nodeName ? (
             <Link
               to={`/nodes/${pod.spec.nodeName}`}
-              className="app-link block max-w-full truncate"
+              className="app-link block max-w-full truncate font-mono text-xs"
               title={pod.spec.nodeName}
             >
               {pod.spec.nodeName}
@@ -196,7 +204,7 @@ function WorkloadPodRow({ pod }: { pod: Pod }) {
         </div>
       </TableCell>
       <TableCell
-        className="px-1 py-1.5 text-center text-muted-foreground tabular-nums"
+        className="px-1 py-1.5 pr-4 text-right text-xs text-muted-foreground tabular-nums"
         title={
           pod.metadata?.creationTimestamp
             ? formatDate(pod.metadata.creationTimestamp, true)
@@ -212,18 +220,4 @@ function WorkloadPodRow({ pod }: { pod: Pod }) {
 function formatPodStatus(value: string, t: TranslationFn) {
   const key = value.charAt(0).toLowerCase() + value.slice(1)
   return t(`status.${key}`, { defaultValue: value })
-}
-
-function getPodStatusDotClassName(status: string) {
-  if (
-    status === 'Running' ||
-    status === 'Succeeded' ||
-    status === 'Completed'
-  ) {
-    return 'bg-emerald-500'
-  }
-  if (status === 'Pending' || status === 'Unknown') {
-    return 'bg-yellow-500'
-  }
-  return 'bg-destructive'
 }

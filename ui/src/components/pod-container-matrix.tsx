@@ -3,7 +3,11 @@ import { IconBulb, IconFileText, IconTerminal2 } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
 
 import { usePodMetrics } from '@/lib/api'
-import { getContainerState, getLastContainerState } from '@/lib/k8s'
+import {
+  getContainerState,
+  getLastContainerState,
+  getStatusDotClassName,
+} from '@/lib/k8s'
 import { cn, formatDate, getAge } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -97,7 +101,7 @@ export function PodContainersCard({
             <TableRow className="hover:bg-transparent">
               <TableCell
                 colSpan={5}
-                className="px-3 py-1.5 text-[11px] leading-none text-muted-foreground"
+                className="px-3 py-1.5 text-xs leading-none text-muted-foreground"
               >
                 <span className="inline-flex items-center gap-1.5">
                   <IconBulb className="size-3 shrink-0" />
@@ -352,16 +356,6 @@ function MiniSparkline({
       />
     </svg>
   )
-}
-
-function getStatusDotClassName(state: string) {
-  if (state === 'Running' || state === 'Completed') {
-    return 'bg-emerald-500'
-  }
-  if (state === 'Waiting' || state.startsWith('Init')) {
-    return 'bg-yellow-500'
-  }
-  return 'bg-destructive'
 }
 
 function formatStatusLabel(value: string, t: TranslationFn) {

@@ -30,6 +30,9 @@
       "jumpToBottom": "Jump to bottom",
       "moveDown": "Move down",
       "moveUp": "Move up",
+      "showLess": "Show less",
+      "showMoreCount": "+{{count}} more",
+      "moreActions": "More actions",
       "newChat": "New Chat",
       "patch": "Patch",
       "refresh": "Refresh",
@@ -291,6 +294,7 @@
       "jobs": "Jobs",
       "logs": "Logs",
       "monitor": "Monitor",
+      "more": "More",
       "overview": "Overview",
       "pods": "Pods",
       "related": "Related",
@@ -1189,6 +1193,10 @@
     "form": {
       "provider": "Provider"
     },
+    "floatingChat": {
+      "title": "Show Floating AI Button",
+      "description": "Show the quick-access AI button in the bottom-right corner. You can still open AI from the sidebar when hidden."
+    },
     "messages": {
       "updated": "AI settings updated"
     }
@@ -1198,7 +1206,6 @@
     "newThread": "New",
     "openWorkspace": "Open full view",
     "toggleSidebar": "Toggle threads",
-    "inspectorTitle": "K8s Inspector",
     "emptyThreads": "No investigations yet. Start a new thread to diagnose your cluster.",
     "welcomeTitle": "Kite AI",
     "welcomeSubtitle": "Investigate failing pods, inspect cluster events and metrics, and review YAML diffs before applying changes.",
@@ -1207,11 +1214,12 @@
     "modeOperate": "Operate",
     "readonlyTooltip": "Read-only diagnostics: mutations and pod exec are disabled",
     "readwriteTooltip": "Operate mode: mutations allowed with explicit YAML diff approval",
-    "mentionResource": "Attach Kubernetes resource",
+    "mentionResource": "Mention resource (@)",
     "resource": "Resource",
     "searchResourcesPlaceholder": "Search pods, deployments, services...",
     "noMatchingResources": "No matching resources",
     "inspectOutput": "Inspect in side panel",
+    "newReply": "New reply",
     "approvalRequired": "Approval Required",
     "reviewDiff": "Review YAML Diff",
     "diffSubtitle": "Cluster live state (left) vs proposed change (right)",
@@ -1235,7 +1243,7 @@
     "effortLow": "Low",
     "effortMedium": "Medium",
     "effortHigh": "High",
-    "attachFile": "Attach YAML, log, or text file",
+    "attachFile": "Attach file",
     "chart": "Chart",
     "source": "Source",
     "chartTitle": "Chart",
@@ -1269,6 +1277,15 @@
       "promNetworkDone": "Queried network metrics",
       "promGenericRunning": "Querying Prometheus metrics…",
       "promGenericDone": "Queried Prometheus metrics"
+    },
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "emptyContext": "Ask questions or manage resources in {{cluster}}",
+    "threadGroups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "previous7Days": "Previous 7 Days",
+      "older": "Older"
     }
   },
   "aiChat": {
@@ -1313,6 +1330,14 @@
         "healthCheck": "Run a quick cluster check and list top 3 risks",
         "workloadIssues": "List problematic workloads and probable root causes",
         "runbook": "Provide a prioritized troubleshooting runbook"
+      },
+      "titles": {
+        "clusterHealth": "Cluster health",
+        "errorPods": "Error pods",
+        "namespaceSummary": "Namespace summary",
+        "summary": "Status summary",
+        "anomaly": "Find anomalies",
+        "nextSteps": "Next steps"
       }
     }
   },

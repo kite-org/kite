@@ -28,6 +28,7 @@ const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5-5'
 
 interface AISettingsFormData {
   aiAgentEnabled: boolean
+  aiFloatingEnabled: boolean
   aiProvider: 'openai' | 'anthropic'
   aiModel: string
   aiApiKey: string
@@ -43,6 +44,7 @@ export function AIManagement() {
   const isAIManaged = data?.aiManaged ?? false
   const [formData, setFormData] = useState<AISettingsFormData>({
     aiAgentEnabled: false,
+    aiFloatingEnabled: true,
     aiProvider: 'openai',
     aiModel: DEFAULT_MODEL,
     aiApiKey: '',
@@ -55,6 +57,7 @@ export function AIManagement() {
     if (!data) return
     setFormData({
       aiAgentEnabled: data.aiAgentEnabled,
+      aiFloatingEnabled: data.aiFloatingEnabled ?? true,
       aiProvider: data.aiProvider || 'openai',
       aiModel: data.aiModel || DEFAULT_MODEL,
       aiApiKey: '',
@@ -82,7 +85,12 @@ export function AIManagement() {
   })
 
   const handleSave = () => {
-    if (isAIManaged) return
+    if (isAIManaged) {
+      mutation.mutate({
+        aiFloatingEnabled: formData.aiFloatingEnabled,
+      })
+      return
+    }
 
     const defaultModel =
       formData.aiProvider === 'anthropic'
@@ -111,6 +119,7 @@ export function AIManagement() {
 
     const payload: GeneralSettingUpdateRequest = {
       aiAgentEnabled: formData.aiAgentEnabled,
+      aiFloatingEnabled: formData.aiFloatingEnabled,
       aiProvider: formData.aiProvider,
       aiModel: formData.aiModel.trim() || defaultModel,
       aiBaseUrl: formData.aiBaseUrl.trim(),
@@ -296,10 +305,38 @@ export function AIManagement() {
           )}
         </div>
 
+        {formData.aiAgentEnabled && (
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div className="space-y-1">
+              <Label
+                htmlFor="ai-settings-floating-chat"
+                className="text-sm font-medium"
+              >
+                {t('aiManagement.floatingChat.title', 'Floating AI Button')}
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'aiManagement.floatingChat.description',
+                  'Show the quick-access AI button in the bottom-right corner. You can still open AI from the sidebar when hidden.'
+                )}
+              </p>
+            </div>
+            <Switch
+              id="ai-settings-floating-chat"
+              checked={formData.aiFloatingEnabled}
+              onCheckedChange={(checked) =>
+                setFormData((prev) => ({ ...prev, aiFloatingEnabled: checked }))
+              }
+            />
+          </div>
+        )}
+
         <div className="flex justify-end">
           <Button
             onClick={handleSave}
-            disabled={isAIManaged || mutation.isPending}
+            disabled={
+              (isAIManaged && !formData.aiAgentEnabled) || mutation.isPending
+            }
           >
             {t('common.actions.save', 'Save')}
           </Button>

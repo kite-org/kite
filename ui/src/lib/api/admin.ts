@@ -363,6 +363,7 @@ export interface APIKeyCreateRequest {
 export interface GeneralSetting {
   aiManaged: boolean
   aiAgentEnabled: boolean
+  aiFloatingEnabled: boolean
   aiProvider: 'openai' | 'anthropic'
   aiModel: string
   aiApiKey: string
@@ -386,6 +387,7 @@ export interface GeneralSetting {
 
 export interface GeneralSettingUpdateRequest {
   aiAgentEnabled?: boolean
+  aiFloatingEnabled?: boolean
   aiProvider?: 'openai' | 'anthropic'
   aiModel?: string
   aiApiKey?: string
