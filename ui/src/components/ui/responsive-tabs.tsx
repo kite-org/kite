@@ -8,13 +8,19 @@ import {
   type DragEvent,
   type PointerEvent,
 } from 'react'
-import { Eye, EyeOff, GripVertical } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, GripVertical } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Select,
   SelectContent,
@@ -38,6 +44,7 @@ interface ResponsiveTabsProps {
   contentClassName?: string
   tabsListClassName?: string
   customizationKey?: string
+  overflowTabValues?: string[]
 }
 
 const LONG_PRESS_MS = 1400
@@ -55,6 +62,7 @@ export function ResponsiveTabs({
   contentClassName,
   tabsListClassName,
   customizationKey,
+  overflowTabValues,
 }: ResponsiveTabsProps) {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
@@ -244,6 +252,13 @@ export function ResponsiveTabs({
   }
 
   const currentTab = visibleTabs.find((tab) => tab.value === value)
+  const primaryTabs = visibleTabs.filter(
+    (tab) => !overflowTabValues?.includes(tab.value)
+  )
+  const overflowTabs = visibleTabs.filter((tab) =>
+    overflowTabValues?.includes(tab.value)
+  )
+  const activeOverflowTab = overflowTabs.find((tab) => tab.value === value)
   const visibleTabCount = orderedTabs.filter(
     (tab) => !hiddenValues.has(tab.value)
   ).length
@@ -368,7 +383,7 @@ export function ResponsiveTabs({
             onPointerCancel={clearLongPressTimer}
             onPointerLeave={clearLongPressTimer}
           >
-            {visibleTabs.map((tab) => (
+            {primaryTabs.map((tab) => (
               <TabsTrigger
                 key={tab.value}
                 value={tab.value}
@@ -377,6 +392,33 @@ export function ResponsiveTabs({
                 {tab.label}
               </TabsTrigger>
             ))}
+            {overflowTabs.length > 0 ? (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger
+                  className={cn(
+                    'inline-flex h-11 flex-none items-center gap-1.5 border-b-2 border-transparent text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground focus-visible:outline-none',
+                    activeOverflowTab && 'border-primary text-primary'
+                  )}
+                >
+                  {activeOverflowTab?.label ?? t('common.tabs.more')}
+                  <ChevronDown className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-40">
+                  {overflowTabs.map((tab) => (
+                    <DropdownMenuItem
+                      key={tab.value}
+                      onSelect={() => handleValueChange(tab.value)}
+                      className={cn(
+                        'gap-2',
+                        tab.value === value && 'text-primary'
+                      )}
+                    >
+                      {tab.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </TabsList>
         )}
       </div>

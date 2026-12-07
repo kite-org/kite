@@ -13,7 +13,6 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   ContainerImagesList,
-  WorkloadInfoBlock,
   WorkloadInfoRow,
   WorkloadSummaryCard,
 } from '@/components/workload-overview-parts'
@@ -112,7 +111,7 @@ function JobSummaryGrid({ job }: { job: Job }) {
   const completions = job.spec?.completions ?? 1
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 @4xl/job-overview:grid-cols-6">
+    <div className="grid gap-3 md:grid-cols-3">
       <WorkloadSummaryCard
         label={t('common.fields.status')}
         value={
@@ -121,32 +120,23 @@ function JobSummaryGrid({ job }: { job: Job }) {
           </Badge>
         }
         detail={
-          job.status?.completionTime
-            ? formatDate(job.status.completionTime)
-            : job.status?.startTime
-              ? formatDate(job.status.startTime)
-              : t('common.messages.notStarted', { defaultValue: 'Not started' })
+          job.status?.completionTime || job.status?.startTime ? (
+            <span className="font-mono">
+              {formatDate((job.status.completionTime || job.status.startTime)!)}
+            </span>
+          ) : (
+            t('common.messages.notStarted', { defaultValue: 'Not started' })
+          )
         }
       />
       <WorkloadSummaryCard
         label={t('jobs.completions', { defaultValue: 'Completions' })}
         value={`${succeeded}/${completions}`}
-        detail={t('jobs.target', { defaultValue: 'Target' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.succeeded', { defaultValue: 'Succeeded' })}
-        value={succeeded}
-        detail={t('common.fields.pods', { defaultValue: 'Pods' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.failed', { defaultValue: 'Failed' })}
-        value={job.status?.failed || 0}
-        detail={t('common.fields.pods', { defaultValue: 'Pods' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.active', { defaultValue: 'Active' })}
-        value={job.status?.active || 0}
-        detail={t('common.fields.pods', { defaultValue: 'Pods' })}
+        detail={[
+          `${t('common.fields.active', { defaultValue: 'Active' })} ${job.status?.active || 0}`,
+          `${t('common.fields.succeeded', { defaultValue: 'Succeeded' })} ${succeeded}`,
+          `${t('common.fields.failed', { defaultValue: 'Failed' })} ${job.status?.failed || 0}`,
+        ].join(' · ')}
       />
       <WorkloadSummaryCard
         label={t('common.fields.created')}
@@ -158,9 +148,13 @@ function JobSummaryGrid({ job }: { job: Job }) {
             : '-'
         }
         detail={
-          job.metadata?.creationTimestamp
-            ? formatDate(job.metadata.creationTimestamp)
-            : t('common.messages.notCreated', { defaultValue: 'Not created' })
+          job.metadata?.creationTimestamp ? (
+            <span className="font-mono">
+              {formatDate(job.metadata.creationTimestamp)}
+            </span>
+          ) : (
+            t('common.messages.notCreated', { defaultValue: 'Not created' })
+          )
         }
       />
     </div>
@@ -192,8 +186,8 @@ function JobInformationCard({ job }: { job: Job }) {
       </CardHeader>
       <CardContent className="px-3 pb-3 pt-1">
         <div className="space-y-3">
-          <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-            <WorkloadInfoBlock
+          <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+            <WorkloadInfoRow
               label={t('common.fields.owner', { defaultValue: 'Owner' })}
               truncate={!!ownerInfo}
             >
@@ -215,8 +209,8 @@ function JobInformationCard({ job }: { job: Job }) {
                   {t('common.values.none')}
                 </span>
               )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
+            </WorkloadInfoRow>
+            <WorkloadInfoRow
               label={t('common.fields.selector', { defaultValue: 'Selector' })}
               truncate={selectorEntries.length === 0}
             >
@@ -226,7 +220,7 @@ function JobInformationCard({ job }: { job: Job }) {
                     <Badge
                       key={key}
                       variant="outline"
-                      className="max-w-full truncate font-mono"
+                      className="h-auto max-w-full justify-start whitespace-normal break-all text-left font-mono"
                       title={`${key}=${value}`}
                     >
                       {key}={value}
@@ -236,14 +230,14 @@ function JobInformationCard({ job }: { job: Job }) {
               ) : (
                 <span className="text-muted-foreground">-</span>
               )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
+            </WorkloadInfoRow>
+            <WorkloadInfoRow
               label={t('common.fields.images', { defaultValue: 'Images' })}
               truncate={false}
               className="md:col-span-2"
             >
               <ContainerImagesList containers={templateContainers} />
-            </WorkloadInfoBlock>
+            </WorkloadInfoRow>
           </div>
 
           <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
@@ -324,7 +318,7 @@ function JobInformationCard({ job }: { job: Job }) {
           </div>
 
           <div className="border-t border-border/60 pt-2">
-            <WorkloadInfoRow label="UID" mono truncate={false} compact>
+            <WorkloadInfoRow label="UID" mono truncate={false}>
               <span className="break-all">{job.metadata?.uid || '-'}</span>
             </WorkloadInfoRow>
           </div>

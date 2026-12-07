@@ -1,4 +1,10 @@
-import { useCallback, useContext, useMemo, useState } from 'react'
+import {
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { PluginNamespaceContext } from '@/plugins/namespace-context'
 import { usePluginResourceTabs } from '@/plugins/resource-extensions'
 import { resolveResourcePath } from '@kite-dev/plugin-sdk/navigation'
@@ -7,7 +13,9 @@ import type {
   ResourceDetailShellContext,
 } from '@kite-dev/plugin-sdk/ui'
 import {
+  IconClipboardText,
   IconCopy,
+  IconDots,
   IconLoader,
   IconRefresh,
   IconTrash,
@@ -21,11 +29,20 @@ import { cn } from '@/lib/utils'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { ResponsiveTabs } from '@/components/ui/responsive-tabs'
 import { CloneResourceDialog } from '@/components/clone-resource-dialog'
 import { DescribeDialog } from '@/components/describe-dialog'
 import { ErrorMessage } from '@/components/error-message'
 import { ResourceDeleteConfirmationDialog } from '@/components/resource-delete-confirmation-dialog'
+
+const OVERFLOW_TAB_VALUES = ['containers', 'volumes', 'related', 'history']
 
 interface ResourceDetailShellProps<T> extends Omit<
   PluginResourceDetailShellProps<T>,
@@ -33,6 +50,8 @@ interface ResourceDetailShellProps<T> extends Omit<
 > {
   resourceType: ResourceType
   resourceExtensions?: boolean
+  // Extra DropdownMenuItems placed in the "more actions" menu, keeping the header to three buttons.
+  menuActions?: ReactNode
 }
 
 export function ResourceDetailShell<T>({
@@ -53,12 +72,14 @@ export function ResourceDetailShell<T>({
   showDelete = true,
   showClone = true,
   resourceExtensions = true,
+  menuActions,
 }: ResourceDetailShellProps<T>) {
   const { t } = useTranslation()
   const [refreshKey, setRefreshKey] = useState(0)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [isCloneDialogOpen, setIsCloneDialogOpen] = useState(false)
+  const [isDescribeDialogOpen, setIsDescribeDialogOpen] = useState(false)
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const pluginNamespace = useContext(PluginNamespaceContext)
@@ -168,7 +189,9 @@ export function ResourceDetailShell<T>({
               <div className="flex min-w-0 items-center gap-3">
                 {titleIcon}
                 <div className="min-w-0">
-                  <h1 className="truncate text-lg font-extrabold">{name}</h1>
+                  <h1 className="truncate text-lg font-bold tracking-tight">
+                    {name}
+                  </h1>
                   {namespace ? (
                     <p className="text-muted-foreground">
                       {t('common.fields.namespace')}:{' '}
@@ -188,33 +211,56 @@ export function ResourceDetailShell<T>({
                   {t('common.actions.refresh')}
                 </Button>
                 {showDescribe ? (
-                  <DescribeDialog
-                    resourceType={resourceType}
-                    namespace={namespace}
-                    name={name}
-                  />
-                ) : null}
-                {showClone ? (
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setIsCloneDialogOpen(true)}
+                    onClick={() => setIsDescribeDialogOpen(true)}
                   >
-                    <IconCopy className="size-4" />
-                    {t('common.actions.clone')}
+                    <IconClipboardText className="size-4" />
+                    {t('common.actions.describe')}
                   </Button>
                 ) : null}
                 {headerActions}
-                {showDelete && (
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setIsDeleteDialogOpen(true)}
-                  >
-                    <IconTrash className="w-4 h-4" />
-                    {t('common.actions.delete')}
-                  </Button>
-                )}
+                {menuActions || showClone || showDelete ? (
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="px-2"
+                        aria-label={t('common.actions.moreActions')}
+                        title={t('common.actions.moreActions')}
+                      >
+                        <IconDots className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-40">
+                      {menuActions}
+                      {showClone ? (
+                        <DropdownMenuItem
+                          onSelect={() => setIsCloneDialogOpen(true)}
+                        >
+                          <IconCopy />
+                          {t('common.actions.clone')}
+                        </DropdownMenuItem>
+                      ) : null}
+                      {showDelete ? (
+                        <>
+                          {menuActions || showClone ? (
+                            <DropdownMenuSeparator />
+                          ) : null}
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() => setIsDeleteDialogOpen(true)}
+                          >
+                            <IconTrash />
+                            {t('common.actions.delete')}
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
               </div>
             </div>
           }
@@ -233,7 +279,18 @@ export function ResourceDetailShell<T>({
                 : tab.content,
           }))}
           customizationKey={`resource-detail:${resourceType}`}
+          overflowTabValues={OVERFLOW_TAB_VALUES}
         />
+
+        {showDescribe ? (
+          <DescribeDialog
+            open={isDescribeDialogOpen}
+            onOpenChange={setIsDescribeDialogOpen}
+            resourceType={resourceType}
+            namespace={namespace}
+            name={name}
+          />
+        ) : null}
 
         {showDelete && (
           <ResourceDeleteConfirmationDialog

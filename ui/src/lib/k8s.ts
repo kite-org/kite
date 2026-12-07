@@ -214,6 +214,29 @@ export function getPodPorts(pod: Pod): PodPort[] {
   )
 }
 
+// Status dot color: green healthy, red failed, gray unknown, amber transitional.
+export function getStatusDotClassName(status: string) {
+  if (
+    status === 'Running' ||
+    status === 'Succeeded' ||
+    status === 'Completed'
+  ) {
+    return 'bg-emerald-500'
+  }
+  if (
+    status === 'Terminated' ||
+    /Error|BackOff|ErrImage|OOMKilled|Failed|Evicted|CannotRun|DeadlineExceeded|(^|:)(ExitCode|Signal):/.test(
+      status
+    )
+  ) {
+    return 'bg-destructive'
+  }
+  if (status === 'Unknown') {
+    return 'bg-muted-foreground/50'
+  }
+  return 'bg-amber-500'
+}
+
 export function getContainerState(status?: ContainerStatus) {
   if (status?.state?.running) {
     return 'Running'

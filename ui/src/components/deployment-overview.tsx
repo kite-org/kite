@@ -17,7 +17,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DeploymentStatusIcon } from '@/components/deployment-status-icon'
 import {
   ContainerImagesList,
-  WorkloadInfoBlock,
   WorkloadInfoRow,
   WorkloadSummaryCard,
 } from '@/components/workload-overview-parts'
@@ -122,7 +121,7 @@ function DeploymentSummaryGrid({ deployment }: { deployment: Deployment }) {
   const deploymentStatus = getDeploymentStatus(deployment)
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 @4xl/deployment-overview:grid-cols-6">
+    <div className="grid gap-3 md:grid-cols-3">
       <WorkloadSummaryCard
         label={t('common.fields.status')}
         value={
@@ -139,24 +138,22 @@ function DeploymentSummaryGrid({ deployment }: { deployment: Deployment }) {
         detail={deployment.spec?.paused ? t('common.fields.paused') : undefined}
       />
       <WorkloadSummaryCard
-        label={t('common.fields.desired')}
-        value={desiredReplicas}
-        detail={t('common.fields.replicas')}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.ready')}
-        value={`${status?.readyReplicas || 0}/${desiredReplicas}`}
-        detail={t('common.fields.replicas')}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.upToDate')}
-        value={status?.updatedReplicas || 0}
-        detail={t('common.fields.replicas')}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.available')}
-        value={status?.availableReplicas || 0}
-        detail={t('common.fields.replicas')}
+        label={t('common.fields.replicas', { defaultValue: 'Replicas' })}
+        value={
+          <>
+            <span>
+              {status?.readyReplicas || 0}/{desiredReplicas}
+            </span>{' '}
+            <span className="text-sm font-normal text-muted-foreground">
+              {t('common.fields.ready')}
+            </span>
+          </>
+        }
+        detail={[
+          `${t('common.fields.desired')} ${desiredReplicas}`,
+          `${t('common.fields.upToDate')} ${status?.updatedReplicas || 0}`,
+          `${t('common.fields.available')} ${status?.availableReplicas || 0}`,
+        ].join(' · ')}
       />
       <WorkloadSummaryCard
         label={t('common.fields.created')}
@@ -168,9 +165,13 @@ function DeploymentSummaryGrid({ deployment }: { deployment: Deployment }) {
             : '-'
         }
         detail={
-          deployment.metadata?.creationTimestamp
-            ? formatDate(deployment.metadata.creationTimestamp)
-            : t('common.messages.notCreated')
+          deployment.metadata?.creationTimestamp ? (
+            <span className="font-mono">
+              {formatDate(deployment.metadata.creationTimestamp)}
+            </span>
+          ) : (
+            t('common.messages.notCreated')
+          )
         }
       />
     </div>
@@ -217,8 +218,8 @@ function DeploymentInformationCard({
       </CardHeader>
       <CardContent className="px-3 pb-3 pt-1">
         <div className="space-y-3">
-          <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-            <WorkloadInfoBlock
+          <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+            <WorkloadInfoRow
               label={t('common.fields.owner')}
               truncate={!!ownerInfo}
             >
@@ -240,8 +241,8 @@ function DeploymentInformationCard({
                   {t('common.values.none')}
                 </span>
               )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
+            </WorkloadInfoRow>
+            <WorkloadInfoRow
               label={t('common.fields.selector')}
               truncate={selectorEntries.length === 0}
             >
@@ -251,7 +252,7 @@ function DeploymentInformationCard({
                     <Badge
                       key={key}
                       variant="outline"
-                      className="max-w-full truncate font-mono"
+                      className="h-auto max-w-full justify-start whitespace-normal break-all text-left font-mono"
                       title={`${key}=${value}`}
                     >
                       {key}={value}
@@ -261,8 +262,8 @@ function DeploymentInformationCard({
               ) : (
                 <span className="text-muted-foreground">-</span>
               )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
+            </WorkloadInfoRow>
+            <WorkloadInfoRow
               label={t('common.fields.images')}
               truncate={false}
               className="md:col-span-2"
@@ -272,7 +273,7 @@ function DeploymentInformationCard({
                 containers={templateSpec?.containers || []}
                 onContainerUpdate={onContainerUpdate}
               />
-            </WorkloadInfoBlock>
+            </WorkloadInfoRow>
           </div>
 
           <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
@@ -325,7 +326,7 @@ function DeploymentInformationCard({
           </div>
 
           <div className="border-t border-border/60 pt-2">
-            <WorkloadInfoRow label="UID" mono truncate={false} compact>
+            <WorkloadInfoRow label="UID" mono truncate={false}>
               <span className="break-all">
                 {deployment.metadata?.uid || '-'}
               </span>

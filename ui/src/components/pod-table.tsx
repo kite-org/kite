@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 
 import { MetricsData, PodWithMetrics } from '@/types/api'
 import { getPodStatus } from '@/lib/k8s'
-import { formatDate } from '@/lib/utils'
+import { formatDate, getAge } from '@/lib/utils'
 
 import { MetricCell } from './metrics-cell'
 import { PodStatusIcon } from './pod-status-icon'
@@ -30,22 +30,28 @@ export function PodTable(props: {
         cell: (value: unknown) => {
           const meta = value as Pod['metadata']
           return (
-            <div className="font-medium app-link">
-              <Link to={`/pods/${meta!.namespace}/${meta!.name}`}>
-                {meta!.name}
-              </Link>
-            </div>
+            <Link
+              to={`/pods/${meta!.namespace}/${meta!.name}`}
+              className="app-link block truncate font-mono font-medium"
+              title={meta!.name}
+            >
+              {meta!.name}
+            </Link>
           )
         },
         align: 'left' as const,
+        // Absorb remaining width and truncate instead of forcing horizontal scroll.
+        className: 'w-full max-w-0 min-w-48',
       },
       {
         header: 'Ready',
         accessor: (pod: Pod) => {
           const status = getPodStatus(pod)
-          return `${status.readyContainers} / ${status.totalContainers}`
+          return `${status.readyContainers}/${status.totalContainers}`
         },
-        cell: (value: unknown) => value as string,
+        cell: (value: unknown) => (
+          <span className="tabular-nums">{value as string}</span>
+        ),
       },
       {
         header: 'Restart',
@@ -55,7 +61,7 @@ export function PodTable(props: {
         },
         cell: (value: unknown) => {
           return (
-            <span className="text-muted-foreground text-sm">
+            <span className="text-sm text-muted-foreground tabular-nums">
               {value as number}
             </span>
           )
@@ -96,7 +102,7 @@ export function PodTable(props: {
         header: 'IP',
         accessor: (pod: Pod) => pod.status?.podIP || '-',
         cell: (value: unknown) => (
-          <span className="text-sm text-muted-foreground font-mono">
+          <span className="font-mono text-xs text-muted-foreground">
             {value as string}
           </span>
         ),
@@ -108,7 +114,11 @@ export function PodTable(props: {
               header: 'Node',
               accessor: (pod: Pod) => pod.spec?.nodeName || '-',
               cell: (value: unknown) => (
-                <Link to={`/nodes/${value}`} className="app-link">
+                <Link
+                  to={`/nodes/${value}`}
+                  className="app-link block max-w-40 truncate font-mono text-xs"
+                  title={value as string}
+                >
                   {value as string}
                 </Link>
               ),
@@ -119,8 +129,11 @@ export function PodTable(props: {
         accessor: (pod: Pod) => pod.metadata?.creationTimestamp || '',
         cell: (value: unknown) => {
           return (
-            <span className="text-muted-foreground text-sm">
-              {formatDate(value as string, true)}
+            <span
+              className="text-xs text-muted-foreground tabular-nums"
+              title={formatDate(value as string, true)}
+            >
+              {value ? getAge(value as string) : '-'}
             </span>
           )
         },

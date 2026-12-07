@@ -22,7 +22,6 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   ContainerImagesList,
-  WorkloadInfoBlock,
   WorkloadInfoRow,
   WorkloadSummaryCard,
 } from '@/components/workload-overview-parts'
@@ -133,7 +132,7 @@ function DaemonSetSummaryGrid({ daemonset }: { daemonset: DaemonSet }) {
   const daemonsetStatus = getDaemonSetStatus(daemonset)
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 @4xl/daemonset-overview:grid-cols-6">
+    <div className="grid gap-3 md:grid-cols-3">
       <WorkloadSummaryCard
         label={t('common.fields.status')}
         value={
@@ -149,24 +148,22 @@ function DaemonSetSummaryGrid({ daemonset }: { daemonset: DaemonSet }) {
         }
       />
       <WorkloadSummaryCard
-        label={t('common.fields.desired')}
-        value={desiredPods}
-        detail={t('common.units.pods', { defaultValue: 'pods' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.ready', { defaultValue: 'Ready' })}
-        value={`${status?.numberReady || 0}/${desiredPods}`}
-        detail={t('common.units.pods', { defaultValue: 'pods' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.upToDate', { defaultValue: 'Up to date' })}
-        value={status?.updatedNumberScheduled || 0}
-        detail={t('common.units.pods', { defaultValue: 'pods' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.available', { defaultValue: 'Available' })}
-        value={status?.numberAvailable || 0}
-        detail={t('common.units.pods', { defaultValue: 'pods' })}
+        label={t('common.fields.pods')}
+        value={
+          <>
+            <span>
+              {status?.numberReady || 0}/{desiredPods}
+            </span>{' '}
+            <span className="text-sm font-normal text-muted-foreground">
+              {t('common.fields.ready', { defaultValue: 'Ready' })}
+            </span>
+          </>
+        }
+        detail={[
+          `${t('common.fields.desired')} ${desiredPods}`,
+          `${t('common.fields.upToDate', { defaultValue: 'Up to date' })} ${status?.updatedNumberScheduled || 0}`,
+          `${t('common.fields.available', { defaultValue: 'Available' })} ${status?.numberAvailable || 0}`,
+        ].join(' · ')}
       />
       <WorkloadSummaryCard
         label={t('common.fields.created')}
@@ -178,9 +175,13 @@ function DaemonSetSummaryGrid({ daemonset }: { daemonset: DaemonSet }) {
             : '-'
         }
         detail={
-          daemonset.metadata?.creationTimestamp
-            ? formatDate(daemonset.metadata.creationTimestamp)
-            : t('common.messages.notCreated', { defaultValue: 'Not created' })
+          daemonset.metadata?.creationTimestamp ? (
+            <span className="font-mono">
+              {formatDate(daemonset.metadata.creationTimestamp)}
+            </span>
+          ) : (
+            t('common.messages.notCreated', { defaultValue: 'Not created' })
+          )
         }
       />
     </div>
@@ -232,8 +233,8 @@ function DaemonSetInformationCard({
       </CardHeader>
       <CardContent className="px-3 pb-3 pt-1">
         <div className="space-y-3">
-          <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-            <WorkloadInfoBlock
+          <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+            <WorkloadInfoRow
               label={t('common.fields.owner', { defaultValue: 'Owner' })}
               truncate={!!ownerInfo}
             >
@@ -255,8 +256,8 @@ function DaemonSetInformationCard({
                   {t('common.values.none')}
                 </span>
               )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
+            </WorkloadInfoRow>
+            <WorkloadInfoRow
               label={t('common.fields.selector', { defaultValue: 'Selector' })}
               truncate={selectorEntries.length === 0}
             >
@@ -266,7 +267,7 @@ function DaemonSetInformationCard({
                     <Badge
                       key={key}
                       variant="outline"
-                      className="max-w-full truncate font-mono"
+                      className="h-auto max-w-full justify-start whitespace-normal break-all text-left font-mono"
                       title={`${key}=${value}`}
                     >
                       {key}={value}
@@ -276,8 +277,8 @@ function DaemonSetInformationCard({
               ) : (
                 <span className="text-muted-foreground">-</span>
               )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
+            </WorkloadInfoRow>
+            <WorkloadInfoRow
               label={t('common.fields.images', { defaultValue: 'Images' })}
               truncate={false}
               className="md:col-span-2"
@@ -287,7 +288,7 @@ function DaemonSetInformationCard({
                 containers={templateSpec?.containers || []}
                 onContainerUpdate={onContainerUpdate}
               />
-            </WorkloadInfoBlock>
+            </WorkloadInfoRow>
           </div>
 
           <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
@@ -357,7 +358,7 @@ function DaemonSetInformationCard({
           </div>
 
           <div className="border-t border-border/60 pt-2">
-            <WorkloadInfoRow label="UID" mono truncate={false} compact>
+            <WorkloadInfoRow label="UID" mono truncate={false}>
               <span className="break-all">
                 {daemonset.metadata?.uid || '-'}
               </span>

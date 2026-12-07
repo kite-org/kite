@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react'
 
+import { cn } from '@/lib/utils'
+
 import { Button } from './ui/button'
 import {
   Table,
@@ -15,6 +17,7 @@ interface Column<T> {
   accessor: (item: T) => unknown
   cell: (value: unknown) => React.ReactNode
   align?: 'left' | 'center' | 'right'
+  className?: string
 }
 
 interface SimpleTableProps<T> {
@@ -106,13 +109,14 @@ export function SimpleTable<T>({
             {columns.map((column, index) => (
               <TableHead
                 key={index}
-                className={
+                className={cn(
                   column.align === 'left'
                     ? 'text-left'
                     : column.align === 'right'
                       ? 'text-right'
-                      : 'text-center'
-                }
+                      : 'text-center',
+                  column.className
+                )}
               >
                 {column.header}
               </TableHead>
@@ -135,13 +139,14 @@ export function SimpleTable<T>({
                 {columns.map((column, colIndex) => (
                   <TableCell
                     key={colIndex}
-                    className={
+                    className={cn(
                       column.align === 'left'
                         ? 'text-left'
                         : column.align === 'right'
                           ? 'text-right'
-                          : 'text-center'
-                    }
+                          : 'text-center',
+                      column.className
+                    )}
                   >
                     {column.cell(column.accessor(item))}
                   </TableCell>
