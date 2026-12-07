@@ -189,13 +189,12 @@ export function ResourceDetailShell<T>({
               <div className="flex min-w-0 items-center gap-3">
                 {titleIcon}
                 <div className="min-w-0">
-                  <h1 className="truncate text-lg font-bold tracking-tight">
+                  <h1 className="truncate text-lg font-semibold tracking-tight">
                     {name}
                   </h1>
                   {namespace ? (
-                    <p className="text-muted-foreground">
-                      {t('common.fields.namespace')}:{' '}
-                      <span className="font-medium">{namespace}</span>
+                    <p className="text-xs text-muted-foreground">
+                      {t('common.fields.namespace')}: {namespace}
                     </p>
                   ) : null}
                 </div>

@@ -498,7 +498,7 @@ export function HelmChartDetailPage() {
               />
               <div className="min-w-0">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-lg font-extrabold">
+                  <h1 className="truncate text-lg font-semibold tracking-tight">
                     {data.name}
                   </h1>
                   {data.source === artifactHubSource ? (

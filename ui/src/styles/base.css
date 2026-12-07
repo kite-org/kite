@@ -42,8 +42,8 @@
   --app-font-sans: var(--font-sans);
 }
 
-html,
-body {
+/* Grayscale smoothing only in dark mode; light mode keeps native stroke weight. */
+.dark {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
