@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileDiff,
   Terminal,
+  X,
   XCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -35,8 +36,14 @@ interface TouchedResource {
 export function WorkspaceInspector() {
   const { t } = useTranslation()
   const { actualTheme } = useTheme()
-  const { mode, inspectedTool, messages, respondToTool, isRunning } =
-    useAIWorkspace()
+  const {
+    mode,
+    inspectedTool,
+    messages,
+    respondToTool,
+    isRunning,
+    setInspectorOpen,
+  } = useAIWorkspace()
   const [copied, setCopied] = useState(false)
 
   const touchedResources = useMemo<TouchedResource[]>(() => {
@@ -92,8 +99,8 @@ export function WorkspaceInspector() {
         defaultValue={defaultTab}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="border-b px-3 py-2">
-          <TabsList className="h-8 w-full justify-start">
+        <div className="flex items-center gap-2 border-b px-3 py-2">
+          <TabsList className="h-8 flex-1 justify-start">
             {hasDiff && (
               <TabsTrigger value="diff" className="gap-1.5 text-xs">
                 <FileDiff className="h-3.5 w-3.5" />
@@ -108,12 +115,21 @@ export function WorkspaceInspector() {
               <Box className="h-3.5 w-3.5" />
               {t('aiWorkspace.tabs.resources', 'Resources')}
               {touchedResources.length > 0 && (
-                <span className="ml-1 rounded-full bg-muted px-1.5 text-[10px]">
+                <span className="ml-1 rounded-full bg-muted px-1.5 text-xs">
                   {touchedResources.length}
                 </span>
               )}
             </TabsTrigger>
           </TabsList>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => setInspectorOpen(false)}
+            aria-label={t('common.actions.close', 'Close')}
+          >
+            <X className="size-4" />
+          </Button>
         </div>
 
         {hasDiff && inspectedTool?.artifact && (
@@ -130,14 +146,14 @@ export function WorkspaceInspector() {
                     : ''}
                   {inspectedTool.artifact.resourceName}
                 </div>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="text-xs text-muted-foreground">
                   {t(
                     'aiWorkspace.diffSubtitle',
                     'Cluster live state (left) vs proposed change (right)'
                   )}
                 </div>
               </div>
-              <Badge variant="outline" className="uppercase text-[10px]">
+              <Badge variant="outline" className="uppercase text-xs">
                 {inspectedTool.artifact.operation || 'apply'}
               </Badge>
             </div>
@@ -254,7 +270,7 @@ export function WorkspaceInspector() {
               </div>
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
                 <div>
-                  <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Arguments
                   </div>
                   <pre className="overflow-x-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs whitespace-pre-wrap break-all">
@@ -263,7 +279,7 @@ export function WorkspaceInspector() {
                 </div>
                 {inspectedTool.result !== undefined && (
                   <div>
-                    <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Result
                     </div>
                     <pre
@@ -315,7 +331,7 @@ export function WorkspaceInspector() {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           {res.kind}
                         </Badge>
                         <span className="truncate font-mono text-xs font-medium">
@@ -323,7 +339,7 @@ export function WorkspaceInspector() {
                         </span>
                       </div>
                       {res.namespace && (
-                        <div className="mt-0.5 text-[11px] text-muted-foreground">
+                        <div className="mt-0.5 text-xs text-muted-foreground">
                           ns: {res.namespace}
                         </div>
                       )}

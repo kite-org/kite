@@ -249,9 +249,7 @@ export function XYChartBlock({
             {parsed.title || t('aiWorkspace.chartTitle', 'Chart')}
           </div>
           {parsed.yLabel && (
-            <div className="text-[11px] text-muted-foreground">
-              {parsed.yLabel}
-            </div>
+            <div className="text-xs text-muted-foreground">{parsed.yLabel}</div>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -260,7 +258,7 @@ export function XYChartBlock({
               {parsed.series.map((s, idx) => (
                 <span
                   key={`${s.name}-${idx}`}
-                  className="flex items-center gap-1 text-[11px] text-muted-foreground"
+                  className="flex items-center gap-1 text-xs text-muted-foreground"
                 >
                   <span
                     className="inline-block h-2 w-2 rounded-full"
@@ -275,7 +273,7 @@ export function XYChartBlock({
           )}
           <button
             type="button"
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={() => setShowSource((v) => !v)}
             title={
               showSource
@@ -318,13 +316,13 @@ export function XYChartBlock({
                 />
                 <XAxis
                   dataKey="x"
-                  tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+                  tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
                   tickLine={false}
                   axisLine={{ stroke: 'var(--border)' }}
                 />
                 <YAxis
                   domain={parsed.yDomain ?? ['auto', 'auto']}
-                  tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+                  tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
                   tickLine={false}
                   axisLine={false}
                   width={44}

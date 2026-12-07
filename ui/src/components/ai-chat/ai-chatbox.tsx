@@ -56,6 +56,7 @@ export function AIChatbox({
   const { isOpen, openChat, closeChat } = useAIChatContext()
   const { capabilities, user } = useAuth()
   const aiEnabled = capabilities.aiEnabled
+  const aiFloatingEnabled = capabilities.aiFloatingEnabled ?? true
   const { pathname } = useLocation()
   const shouldShowAIChatbox = !/^\/(settings|ai)\/?$/.test(pathname)
 
@@ -187,7 +188,7 @@ export function AIChatbox({
     widthDragging.current = false
   }, [])
 
-  if (!standalone && !shouldShowAIChatbox) return null
+  if (!standalone && (!shouldShowAIChatbox || !aiFloatingEnabled)) return null
   if (!aiEnabled) {
     if (!standalone || !desktopStandalone) return null
     return (

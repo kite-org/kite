@@ -165,7 +165,7 @@ export function ContainerInfoCard({
           </div>
           <div>
             <Label className={sectionLabelClassName}>Image Pull Policy</Label>
-            <p className={cn(bodyTextClassName, 'mt-1 font-mono')}>
+            <p className={cn(bodyTextClassName, 'mt-1')}>
               {container.imagePullPolicy || 'IfNotPresent'}
             </p>
           </div>

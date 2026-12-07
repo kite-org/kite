@@ -128,7 +128,7 @@ export function ResourceCharts(props: ResourceChartsProps) {
                         }}
                       />
                     </div>
-                    <div className="text-xs text-muted-foreground mt-1 tabular-nums">
+                    <div className="mt-1 text-xs text-muted-foreground tabular-nums">
                       {resource.requestPercentage.toFixed(1)}% of capacity
                     </div>
                   </div>
@@ -156,7 +156,7 @@ export function ResourceCharts(props: ResourceChartsProps) {
                         }}
                       />
                     </div>
-                    <div className="text-xs text-muted-foreground mt-1 tabular-nums">
+                    <div className="mt-1 text-xs text-muted-foreground tabular-nums">
                       {resource.limitPercentage.toFixed(1)}% of capacity
                     </div>
                   </div>

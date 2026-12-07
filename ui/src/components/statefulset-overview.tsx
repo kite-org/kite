@@ -13,12 +13,11 @@ import { useRelatedResources } from '@/lib/api'
 import { getEventTime } from '@/lib/k8s'
 import { formatDate, getAge } from '@/lib/utils'
 import { useOwnerInfo } from '@/hooks/use-owner-info'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DeploymentStatusIcon } from '@/components/deployment-status-icon'
 import {
   ContainerImagesList,
-  WorkloadInfoBlock,
+  SelectorBadges,
   WorkloadInfoRow,
   WorkloadSummaryCard,
 } from '@/components/workload-overview-parts'
@@ -127,7 +126,7 @@ function StatefulSetSummaryGrid({ statefulset }: { statefulset: StatefulSet }) {
   const statefulSetStatus = getStatefulSetStatus(statefulset)
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 @4xl/statefulset-overview:grid-cols-6">
+    <div className="grid gap-3 md:grid-cols-3">
       <WorkloadSummaryCard
         label={t('common.fields.status')}
         value={
@@ -143,24 +142,22 @@ function StatefulSetSummaryGrid({ statefulset }: { statefulset: StatefulSet }) {
         }
       />
       <WorkloadSummaryCard
-        label={t('common.fields.desired')}
-        value={desiredReplicas}
-        detail={t('common.fields.replicas', { defaultValue: 'Replicas' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.ready', { defaultValue: 'Ready' })}
-        value={`${status?.readyReplicas || 0}/${desiredReplicas}`}
-        detail={t('common.fields.replicas', { defaultValue: 'Replicas' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.current', { defaultValue: 'Current' })}
-        value={status?.currentReplicas || 0}
-        detail={t('common.fields.replicas', { defaultValue: 'Replicas' })}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.updated', { defaultValue: 'Updated' })}
-        value={status?.updatedReplicas || 0}
-        detail={t('common.fields.replicas', { defaultValue: 'Replicas' })}
+        label={t('common.fields.replicas', { defaultValue: 'Replicas' })}
+        value={
+          <>
+            <span>
+              {status?.readyReplicas || 0}/{desiredReplicas}
+            </span>{' '}
+            <span className="text-sm font-normal text-muted-foreground">
+              {t('common.fields.ready', { defaultValue: 'Ready' })}
+            </span>
+          </>
+        }
+        detail={[
+          `${t('common.fields.desired')} ${desiredReplicas}`,
+          `${t('common.fields.current', { defaultValue: 'Current' })} ${status?.currentReplicas || 0}`,
+          `${t('common.fields.updated', { defaultValue: 'Updated' })} ${status?.updatedReplicas || 0}`,
+        ].join(' · ')}
       />
       <WorkloadSummaryCard
         label={t('common.fields.created')}
@@ -172,9 +169,13 @@ function StatefulSetSummaryGrid({ statefulset }: { statefulset: StatefulSet }) {
             : '-'
         }
         detail={
-          statefulset.metadata?.creationTimestamp
-            ? formatDate(statefulset.metadata.creationTimestamp)
-            : t('common.messages.notCreated')
+          statefulset.metadata?.creationTimestamp ? (
+            <span className="font-mono">
+              {formatDate(statefulset.metadata.creationTimestamp)}
+            </span>
+          ) : (
+            t('common.messages.notCreated')
+          )
         }
       />
     </div>
@@ -223,8 +224,19 @@ function StatefulSetInformationCard({
       </CardHeader>
       <CardContent className="px-3 pb-3 pt-1">
         <div className="space-y-3">
-          <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-            <WorkloadInfoBlock
+          <WorkloadInfoRow
+            label={t('common.fields.images', { defaultValue: 'Images' })}
+            truncate={false}
+          >
+            <ContainerImagesList
+              initContainers={templateSpec?.initContainers || []}
+              containers={templateSpec?.containers || []}
+              onContainerUpdate={onContainerUpdate}
+            />
+          </WorkloadInfoRow>
+
+          <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
+            <WorkloadInfoRow
               label={t('common.fields.owner', { defaultValue: 'Owner' })}
               truncate={!!ownerInfo}
             >
@@ -246,42 +258,7 @@ function StatefulSetInformationCard({
                   {t('common.values.none')}
                 </span>
               )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
-              label={t('common.fields.selector', { defaultValue: 'Selector' })}
-              truncate={selectorEntries.length === 0}
-            >
-              {selectorEntries.length > 0 ? (
-                <div className="flex min-w-0 flex-wrap gap-1">
-                  {selectorEntries.map(([key, value]) => (
-                    <Badge
-                      key={key}
-                      variant="outline"
-                      className="max-w-full truncate font-mono"
-                      title={`${key}=${value}`}
-                    >
-                      {key}={value}
-                    </Badge>
-                  ))}
-                </div>
-              ) : (
-                <span className="text-muted-foreground">-</span>
-              )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
-              label={t('common.fields.images', { defaultValue: 'Images' })}
-              truncate={false}
-              className="md:col-span-2"
-            >
-              <ContainerImagesList
-                initContainers={templateSpec?.initContainers || []}
-                containers={templateSpec?.containers || []}
-                onContainerUpdate={onContainerUpdate}
-              />
-            </WorkloadInfoBlock>
-          </div>
-
-          <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
+            </WorkloadInfoRow>
             <WorkloadInfoRow
               label={t('common.fields.serviceName', {
                 defaultValue: 'Service Name',
@@ -376,8 +353,14 @@ function StatefulSetInformationCard({
             ) : null}
           </div>
 
-          <div className="border-t border-border/60 pt-2">
-            <WorkloadInfoRow label="UID" mono truncate={false} compact>
+          <div className="space-y-2 border-t border-border/60 pt-2">
+            <WorkloadInfoRow
+              label={t('common.fields.selector')}
+              truncate={false}
+            >
+              <SelectorBadges entries={selectorEntries} />
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label="UID" mono truncate={false}>
               <span className="break-all">
                 {statefulset.metadata?.uid || '-'}
               </span>

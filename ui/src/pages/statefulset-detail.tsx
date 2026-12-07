@@ -15,6 +15,15 @@ import {
 import { translateError } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -447,32 +456,38 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
               </div>
             </PopoverContent>
           </Popover>
-          <Popover
+          <Dialog
             open={isRestartPopoverOpen}
             onOpenChange={setIsRestartPopoverOpen}
           >
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm">
-                <IconReload className="w-4 h-4" />
-                Restart
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80">
-              <div className="space-y-2">
-                <p className="text-sm">
+            <DialogContent className="sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle>Restart</DialogTitle>
+                <DialogDescription>
                   This will restart all pods managed by this StatefulSet.
-                </p>
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
                 <Button
-                  onClick={handleRestart}
-                  className="w-full"
                   variant="outline"
+                  onClick={() => setIsRestartPopoverOpen(false)}
                 >
+                  {t('common.actions.cancel')}
+                </Button>
+                <Button onClick={handleRestart}>
+                  <IconReload className="size-4" />
                   Confirm Restart
                 </Button>
-              </div>
-            </PopoverContent>
-          </Popover>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </>
+      }
+      menuActions={
+        <DropdownMenuItem onSelect={() => setIsRestartPopoverOpen(true)}>
+          <IconReload />
+          {t('common.actions.restart')}
+        </DropdownMenuItem>
       }
     />
   )

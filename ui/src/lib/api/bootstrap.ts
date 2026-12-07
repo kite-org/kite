@@ -10,6 +10,7 @@ export interface BootstrapSetup {
 
 export interface BootstrapCapabilities {
   aiEnabled: boolean
+  aiFloatingEnabled: boolean
   kubectlEnabled: boolean
 }
 

@@ -4,8 +4,9 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { isDesktop } from '@/lib/desktop'
 import { DesktopService, events } from '@/lib/mygo'
 
-const MIN_DISPLAY_SCALE = 80
-const MAX_DISPLAY_SCALE = isDesktop ? 125 : 120
+// Keep in sync with the pre-render script in index.html.
+const MIN_DISPLAY_SCALE = isDesktop ? 80 : 85
+const MAX_DISPLAY_SCALE = isDesktop ? 125 : 115
 const DISPLAY_SCALE_STEP = 5
 const DESKTOP_SCALE_STEPS = [80, 90, 100, 110, 125]
 
@@ -34,7 +35,7 @@ type DisplayScaleProviderState = {
 }
 
 const initialState: DisplayScaleProviderState = {
-  displayScale: 90,
+  displayScale: 100,
   setDisplayScale: () => null,
 }
 
@@ -53,8 +54,8 @@ function normalizeDisplayScale(value: number) {
 
 export function DisplayScaleProvider({
   children,
-  defaultDisplayScale = 90,
-  storageKey = 'vite-ui-display-scale',
+  defaultDisplayScale = 100,
+  storageKey = 'kite-display-scale',
   ...props
 }: DisplayScaleProviderProps) {
   const [displayScale, setDisplayScaleState] = useState(() => {
@@ -75,8 +76,7 @@ export function DisplayScaleProvider({
         `${displayScale}%`
       )
     }
-    localStorage.setItem(storageKey, String(displayScale))
-  }, [displayScale, storageKey])
+  }, [displayScale])
 
   useEffect(() => {
     if (!isDesktop) return
@@ -86,13 +86,20 @@ export function DisplayScaleProvider({
       }
     }
     window.addEventListener('storage', onStorage)
+    const applyDesktopScale = (updater: (current: number) => number) => {
+      setDisplayScaleState((current) => {
+        const next = normalizeDisplayScale(updater(current))
+        localStorage.setItem(storageKey, String(next))
+        return next
+      })
+    }
     const off = events.desktopCommand.on((command) => {
       if (command.action === 'zoom-in') {
-        setDisplayScaleState((current) => nextDisplayScale(current, 1))
+        applyDesktopScale((current) => nextDisplayScale(current, 1))
       } else if (command.action === 'zoom-out') {
-        setDisplayScaleState((current) => nextDisplayScale(current, -1))
+        applyDesktopScale((current) => nextDisplayScale(current, -1))
       } else if (command.action === 'zoom-reset') {
-        setDisplayScaleState(100)
+        applyDesktopScale(() => 100)
       }
     })
     return () => {
@@ -104,11 +111,14 @@ export function DisplayScaleProvider({
   const value = useMemo(
     () => ({
       displayScale,
+      // Persist only explicit choices so future default changes reach everyone else.
       setDisplayScale: (nextDisplayScale: number) => {
-        setDisplayScaleState(normalizeDisplayScale(nextDisplayScale))
+        const normalized = normalizeDisplayScale(nextDisplayScale)
+        localStorage.setItem(storageKey, String(normalized))
+        setDisplayScaleState(normalized)
       },
     }),
-    [displayScale]
+    [displayScale, storageKey]
   )
 
   return (

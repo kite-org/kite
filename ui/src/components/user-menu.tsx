@@ -39,8 +39,8 @@ import { nextDisplayScale } from '@/components/display-scale-provider'
 import { AccountSettingsDialog } from './account-settings-dialog'
 import { SidebarCustomizer } from './sidebar-customizer'
 
-const DISPLAY_SCALE_MIN = 80
-const DISPLAY_SCALE_MAX = isDesktop ? 125 : 120
+const DISPLAY_SCALE_MIN = isDesktop ? 80 : 85
+const DISPLAY_SCALE_MAX = isDesktop ? 125 : 115
 const DISPLAY_SCALE_STEP = 5
 
 export function UserMenu({ showAccount = true }: { showAccount?: boolean }) {

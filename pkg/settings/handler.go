@@ -21,6 +21,7 @@ func HandleGetGeneralSetting(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"aiManaged":                     common.IsSectionManaged("ai"),
 		"aiAgentEnabled":                setting.AIAgentEnabled,
+		"aiFloatingEnabled":             setting.AIFloatingEnabled,
 		"aiProvider":                    setting.AIProvider,
 		"aiModel":                       setting.AIModel,
 		"aiApiKey":                      "",
@@ -45,6 +46,7 @@ func HandleGetGeneralSetting(c *gin.Context) {
 
 type UpdateGeneralSettingRequest struct {
 	AIAgentEnabled         *bool     `json:"aiAgentEnabled"`
+	AIFloatingEnabled      *bool     `json:"aiFloatingEnabled"`
 	AIProvider             *string   `json:"aiProvider"`
 	AIModel                *string   `json:"aiModel"`
 	AIAPIKey               *string   `json:"aiApiKey"`
@@ -164,6 +166,9 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 	if req.AIAgentEnabled != nil {
 		updates["ai_agent_enabled"] = aiAgentEnabled
 	}
+	if req.AIFloatingEnabled != nil {
+		updates["ai_floating_enabled"] = *req.AIFloatingEnabled
+	}
 	if req.AIProvider != nil {
 		updates["ai_provider"] = aiProvider
 	}
@@ -239,6 +244,7 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 	c.JSON(http.StatusOK, gin.H{
 		"aiManaged":                     common.IsSectionManaged("ai"),
 		"aiAgentEnabled":                updated.AIAgentEnabled,
+		"aiFloatingEnabled":             updated.AIFloatingEnabled,
 		"aiProvider":                    updated.AIProvider,
 		"aiModel":                       updated.AIModel,
 		"aiApiKey":                      "",

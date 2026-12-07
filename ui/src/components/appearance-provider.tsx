@@ -31,8 +31,8 @@ export function AppearanceProvider({
   colorThemeStorageKey = 'vite-ui-color-theme',
   defaultFont = 'system',
   fontStorageKey = 'vite-ui-font',
-  defaultDisplayScale = 90,
-  displayScaleStorageKey = 'vite-ui-display-scale',
+  defaultDisplayScale = 100,
+  displayScaleStorageKey = 'kite-display-scale',
 }: AppearanceProviderProps) {
   return (
     <ThemeProvider defaultTheme={defaultTheme} storageKey={themeStorageKey}>

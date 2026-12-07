@@ -235,19 +235,19 @@ export function K8sToolCallCard({
                 {traceStep.action}
               </span>
               {traceStep.target && (
-                <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
+                <span className="ml-1.5 font-mono text-xs text-muted-foreground">
                   ({traceStep.target})
                 </span>
               )}
               {traceFinding?.summary && (
-                <span className={`ml-1.5 text-[11px] ${findingClass}`}>
+                <span className={`ml-1.5 text-xs ${findingClass}`}>
                   · {traceFinding.summary}
                 </span>
               )}
             </span>
           </span>
           {durationText && (
-            <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/60">
+            <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground/60">
               {durationText}
             </span>
           )}
@@ -256,12 +256,12 @@ export function K8sToolCallCard({
         {compact && expanded && (
           <div className="ml-5 mt-1 space-y-1.5 rounded-md border bg-muted/20 p-2 text-xs">
             {Object.keys(recordArgs).length > 0 && (
-              <pre className="max-h-32 overflow-auto rounded bg-background/80 p-1.5 font-mono text-[11px] whitespace-pre-wrap break-all">
+              <pre className="max-h-32 overflow-auto rounded bg-background/80 p-1.5 font-mono text-xs whitespace-pre-wrap break-all">
                 {JSON.stringify(recordArgs, null, 2)}
               </pre>
             )}
             {isCompleted && (
-              <pre className="max-h-48 overflow-auto rounded bg-background/80 p-1.5 font-mono text-[11px] whitespace-pre-wrap break-all">
+              <pre className="max-h-48 overflow-auto rounded bg-background/80 p-1.5 font-mono text-xs whitespace-pre-wrap break-all">
                 {typeof result === 'string'
                   ? result
                   : JSON.stringify(result, null, 2)}
@@ -338,20 +338,20 @@ export function K8sToolCallCard({
         <div className="mt-1 space-y-1.5 rounded-md border bg-muted/20 p-2.5 text-xs">
           {Object.keys(recordArgs).length > 0 && (
             <div>
-              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Arguments
               </div>
-              <pre className="max-h-40 overflow-auto rounded bg-background/80 p-2 font-mono text-[11px] whitespace-pre-wrap break-all">
+              <pre className="max-h-40 overflow-auto rounded bg-background/80 p-2 font-mono text-xs whitespace-pre-wrap break-all">
                 {JSON.stringify(recordArgs, null, 2)}
               </pre>
             </div>
           )}
           {isCompleted && (
             <div>
-              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Result
               </div>
-              <pre className="max-h-56 overflow-auto rounded bg-background/80 p-2 font-mono text-[11px] whitespace-pre-wrap break-all">
+              <pre className="max-h-56 overflow-auto rounded bg-background/80 p-2 font-mono text-xs whitespace-pre-wrap break-all">
                 {typeof result === 'string'
                   ? result
                   : JSON.stringify(result, null, 2)}
@@ -394,7 +394,7 @@ export function K8sToolCallCard({
 
           {k8sArtifact?.kind === 'k8s-exec' && k8sArtifact.command && (
             <div className="mt-2 flex items-center gap-1.5 rounded bg-background/80 px-2.5 py-1.5 font-mono text-xs">
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-xs">
                 exec
               </Badge>
               <span className="truncate">{k8sArtifact.command.join(' ')}</span>
