@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
 import { AIChatbox, StandaloneAIChatbox } from '@/components/ai-chat/ai-chatbox'
+import { KiteAIRuntimeProvider } from '@/components/ai-workspace/ai-runtime-provider'
 import type { PageContext } from '@/components/ai-workspace/types'
 import { AppSidebar } from '@/components/app-sidebar'
 import { DesktopWorkspace } from '@/components/desktop-workspace'
@@ -296,9 +297,11 @@ export function WebApp() {
   return (
     <AppProviders>
       <ClusterGate>
-        <AppContent>
-          <WebLayout />
-        </AppContent>
+        <KiteAIRuntimeProvider>
+          <AppContent>
+            <WebLayout />
+          </AppContent>
+        </KiteAIRuntimeProvider>
       </ClusterGate>
     </AppProviders>
   )
@@ -309,9 +312,11 @@ export function DesktopApp() {
     <AppProviders openChatWindow={openDesktopChat}>
       <WorkspaceProvider openWorkspace={openDesktopWorkspace}>
         <ClusterGate>
-          <AppContent>
-            <DesktopLayout />
-          </AppContent>
+          <KiteAIRuntimeProvider>
+            <AppContent>
+              <DesktopLayout />
+            </AppContent>
+          </KiteAIRuntimeProvider>
         </ClusterGate>
       </WorkspaceProvider>
     </AppProviders>
@@ -322,7 +327,9 @@ export function StandaloneAIChatApp() {
   return (
     <AppProviders>
       <ClusterGate>
-        <StandaloneAIChatbox />
+        <KiteAIRuntimeProvider>
+          <StandaloneAIChatbox />
+        </KiteAIRuntimeProvider>
       </ClusterGate>
     </AppProviders>
   )
@@ -334,7 +341,9 @@ export function DesktopAIChatApp() {
   return (
     <AppProviders initialCluster={cluster}>
       <ClusterGate expectedCluster={cluster}>
-        <StandaloneAIChatbox desktop />
+        <KiteAIRuntimeProvider>
+          <StandaloneAIChatbox desktop />
+        </KiteAIRuntimeProvider>
       </ClusterGate>
     </AppProviders>
   )

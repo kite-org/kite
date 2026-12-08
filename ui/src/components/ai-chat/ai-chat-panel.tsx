@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
 import { Bot, ExternalLink, MessageSquarePlus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -12,13 +13,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import {
-  KiteAIRuntimeProvider,
-  useAIWorkspace,
-} from '@/components/ai-workspace/ai-runtime-provider'
+import { useAIWorkspace } from '@/components/ai-workspace/ai-runtime-provider'
 import { WorkspaceThread } from '@/components/ai-workspace/workspace-thread'
 
-function FloatingChatInner({
+export function AIChatPanel({
   standalone = false,
   showWindowContext = false,
   onClose,
@@ -31,20 +29,20 @@ function FloatingChatInner({
   const navigate = useNavigate()
   const { closeChat, pageContext } = useAIChatContext()
   const { currentCluster } = useCluster()
-  const { currentThreadId, createNewThread, flushCurrentThread } =
-    useAIWorkspace()
+  const { currentThreadId, createNewThread, registerView } = useAIWorkspace()
 
-  const openWorkspace = async () => {
-    const savedId = (await flushCurrentThread()) || currentThreadId
-    const target = savedId
-      ? `/ai?threadId=${encodeURIComponent(savedId)}`
-      : '/ai'
+  useEffect(() => registerView(), [registerView])
+
+  const openWorkspace = () => {
     if (standalone) {
+      const target = currentThreadId
+        ? `/ai?threadId=${encodeURIComponent(currentThreadId)}`
+        : '/ai'
       window.open(withSubPath(target), 'kite-main')
       return
     }
     closeChat()
-    navigate(target)
+    navigate('/ai')
   }
 
   return (
@@ -78,7 +76,7 @@ function FloatingChatInner({
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
-                onClick={() => void openWorkspace()}
+                onClick={openWorkspace}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </Button>
@@ -129,25 +127,5 @@ function FloatingChatInner({
 
       <WorkspaceThread compact />
     </div>
-  )
-}
-
-export function AIChatPanel({
-  standalone = false,
-  showWindowContext = false,
-  onClose,
-}: {
-  standalone?: boolean
-  showWindowContext?: boolean
-  onClose: () => void
-}) {
-  return (
-    <KiteAIRuntimeProvider>
-      <FloatingChatInner
-        standalone={standalone}
-        showWindowContext={showWindowContext}
-        onClose={onClose}
-      />
-    </KiteAIRuntimeProvider>
   )
 }

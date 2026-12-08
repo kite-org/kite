@@ -1,21 +1,28 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/auth-context'
 import { Bot } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
-import {
-  KiteAIRuntimeProvider,
-  useAIWorkspace,
-} from '@/components/ai-workspace/ai-runtime-provider'
+import { useAIWorkspace } from '@/components/ai-workspace/ai-runtime-provider'
 import { WorkspaceInspector } from '@/components/ai-workspace/workspace-inspector'
 import { WorkspaceSidebar } from '@/components/ai-workspace/workspace-sidebar'
 import { WorkspaceThread } from '@/components/ai-workspace/workspace-thread'
 
-function AIWorkspaceShell() {
-  const { inspectorOpen } = useAIWorkspace()
+function AIWorkspaceShell({ initialThreadId }: { initialThreadId?: string }) {
+  const { inspectorOpen, registerView, currentThreadId, selectThread } =
+    useAIWorkspace()
   const [sidebarOpen, setSidebarOpen] = useState(true)
+
+  useEffect(() => registerView(), [registerView])
+
+  useEffect(() => {
+    if (initialThreadId && initialThreadId !== currentThreadId) {
+      void selectThread(initialThreadId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialThreadId])
 
   return (
     <div className="relative flex h-[calc(100dvh-5rem)] min-h-[520px] overflow-hidden rounded-xl border bg-background shadow-xs">
@@ -54,9 +61,5 @@ export function AIWorkspacePage() {
     )
   }
 
-  return (
-    <KiteAIRuntimeProvider initialThreadId={threadId}>
-      <AIWorkspaceShell />
-    </KiteAIRuntimeProvider>
-  )
+  return <AIWorkspaceShell initialThreadId={threadId} />
 }

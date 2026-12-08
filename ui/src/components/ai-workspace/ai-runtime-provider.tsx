@@ -182,7 +182,7 @@ interface AIWorkspaceContextValue {
   refreshThreads: () => Promise<void>
   selectThread: (threadId: string) => Promise<void>
   createNewThread: () => void
-  flushCurrentThread: () => Promise<string | null>
+  registerView: () => () => void
 }
 
 const AIWorkspaceContext = createContext<AIWorkspaceContextValue | undefined>(
@@ -198,13 +198,7 @@ export function useAIWorkspace() {
   return ctx
 }
 
-export function KiteAIRuntimeProvider({
-  initialThreadId,
-  children,
-}: {
-  initialThreadId?: string
-  children: ReactNode
-}) {
+export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation()
   const { currentCluster } = useCluster()
   const { pageContext } = useAIChatContext()
@@ -219,9 +213,8 @@ export function KiteAIRuntimeProvider({
     [clusterKey]
   )
 
-  const [currentThreadId, setCurrentThreadId] = useState<string | null>(
-    initialThreadId || null
-  )
+  const [activated, setActivated] = useState(false)
+  const [currentThreadId, setCurrentThreadId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ThreadMessage[]>([])
   const [mode, setModeState] = useState<AIMode>('readwrite')
   const [selectedModel, setSelectedModelState] = useState<string>(() =>
@@ -251,6 +244,8 @@ export function KiteAIRuntimeProvider({
   const selectSeqRef = useRef(0)
   const deletedThreadIdsRef = useRef<Set<string>>(new Set())
   const pendingSavesRef = useRef<Map<string, Promise<boolean>>>(new Map())
+  const visibleViewsRef = useRef(0)
+  const prevClusterKeyRef = useRef(clusterKey)
 
   const effectiveMode: AIMode =
     !allowAutoApprove && mode === 'auto' ? 'readwrite' : mode
@@ -315,10 +310,13 @@ export function KiteAIRuntimeProvider({
     }
   }, [])
 
+  const queriesEnabled = Boolean(capabilities.aiEnabled && activated)
+
   const modelsQuery = useQuery({
     queryKey: ['ai-models', clusterKey],
     queryFn: () =>
       apiClient.get<{ models?: unknown; defaultModel?: unknown }>('/ai/models'),
+    enabled: queriesEnabled,
     staleTime: 2 * 60 * 1000,
     retry: false,
   })
@@ -355,6 +353,7 @@ export function KiteAIRuntimeProvider({
       )
       return Array.isArray(data.threads) ? data.threads : []
     },
+    enabled: queriesEnabled,
     staleTime: 30 * 1000,
   })
 
@@ -377,7 +376,13 @@ export function KiteAIRuntimeProvider({
   // Flag finished runs the user is not looking at.
   const markThreadAttention = useCallback(
     (threadId: string, runMessages: ThreadMessage[]) => {
-      if (currentThreadIdRef.current === threadId && !document.hidden) return
+      if (
+        currentThreadIdRef.current === threadId &&
+        visibleViewsRef.current > 0 &&
+        !document.hidden
+      ) {
+        return
+      }
       const last = runMessages[runMessages.length - 1]
       const kind: ThreadAttention =
         last?.role === 'assistant' && last.status?.type === 'requires-action'
@@ -389,11 +394,23 @@ export function KiteAIRuntimeProvider({
     []
   )
 
+  const registerView = useCallback(() => {
+    setActivated(true)
+    visibleViewsRef.current += 1
+    setTitleBadge(false)
+    if (currentThreadIdRef.current) {
+      clearThreadAttention(currentThreadIdRef.current)
+    }
+    return () => {
+      visibleViewsRef.current = Math.max(0, visibleViewsRef.current - 1)
+    }
+  }, [clearThreadAttention])
+
   useEffect(() => {
     const onVisibilityChange = () => {
       if (document.hidden) return
       setTitleBadge(false)
-      if (currentThreadIdRef.current) {
+      if (visibleViewsRef.current > 0 && currentThreadIdRef.current) {
         clearThreadAttention(currentThreadIdRef.current)
       }
     }
@@ -552,17 +569,19 @@ export function KiteAIRuntimeProvider({
   useEffect(() => () => abortAllRuns(), [abortAllRuns])
 
   useEffect(() => {
+    if (prevClusterKeyRef.current === clusterKey) return
+    prevClusterKeyRef.current = clusterKey
     abortAllRuns()
     selectSeqRef.current += 1
     setIsLoadingThread(false)
-    setCurrentThreadId(initialThreadId || null)
-    currentThreadIdRef.current = initialThreadId || null
+    setCurrentThreadId(null)
+    currentThreadIdRef.current = null
     messagesRef.current = []
     setMessages([])
     setInspectedTool(null)
     setThreadAttention(new Map())
     setTitleBadge(false)
-  }, [clusterKey, initialThreadId, abortAllRuns])
+  }, [clusterKey, abortAllRuns])
 
   const selectThread = useCallback(
     async (threadId: string) => {
@@ -633,12 +652,6 @@ export function KiteAIRuntimeProvider({
     [clearThreadAttention, clusterKey, queryClient]
   )
 
-  useEffect(() => {
-    if (initialThreadId) {
-      void selectThread(initialThreadId)
-    }
-  }, [initialThreadId, selectThread])
-
   const createNewThread = useCallback(() => {
     selectSeqRef.current += 1
     setIsLoadingThread(false)
@@ -686,13 +699,6 @@ export function KiteAIRuntimeProvider({
     },
     [allowAutoApprove, clusterKey, queryClient]
   )
-
-  const flushCurrentThread = useCallback(async (): Promise<string | null> => {
-    const threadId = currentThreadIdRef.current
-    if (!threadId || messagesRef.current.length === 0) return null
-    const ok = await persistThread(threadId, messagesRef.current)
-    return ok ? threadId : null
-  }, [persistThread])
 
   const updateAssistantMessage = useCallback(
     (
@@ -1552,12 +1558,12 @@ export function KiteAIRuntimeProvider({
       refreshThreads,
       selectThread,
       createNewThread,
-      flushCurrentThread,
+      registerView,
     }),
     [
       createNewThread,
       currentThreadId,
-      flushCurrentThread,
+      registerView,
       inspectedTool,
       inspectorOpen,
       isLoadingThreads,
