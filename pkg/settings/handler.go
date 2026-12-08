@@ -22,6 +22,7 @@ func HandleGetGeneralSetting(c *gin.Context) {
 		"aiManaged":                     common.IsSectionManaged("ai"),
 		"aiAgentEnabled":                setting.AIAgentEnabled,
 		"aiFloatingEnabled":             setting.AIFloatingEnabled,
+		"aiAutoApproveEnabled":          setting.AIAutoApproveEnabled,
 		"aiProvider":                    setting.AIProvider,
 		"aiModel":                       setting.AIModel,
 		"aiApiKey":                      "",
@@ -47,6 +48,7 @@ func HandleGetGeneralSetting(c *gin.Context) {
 type UpdateGeneralSettingRequest struct {
 	AIAgentEnabled         *bool     `json:"aiAgentEnabled"`
 	AIFloatingEnabled      *bool     `json:"aiFloatingEnabled"`
+	AIAutoApproveEnabled   *bool     `json:"aiAutoApproveEnabled"`
 	AIProvider             *string   `json:"aiProvider"`
 	AIModel                *string   `json:"aiModel"`
 	AIAPIKey               *string   `json:"aiApiKey"`
@@ -169,6 +171,9 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 	if req.AIFloatingEnabled != nil {
 		updates["ai_floating_enabled"] = *req.AIFloatingEnabled
 	}
+	if req.AIAutoApproveEnabled != nil {
+		updates["ai_auto_approve_enabled"] = *req.AIAutoApproveEnabled
+	}
 	if req.AIProvider != nil {
 		updates["ai_provider"] = aiProvider
 	}
@@ -245,6 +250,7 @@ func HandleUpdateGeneralSetting(c *gin.Context) { //nolint:gocyclo
 		"aiManaged":                     common.IsSectionManaged("ai"),
 		"aiAgentEnabled":                updated.AIAgentEnabled,
 		"aiFloatingEnabled":             updated.AIFloatingEnabled,
+		"aiAutoApproveEnabled":          updated.AIAutoApproveEnabled,
 		"aiProvider":                    updated.AIProvider,
 		"aiModel":                       updated.AIModel,
 		"aiApiKey":                      "",

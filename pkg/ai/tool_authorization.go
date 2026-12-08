@@ -265,6 +265,9 @@ func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, too
 	case "uninstall_helm_release":
 		return executeUninstallHelmRelease(ctx, cs, user, args)
 	default:
+		if isMCPToolName(toolName) {
+			return executeMCPTool(ctx, toolName, args, nil)
+		}
 		return fmt.Sprintf("Unknown tool: %s", toolName), true
 	}
 }

@@ -54,6 +54,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 const defaultCapabilities: BootstrapCapabilities = {
   aiEnabled: false,
   aiFloatingEnabled: true,
+  aiAutoApproveEnabled: true,
   kubectlEnabled: true,
 }
 

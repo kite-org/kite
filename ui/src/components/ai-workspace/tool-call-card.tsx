@@ -28,7 +28,10 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { describeAction } from '@/components/ai-chat/ai-chat-utils'
+import {
+  describeAction,
+  parseMCPToolName,
+} from '@/components/ai-chat/ai-chat-utils'
 
 import { useAIWorkspace } from './ai-runtime-provider'
 import {
@@ -105,8 +108,13 @@ export function K8sToolCallCard({
   compact = false,
 }: ToolCallMessagePartProps & { compact?: boolean }) {
   const { t } = useTranslation()
-  const { mode, setInspectedTool, setInspectorOpen, inspectedTool } =
-    useAIWorkspace()
+  const {
+    mode,
+    allowAutoApprove,
+    setInspectedTool,
+    setInspectorOpen,
+    inspectedTool,
+  } = useAIWorkspace()
   const recordArgs = (args || {}) as Record<string, unknown>
   const k8sArtifact = artifact as K8sToolArtifact | undefined
   const interruptPayload = interrupt?.payload as K8sInterruptPayload | undefined
@@ -122,6 +130,7 @@ export function K8sToolCallCard({
     setFormErrors({})
   }, [interruptPayload, toolCallId])
 
+  const mcpTool = parseMCPToolName(toolName)
   const targetSummary = summarizeToolTarget(toolName, recordArgs)
   const isSelected = inspectedTool?.toolCallId === toolCallId
   const isPending = Boolean(interruptPayload)
@@ -300,9 +309,23 @@ export function K8sToolCallCard({
           ) : (
             <Wrench className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="font-mono font-medium text-foreground">
-            {toolName}
-          </span>
+          {mcpTool ? (
+            <>
+              <Badge
+                variant="outline"
+                className="shrink-0 font-mono text-[10px]"
+              >
+                MCP: {mcpTool.server}
+              </Badge>
+              <span className="font-mono font-medium text-foreground">
+                {mcpTool.tool}
+              </span>
+            </>
+          ) : (
+            <span className="font-mono font-medium text-foreground">
+              {toolName}
+            </span>
+          )}
           {targetSummary && (
             <span className="truncate font-mono text-muted-foreground">
               {targetSummary}
@@ -401,13 +424,19 @@ export function K8sToolCallCard({
             </div>
           )}
 
-          <div className="mt-3 flex items-center gap-2">
+          {mcpTool && Object.keys(recordArgs).length > 0 && (
+            <pre className="mt-2 max-h-32 overflow-auto rounded bg-background/80 p-2 font-mono text-xs whitespace-pre-wrap break-all">
+              {JSON.stringify(recordArgs, null, 2)}
+            </pre>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               className="h-7 gap-1 px-3 text-xs"
-              disabled={mode === 'readonly'}
+              disabled={mode === 'readonly' && !mcpTool}
               title={
-                mode === 'readonly'
+                mode === 'readonly' && !mcpTool
                   ? t(
                       'aiWorkspace.readonlyTooltip',
                       'Read-only diagnostics: mutations and pod exec are disabled'
@@ -419,6 +448,19 @@ export function K8sToolCallCard({
               <CheckCircle2 className="h-3.5 w-3.5" />
               {t('common.actions.confirm', 'Confirm')}
             </Button>
+            {allowAutoApprove && mode !== 'readonly' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-7 gap-1 px-2.5 text-xs"
+                onClick={() => addResult({ action: 'confirm_all' })}
+              >
+                {t(
+                  'aiWorkspace.confirmAllowSession',
+                  'Confirm & allow for session'
+                )}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"

@@ -18,14 +18,19 @@ import (
 const (
 	AIModeReadOnly           = "readonly"
 	AIModeReadWrite          = "readwrite"
+	AIModeAuto               = "auto"
 	maxAIThreadMessagesBytes = 10 << 20 // 10 MiB
 )
 
 func normalizeAIMode(mode string) string {
-	if strings.EqualFold(strings.TrimSpace(mode), AIModeReadOnly) {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case AIModeReadOnly:
 		return AIModeReadOnly
+	case AIModeAuto:
+		return AIModeAuto
+	default:
+		return AIModeReadWrite
 	}
-	return AIModeReadWrite
 }
 
 func newAIThreadID() string {

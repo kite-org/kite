@@ -1205,8 +1205,70 @@
       "title": "显示右下角 AI 悬浮窗",
       "description": "在页面右下角显示快捷 AI 入口，关闭后仍可从左侧导航进入 AI 工作台"
     },
+    "autoApprove": {
+      "title": "允许本会话免确认模式",
+      "description": "允许用户在会话中开启免确认自动执行模式。关闭后，前端将隐藏该模式且后端会拒绝免确认请求。"
+    },
     "messages": {
       "updated": "AI 设置已更新"
+    },
+    "mcp": {
+      "title": "远程 MCP 服务器",
+      "description": "通过 Streamable HTTP 或 SSE 将外部系统工具（可观测、CI/CD、工单、内部运维平台等）接入 Kite AI。",
+      "addServer": "添加服务器",
+      "empty": "暂未配置远程 MCP 服务器。",
+      "headersConfigured": "{{count}} 个请求头",
+      "disabledToolsCount": "已禁用 {{count}} 个工具",
+      "policy": {
+        "nonReadOnly": "写操作需确认",
+        "always": "全部需确认",
+        "never": "自动执行"
+      },
+      "dialog": {
+        "addTitle": "添加 MCP 服务器",
+        "editTitle": "编辑 MCP 服务器",
+        "description": "配置远程 MCP 服务器地址。启用后，该服务器提供的工具将暴露给 Kite AI。"
+      },
+      "form": {
+        "name": "服务器名称",
+        "nameHint": "仅支持小写字母、数字、- 或 _（用作工具名称前缀）。",
+        "transport": "传输协议",
+        "url": "服务器地址",
+        "confirmationPolicy": "执行确认策略",
+        "timeout": "超时时间（秒）",
+        "description": "描述",
+        "descriptionPlaceholder": "可选，说明该服务器提供的能力",
+        "headers": "HTTP 请求头",
+        "headersHint": "可选请求头（如 Authorization: Bearer ...），将加密存储。",
+        "headersExistingHint": "已配置：{{keys}}。留空将保留现有请求头，新增条目则会在保存时替换。",
+        "addHeader": "添加请求头",
+        "clearHeaders": "保存时清空已有请求头"
+      },
+      "tools": {
+        "title": "连接测试与工具发现",
+        "description": "测试连接并勾选需要暴露给 Kite AI 的工具。",
+        "testButton": "测试连接",
+        "empty": "连接成功，但该服务器未暴露任何工具。",
+        "readOnly": "只读"
+      },
+      "messages": {
+        "created": "MCP 服务器已添加",
+        "updated": "MCP 服务器已更新",
+        "deleted": "MCP 服务器已删除",
+        "testSuccess": "连接成功（发现 {{count}} 个工具）"
+      },
+      "deleteDialog": {
+        "title": "删除 MCP 服务器",
+        "description": "确定要删除 MCP 服务器 \"{{name}}\" 吗？删除后其工具将不再对 Kite AI 可用。"
+      },
+      "presets": {
+        "title": "快捷预设",
+        "noAuth": "免鉴权",
+        "deepwikiDesc": "查询公开 GitHub 仓库文档与架构",
+        "context7Desc": "获取最新开源库与框架官方文档",
+        "githubDesc": "查看 Issue、PR 与代码（需填写 Bearer Token）",
+        "grafanaDesc": "查询监控面板、告警与日志（替换为自建地址）"
+      }
     }
   },
   "aiWorkspace": {
@@ -1220,8 +1282,16 @@
     "composerPlaceholder": "随便问点什么... 输入 @ 引用资源",
     "modeReadonly": "只读诊断",
     "modeOperate": "允许变更",
+    "modeAuto": "本会话免确认",
     "readonlyTooltip": "只读诊断模式：禁用所有集群变更与容器执行操作",
     "readwriteTooltip": "操作模式：允许变更，执行前需审查 YAML Diff 并手动确认",
+    "autoTooltip": "本会话自动执行：跳过确认弹窗直接执行变更（仍受 RBAC 权限约束）",
+    "autoConfirmDialog": {
+      "title": "确认开启本会话免确认模式？",
+      "description": "开启后，Kite AI 在当前会话中执行集群变更（包括删除资源、Pod 执行命令及外部 MCP 写操作）时将不再弹窗确认。您的 Kubernetes RBAC 权限与审计日志仍会严格生效，新建会话将自动恢复为“允许变更”模式。",
+      "confirm": "确认开启"
+    },
+    "confirmAllowSession": "确认且本会话不再询问",
     "mentionResource": "引用资源 (@)",
     "resource": "引用资源",
     "searchResourcesPlaceholder": "搜索 Pod、Deployment、Service...",

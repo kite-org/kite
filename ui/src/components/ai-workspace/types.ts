@@ -1,4 +1,4 @@
-export type AIMode = 'readonly' | 'readwrite'
+export type AIMode = 'readonly' | 'readwrite' | 'auto'
 export type AIEffort = '' | 'low' | 'medium' | 'high'
 
 export interface PageContext {

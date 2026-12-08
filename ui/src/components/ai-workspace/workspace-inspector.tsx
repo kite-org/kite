@@ -38,6 +38,7 @@ export function WorkspaceInspector() {
   const { actualTheme } = useTheme()
   const {
     mode,
+    allowAutoApprove,
     inspectedTool,
     messages,
     respondToTool,
@@ -220,6 +221,25 @@ export function WorkspaceInspector() {
                     <XCircle className="h-3.5 w-3.5" />
                     {t('common.actions.cancel', 'Cancel')}
                   </Button>
+                  {allowAutoApprove && mode !== 'readonly' && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-7 gap-1 text-xs"
+                      disabled={isRunning}
+                      onClick={() =>
+                        void respondToTool(
+                          inspectedTool.toolCallId,
+                          'confirm_all'
+                        )
+                      }
+                    >
+                      {t(
+                        'aiWorkspace.confirmAllowSession',
+                        'Confirm & allow for session'
+                      )}
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     className="h-7 gap-1 text-xs"

@@ -1197,8 +1197,70 @@
       "title": "Show Floating AI Button",
       "description": "Show the quick-access AI button in the bottom-right corner. You can still open AI from the sidebar when hidden."
     },
+    "autoApprove": {
+      "title": "Allow Auto-approve Mode",
+      "description": "Allow users to switch a chat session to Auto-approve mode to run mutations without per-action confirmation. When disabled, this mode is hidden and blocked."
+    },
     "messages": {
       "updated": "AI settings updated"
+    },
+    "mcp": {
+      "title": "Remote MCP Servers",
+      "description": "Connect external tools (observability, CI/CD, ticketing, internal platforms) to Kite AI over Streamable HTTP or SSE.",
+      "addServer": "Add Server",
+      "empty": "No remote MCP servers configured yet.",
+      "headersConfigured": "{{count}} header(s)",
+      "disabledToolsCount": "{{count}} disabled",
+      "policy": {
+        "nonReadOnly": "Confirm writes",
+        "always": "Always confirm",
+        "never": "Auto-run"
+      },
+      "dialog": {
+        "addTitle": "Add MCP Server",
+        "editTitle": "Edit MCP Server",
+        "description": "Configure a remote MCP server endpoint. Tools from enabled servers are exposed to Kite AI."
+      },
+      "form": {
+        "name": "Server Name",
+        "nameHint": "Lowercase letters, digits, - or _ (used as tool prefix).",
+        "transport": "Transport",
+        "url": "Server URL",
+        "confirmationPolicy": "Confirmation Policy",
+        "timeout": "Timeout (seconds)",
+        "description": "Description",
+        "descriptionPlaceholder": "Optional note about what this server provides",
+        "headers": "HTTP Headers",
+        "headersHint": "Optional headers (e.g. Authorization: Bearer ...). Stored encrypted.",
+        "headersExistingHint": "Configured: {{keys}}. Leave empty to keep existing headers, or add new entries to replace them.",
+        "addHeader": "Add Header",
+        "clearHeaders": "Clear existing headers on save"
+      },
+      "tools": {
+        "title": "Connection & Tool Discovery",
+        "description": "Test the connection and choose which tools to expose to Kite AI.",
+        "testButton": "Test Connection",
+        "empty": "Connected, but this server exposes no tools.",
+        "readOnly": "Read-Only"
+      },
+      "messages": {
+        "created": "MCP server added",
+        "updated": "MCP server updated",
+        "deleted": "MCP server deleted",
+        "testSuccess": "Connected successfully ({{count}} tools discovered)"
+      },
+      "deleteDialog": {
+        "title": "Delete MCP Server",
+        "description": "Are you sure you want to delete MCP server \"{{name}}\"? Its tools will no longer be available to Kite AI."
+      },
+      "presets": {
+        "title": "Quick Presets",
+        "noAuth": "No auth",
+        "deepwikiDesc": "Public GitHub repository docs & architecture",
+        "context7Desc": "Up-to-date library & framework documentation",
+        "githubDesc": "Issues, PRs, and code (requires Bearer token)",
+        "grafanaDesc": "Dashboards, alerts, and logs (self-hosted URL)"
+      }
     }
   },
   "aiWorkspace": {
@@ -1212,8 +1274,16 @@
     "composerPlaceholder": "Ask anything... Type @ to mention a resource",
     "modeReadonly": "Read-only",
     "modeOperate": "Operate",
+    "modeAuto": "Auto-approve",
     "readonlyTooltip": "Read-only diagnostics: mutations and pod exec are disabled",
     "readwriteTooltip": "Operate mode: mutations allowed with explicit YAML diff approval",
+    "autoTooltip": "Auto-approve for this session: runs mutations without confirmation (RBAC still enforced)",
+    "autoConfirmDialog": {
+      "title": "Enable Auto-approve for this session?",
+      "description": "In Auto-approve mode, Kite AI will execute mutations (including resource deletions, pod exec, and external MCP write tools) without asking for confirmation. Your Kubernetes RBAC permissions and audit logs remain enforced, and new threads will reset to Operate mode.",
+      "confirm": "Enable Auto-approve"
+    },
+    "confirmAllowSession": "Confirm & allow for session",
     "mentionResource": "Mention resource (@)",
     "resource": "Resource",
     "searchResourcesPlaceholder": "Search pods, deployments, services...",
