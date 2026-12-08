@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Outlet, useSearchParams } from 'react-router-dom'
 
 import { AIChatbox } from './components/ai-chat/ai-chatbox'
+import { KiteAIRuntimeProvider } from './components/ai-workspace/ai-runtime-provider'
 import { AppSidebar } from './components/app-sidebar'
 import { ErrorBoundary } from './components/error-boundary'
 import { FloatingTerminal } from './components/floating-terminal'
@@ -108,7 +109,9 @@ function App() {
   return (
     <AppProviders>
       <ClusterGate>
-        <AppContent />
+        <KiteAIRuntimeProvider>
+          <AppContent />
+        </KiteAIRuntimeProvider>
       </ClusterGate>
     </AppProviders>
   )
