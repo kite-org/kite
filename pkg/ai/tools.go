@@ -428,9 +428,10 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 					"type":        "string",
 					"description": "Optional YAML string of only the Helm values to change; omitted keys keep their previous values. Set a key to null to remove a previously set value and fall back to the chart default.",
 				},
-				"reuse_values": map[string]any{
-					"type":        "boolean",
-					"description": "Reuse the last release's values and merge overrides. Defaults to merging values over the last release's user-supplied values on the new chart's defaults. Set false only to replace all previous values.",
+				"values_strategy": map[string]any{
+					"type":        "string",
+					"enum":        []string{"reset_then_reuse", "reset", "reuse"},
+					"description": "How to combine values during upgrade. 'reset_then_reuse' (default): apply the target chart's defaults, keep the last release's user-supplied values, and merge overrides from values (--reset-then-reuse-values). 'reset': apply the target chart's defaults and discard all previous user-supplied values (--reset-values). 'reuse': reuse the last release's coalesced values instead of the new chart's defaults and merge overrides from values (--reuse-values).",
 				},
 				"description": map[string]any{
 					"type":        "string",
