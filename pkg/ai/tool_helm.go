@@ -868,15 +868,24 @@ func parseHelmUpgradeParams(args map[string]interface{}) (helmUpgradeParams, err
 	if values == nil {
 		values = map[string]interface{}{}
 	}
-	explicitReuse, hasReuseArg := args["reuse_values"].(bool)
-	reuseValues := false
-	resetThenReuseValues := !hasReuseArg
-	resetValues := false
-	if hasReuseArg {
-		reuseValues = explicitReuse
-		if !explicitReuse && len(values) == 0 {
-			resetValues = true
+	var strategyRaw string
+	if raw, ok := args["values_strategy"]; ok && raw != nil {
+		s, ok := raw.(string)
+		if !ok {
+			return helmUpgradeParams{}, fmt.Errorf("values_strategy must be a string")
 		}
+		strategyRaw = s
+	}
+	var reuseValues, resetValues, resetThenReuseValues bool
+	switch strings.ToLower(strings.TrimSpace(strategyRaw)) {
+	case "", "reset_then_reuse":
+		resetThenReuseValues = true
+	case "reset":
+		resetValues = true
+	case "reuse":
+		reuseValues = true
+	default:
+		return helmUpgradeParams{}, fmt.Errorf("invalid values_strategy %q: must be one of reset_then_reuse, reset, reuse", strategyRaw)
 	}
 	repoName, _ := args["repository_name"].(string)
 	source, _ := args["source"].(string)
