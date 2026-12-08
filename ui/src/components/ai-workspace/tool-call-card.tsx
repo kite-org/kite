@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ToolCallMessagePartProps } from '@assistant-ui/react'
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ChevronRight,
   FileDiff,
@@ -9,6 +10,7 @@ import {
   PanelRightOpen,
   Terminal,
   Wrench,
+  X,
   XCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -26,9 +28,18 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { describeAction } from '@/components/ai-chat/ai-chat-utils'
+import {
+  describeAction,
+  parseMCPToolName,
+} from '@/components/ai-chat/ai-chat-utils'
 
 import { useAIWorkspace } from './ai-runtime-provider'
+import {
+  formatDiagnosticStep,
+  formatDurationMs,
+  isReadOnlyDiagnosticTool,
+  resolveDiagnosticFinding,
+} from './diagnostic-trace'
 import type { K8sInterruptPayload, K8sToolArtifact } from './types'
 
 function summarizeToolTarget(
@@ -47,6 +58,25 @@ function summarizeToolTarget(
   if (toolName === 'exec_in_pod') {
     const pod = ns ? `${ns}/${name}` : name
     return pod
+  }
+  if (
+    toolName === 'get_helm_release' ||
+    toolName === 'get_helm_release_history' ||
+    toolName === 'install_helm_release' ||
+    toolName === 'upgrade_helm_release' ||
+    toolName === 'rollback_helm_release' ||
+    toolName === 'uninstall_helm_release'
+  ) {
+    return ns ? `${ns}/${name}` : name
+  }
+  if (toolName === 'list_helm_releases') {
+    return ns || 'all namespaces'
+  }
+  if (toolName === 'search_helm_charts') {
+    const query = typeof args.query === 'string' ? args.query : ''
+    const repo = typeof args.repository === 'string' ? args.repository : ''
+    if (query && repo) return `${repo}: ${query}`
+    return query || repo
   }
   if (kind && name) return ns ? `${kind} ${ns}/${name}` : `${kind} ${name}`
   if (kind) return ns ? `${kind} (${ns})` : kind
@@ -78,8 +108,13 @@ export function K8sToolCallCard({
   compact = false,
 }: ToolCallMessagePartProps & { compact?: boolean }) {
   const { t } = useTranslation()
-  const { mode, setInspectedTool, setInspectorOpen, inspectedTool } =
-    useAIWorkspace()
+  const {
+    mode,
+    allowAutoApprove,
+    setInspectedTool,
+    setInspectorOpen,
+    inspectedTool,
+  } = useAIWorkspace()
   const recordArgs = (args || {}) as Record<string, unknown>
   const k8sArtifact = artifact as K8sToolArtifact | undefined
   const interruptPayload = interrupt?.payload as K8sInterruptPayload | undefined
@@ -95,10 +130,19 @@ export function K8sToolCallCard({
     setFormErrors({})
   }, [interruptPayload, toolCallId])
 
+  const mcpTool = parseMCPToolName(toolName)
   const targetSummary = summarizeToolTarget(toolName, recordArgs)
   const isSelected = inspectedTool?.toolCallId === toolCallId
   const isPending = Boolean(interruptPayload)
   const isCompleted = result !== undefined
+  const isTraceStep = isReadOnlyDiagnosticTool(toolName) && !isPending
+  const traceStep = isTraceStep
+    ? formatDiagnosticStep(toolName, recordArgs, isCompleted, t)
+    : null
+  const traceFinding = isTraceStep
+    ? resolveDiagnosticFinding(toolName, result, isError, k8sArtifact)
+    : null
+  const durationText = formatDurationMs(k8sArtifact?.durationMs)
 
   const openInInspector = () => {
     setInspectedTool({
@@ -145,6 +189,99 @@ export function K8sToolCallCard({
     addResult({ action: 'submit', values: formValues })
   }
 
+  if (isTraceStep && traceStep) {
+    const severity = !isCompleted
+      ? 'running'
+      : isError || traceFinding?.severity === 'error'
+        ? 'error'
+        : traceFinding?.severity === 'warning'
+          ? 'warning'
+          : 'ok'
+
+    const traceIcon =
+      severity === 'running' ? (
+        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
+      ) : severity === 'error' ? (
+        <X className="h-3.5 w-3.5 shrink-0 text-destructive" />
+      ) : severity === 'warning' ? (
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+      ) : (
+        <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+      )
+
+    const findingClass =
+      severity === 'error'
+        ? 'text-destructive'
+        : severity === 'warning'
+          ? 'text-amber-600 dark:text-amber-400'
+          : 'text-muted-foreground/80'
+
+    return (
+      <div className="my-0.5">
+        <button
+          type="button"
+          className={`group/trace flex w-full items-baseline justify-between gap-2 rounded-md px-1.5 py-1 text-left text-xs transition-colors ${
+            isSelected ? 'bg-primary/8 text-foreground' : 'hover:bg-muted/50'
+          }`}
+          onClick={() => {
+            if (compact) {
+              setExpanded((v) => !v)
+            } else {
+              openInInspector()
+            }
+          }}
+        >
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            {traceIcon}
+            <span className="min-w-0 truncate">
+              <span
+                className={
+                  isCompleted
+                    ? 'text-foreground/85'
+                    : 'text-foreground font-medium'
+                }
+              >
+                {traceStep.action}
+              </span>
+              {traceStep.target && (
+                <span className="ml-1.5 font-mono text-xs text-muted-foreground">
+                  ({traceStep.target})
+                </span>
+              )}
+              {traceFinding?.summary && (
+                <span className={`ml-1.5 text-xs ${findingClass}`}>
+                  · {traceFinding.summary}
+                </span>
+              )}
+            </span>
+          </span>
+          {durationText && (
+            <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground/60">
+              {durationText}
+            </span>
+          )}
+        </button>
+
+        {compact && expanded && (
+          <div className="ml-5 mt-1 space-y-1.5 rounded-md border bg-muted/20 p-2 text-xs">
+            {Object.keys(recordArgs).length > 0 && (
+              <pre className="max-h-32 overflow-auto rounded bg-background/80 p-1.5 font-mono text-xs whitespace-pre-wrap break-all">
+                {JSON.stringify(recordArgs, null, 2)}
+              </pre>
+            )}
+            {isCompleted && (
+              <pre className="max-h-48 overflow-auto rounded bg-background/80 p-1.5 font-mono text-xs whitespace-pre-wrap break-all">
+                {typeof result === 'string'
+                  ? result
+                  : JSON.stringify(result, null, 2)}
+              </pre>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="my-1.5">
       <div
@@ -172,9 +309,23 @@ export function K8sToolCallCard({
           ) : (
             <Wrench className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="font-mono font-medium text-foreground">
-            {toolName}
-          </span>
+          {mcpTool ? (
+            <>
+              <Badge
+                variant="outline"
+                className="shrink-0 font-mono text-[10px]"
+              >
+                MCP: {mcpTool.server}
+              </Badge>
+              <span className="font-mono font-medium text-foreground">
+                {mcpTool.tool}
+              </span>
+            </>
+          ) : (
+            <span className="font-mono font-medium text-foreground">
+              {toolName}
+            </span>
+          )}
           {targetSummary && (
             <span className="truncate font-mono text-muted-foreground">
               {targetSummary}
@@ -210,20 +361,20 @@ export function K8sToolCallCard({
         <div className="mt-1 space-y-1.5 rounded-md border bg-muted/20 p-2.5 text-xs">
           {Object.keys(recordArgs).length > 0 && (
             <div>
-              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Arguments
               </div>
-              <pre className="max-h-40 overflow-auto rounded bg-background/80 p-2 font-mono text-[11px] whitespace-pre-wrap break-all">
+              <pre className="max-h-40 overflow-auto rounded bg-background/80 p-2 font-mono text-xs whitespace-pre-wrap break-all">
                 {JSON.stringify(recordArgs, null, 2)}
               </pre>
             </div>
           )}
           {isCompleted && (
             <div>
-              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Result
               </div>
-              <pre className="max-h-56 overflow-auto rounded bg-background/80 p-2 font-mono text-[11px] whitespace-pre-wrap break-all">
+              <pre className="max-h-56 overflow-auto rounded bg-background/80 p-2 font-mono text-xs whitespace-pre-wrap break-all">
                 {typeof result === 'string'
                   ? result
                   : JSON.stringify(result, null, 2)}
@@ -266,20 +417,26 @@ export function K8sToolCallCard({
 
           {k8sArtifact?.kind === 'k8s-exec' && k8sArtifact.command && (
             <div className="mt-2 flex items-center gap-1.5 rounded bg-background/80 px-2.5 py-1.5 font-mono text-xs">
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-xs">
                 exec
               </Badge>
               <span className="truncate">{k8sArtifact.command.join(' ')}</span>
             </div>
           )}
 
-          <div className="mt-3 flex items-center gap-2">
+          {mcpTool && Object.keys(recordArgs).length > 0 && (
+            <pre className="mt-2 max-h-32 overflow-auto rounded bg-background/80 p-2 font-mono text-xs whitespace-pre-wrap break-all">
+              {JSON.stringify(recordArgs, null, 2)}
+            </pre>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               className="h-7 gap-1 px-3 text-xs"
-              disabled={mode === 'readonly'}
+              disabled={mode === 'readonly' && !mcpTool}
               title={
-                mode === 'readonly'
+                mode === 'readonly' && !mcpTool
                   ? t(
                       'aiWorkspace.readonlyTooltip',
                       'Read-only diagnostics: mutations and pod exec are disabled'
@@ -291,6 +448,19 @@ export function K8sToolCallCard({
               <CheckCircle2 className="h-3.5 w-3.5" />
               {t('common.actions.confirm', 'Confirm')}
             </Button>
+            {allowAutoApprove && mode !== 'readonly' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-7 gap-1 px-2.5 text-xs"
+                onClick={() => addResult({ action: 'confirm_all' })}
+              >
+                {t(
+                  'aiWorkspace.confirmAllowSession',
+                  'Confirm & allow for session'
+                )}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"

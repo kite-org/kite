@@ -19,7 +19,7 @@ export function PluginIndicator({ pluginId }: { pluginId?: string }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <span
-          className="inline-flex shrink-0 items-center text-muted-foreground"
+          className="inline-flex shrink-0 items-center text-muted-foreground/60"
           role="img"
           aria-label={label}
         >

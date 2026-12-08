@@ -89,7 +89,7 @@ export function HelmReleaseChartSelector({
                   </span>
                   <Badge
                     variant="outline"
-                    className="ml-auto px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
+                    className="ml-auto px-1.5 py-0 text-xs font-normal text-muted-foreground"
                   >
                     {chartOptionSourceLabel(chart)}
                   </Badge>

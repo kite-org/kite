@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import {
+  isValidElement,
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
 import {
   ActionBarPrimitive,
@@ -13,30 +22,61 @@ import {
 import {
   ArrowDown,
   ArrowUp,
+  AtSign,
   Check,
+  ChevronDown,
   ChevronRight,
   Copy,
   FileText,
+  HeartPulse,
+  LayoutGrid,
+  ListChecks,
+  Loader2,
   Paperclip,
   Pencil,
-  Plus,
   RefreshCw,
+  ScanSearch,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Square,
+  TriangleAlert,
   X,
+  Zap,
+  type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { appendCurrentClusterHeader } from '@/lib/current-cluster'
-import { withSubPath } from '@/lib/subpath'
+import { apiClient } from '@/lib/api-client'
+import { cn } from '@/lib/utils'
+import { useCluster } from '@/hooks/use-cluster'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 
 import { useAIWorkspace } from './ai-runtime-provider'
 import {
@@ -46,6 +86,7 @@ import {
 } from './k8s-tool-uis'
 import { K8sToolCallCard } from './tool-call-card'
 import type { AIEffort } from './types'
+import { isXYChartCode, parseXYChart, XYChartBlock } from './xychart-block'
 
 interface SearchResultItem {
   id: string
@@ -54,14 +95,55 @@ interface SearchResultItem {
   resourceType: string
 }
 
-const MarkdownText: TextMessagePartComponent = ({ text }) => {
+function extractTextContent(node: ReactNode): string {
+  if (typeof node === 'string') return node
+  if (typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(extractTextContent).join('')
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return extractTextContent(node.props.children)
+  }
+  return ''
+}
+
+const markdownComponents: Components = {
+  pre({ children, ...props }) {
+    if (
+      isValidElement<{ className?: string; children?: ReactNode }>(children)
+    ) {
+      const code = extractTextContent(children.props.children).trim()
+      if (isXYChartCode(code, children.props.className)) {
+        const parsed = parseXYChart(code)
+        if (parsed) {
+          return <XYChartBlock source={code} parsed={parsed} />
+        }
+      }
+    }
+    return <pre {...props}>{children}</pre>
+  },
+  table({ children, ...props }) {
+    return (
+      <div className="overflow-x-auto">
+        <table {...props}>{children}</table>
+      </div>
+    )
+  },
+}
+
+const MarkdownText: TextMessagePartComponent = memo(function MarkdownText({
+  text,
+}) {
   if (!text) return null
   return (
-    <div className="ai-markdown min-w-0 overflow-x-auto pl-1 text-sm leading-relaxed text-pretty [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+    <div className="ai-markdown min-w-0 text-[0.875rem] leading-relaxed text-pretty">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={markdownComponents}
+      >
+        {text}
+      </ReactMarkdown>
     </div>
   )
-}
+})
 
 const ReasoningBlock: ReasoningMessagePartComponent = ({ text }) => {
   const [open, setOpen] = useState(false)
@@ -70,7 +152,7 @@ const ReasoningBlock: ReasoningMessagePartComponent = ({ text }) => {
     <div className="mb-2">
       <button
         type="button"
-        className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
         onClick={() => setOpen((v) => !v)}
       >
         <ChevronRight
@@ -95,7 +177,7 @@ function createUserMessage(compact: boolean) {
           compact ? '' : 'mx-auto max-w-4xl'
         }`}
       >
-        <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-sm text-primary-foreground whitespace-pre-wrap break-words">
+        <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-[0.875rem] leading-relaxed text-primary-foreground whitespace-pre-wrap break-words">
           <MessagePrimitive.Parts />
         </div>
         <ActionBarPrimitive.Root
@@ -122,7 +204,7 @@ function createEditComposer(compact: boolean) {
         className={`flex w-full px-4 py-2 ${compact ? '' : 'mx-auto max-w-4xl'}`}
       >
         <ComposerPrimitive.Root className="flex w-full flex-col rounded-xl border bg-muted/20 p-2.5">
-          <ComposerPrimitive.Input className="min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-sm focus:outline-none" />
+          <ComposerPrimitive.Input className="min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-[0.875rem] focus:outline-none" />
           <div className="mt-2 flex items-center justify-end gap-2">
             <ComposerPrimitive.Cancel asChild>
               <Button size="sm" variant="ghost" className="h-7 text-xs">
@@ -154,7 +236,7 @@ function createAssistantMessage(compact: boolean) {
             components={{
               Text: MarkdownText,
               Reasoning: ReasoningBlock,
-              ToolGroup: compact ? undefined : K8sToolGroup,
+              ToolGroup: K8sToolGroup,
               tools: {
                 by_name: {
                   get_cluster_overview: (props) => (
@@ -209,17 +291,12 @@ function ResourceMentionPicker({
     const timer = window.setTimeout(async () => {
       setLoading(true)
       try {
-        const headers: Record<string, string> = {}
-        appendCurrentClusterHeader(headers)
-        const res = await fetch(
-          withSubPath(
-            `/api/v1/search?q=${encodeURIComponent(trimmed || 'a')}&limit=12`
-          ),
-          { credentials: 'include', headers }
+        const data = await apiClient.get<{ results?: SearchResultItem[] }>(
+          `/search?q=${encodeURIComponent(trimmed || 'a')}&limit=12`
         )
-        if (!res.ok) return
-        const data = await res.json()
         setResults(Array.isArray(data.results) ? data.results : [])
+      } catch {
+        setResults([])
       } finally {
         setLoading(false)
       }
@@ -229,17 +306,27 @@ function ResourceMentionPicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-          title={t('aiWorkspace.mentionResource', 'Attach Kubernetes resource')}
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={t(
+                'aiWorkspace.mentionResource',
+                'Mention resource (@)'
+              )}
+            >
+              <AtSign className="size-4" />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>
+          {t('aiWorkspace.mentionResource', 'Mention resource (@)')}
+        </TooltipContent>
+      </Tooltip>
       <PopoverContent align="start" className="w-72 p-2">
         <input
           type="text"
@@ -278,7 +365,7 @@ function ResourceMentionPicker({
                   }}
                 >
                   <span className="truncate font-mono">{item.name}</span>
-                  <span className="ml-2 shrink-0 text-[10px] text-muted-foreground">
+                  <span className="ml-2 shrink-0 text-xs text-muted-foreground">
                     {item.resourceType}
                     {item.namespace ? ` · ${item.namespace}` : ''}
                   </span>
@@ -311,12 +398,13 @@ function ModelPicker() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-7 max-w-[200px] items-center rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted"
           title={activeModel}
         >
           <span className="truncate">
             {activeModel || t('aiWorkspace.selectModel', 'Model')}
           </span>
+          <ChevronDown className="size-3 shrink-0 opacity-60" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-2">
@@ -356,7 +444,7 @@ function ModelPicker() {
                   <span className="truncate font-mono">{modelId}</span>
                   <span className="flex shrink-0 items-center gap-1">
                     {isDefault && (
-                      <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                      <span className="rounded bg-muted px-1 text-xs text-muted-foreground">
                         {t('aiWorkspace.effortDefault', 'Default')}
                       </span>
                     )}
@@ -371,6 +459,159 @@ function ModelPicker() {
         </div>
       </PopoverContent>
     </Popover>
+  )
+}
+
+function ModePicker() {
+  const { t } = useTranslation()
+  const { mode, allowAutoApprove, setMode } = useAIWorkspace()
+  const [confirmAutoOpen, setConfirmAutoOpen] = useState(false)
+  const options = [
+    {
+      value: 'readonly' as const,
+      icon: ShieldCheck,
+      label: t('aiWorkspace.modeReadonly', 'Read-only'),
+      description: t(
+        'aiWorkspace.readonlyTooltip',
+        'Read-only diagnostics: mutations and pod exec are disabled'
+      ),
+    },
+    {
+      value: 'readwrite' as const,
+      icon: Zap,
+      label: t('aiWorkspace.modeOperate', 'Operate'),
+      description: t(
+        'aiWorkspace.readwriteTooltip',
+        'Operate mode: mutations allowed with explicit YAML diff approval'
+      ),
+    },
+    ...(allowAutoApprove
+      ? [
+          {
+            value: 'auto' as const,
+            icon: ShieldAlert,
+            label: t('aiWorkspace.modeAuto', 'Auto-approve'),
+            description: t(
+              'aiWorkspace.autoTooltip',
+              'Auto-approve for this session: runs mutations without confirmation (RBAC still enforced)'
+            ),
+          },
+        ]
+      : []),
+  ]
+  const current = options.find((opt) => opt.value === mode) ?? options[0]
+  const CurrentIcon = current.icon
+
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              {/* Narrow composer: tinted icon pill; wide: plain icon + label. */}
+              <button
+                type="button"
+                aria-label={current.label}
+                className={cn(
+                  'inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs whitespace-nowrap transition-colors @lg/composer:gap-1 @lg/composer:rounded-md @lg/composer:px-1.5',
+                  mode === 'auto'
+                    ? 'bg-orange-500/15 text-orange-600 hover:bg-orange-500/20 dark:text-orange-400'
+                    : mode === 'readonly'
+                      ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400 @lg/composer:bg-transparent @lg/composer:text-muted-foreground @lg/composer:hover:bg-muted @lg/composer:hover:text-foreground @lg/composer:data-[state=open]:bg-muted'
+                      : 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 dark:text-amber-400 @lg/composer:bg-transparent @lg/composer:text-muted-foreground @lg/composer:hover:bg-muted @lg/composer:hover:text-foreground @lg/composer:data-[state=open]:bg-muted'
+                )}
+              >
+                <CurrentIcon
+                  className={
+                    mode === 'auto'
+                      ? 'size-3.5 text-orange-600 dark:text-orange-400'
+                      : mode === 'readonly'
+                        ? 'size-3.5 text-emerald-600 dark:text-emerald-400'
+                        : 'size-3.5 text-amber-600 dark:text-amber-400'
+                  }
+                />
+                <span className="hidden @lg/composer:inline">
+                  {current.label}
+                </span>
+                <ChevronDown className="size-3 opacity-70" />
+              </button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{current.description}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="start" className="w-72">
+          {options.map((opt) => {
+            const Icon = opt.icon
+            return (
+              <DropdownMenuItem
+                key={opt.value}
+                onSelect={() => {
+                  if (opt.value === 'auto' && mode !== 'auto') {
+                    setConfirmAutoOpen(true)
+                    return
+                  }
+                  setMode(opt.value)
+                }}
+                className="items-start gap-2"
+              >
+                <Icon className="mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{opt.label}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {opt.description}
+                  </div>
+                </div>
+                {mode === opt.value ? (
+                  <Check className="mt-0.5 text-primary" />
+                ) : null}
+              </DropdownMenuItem>
+            )
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={confirmAutoOpen} onOpenChange={setConfirmAutoOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-orange-500" />
+              {t(
+                'aiWorkspace.autoConfirmDialog.title',
+                'Enable Auto-approve for this session?'
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              {t(
+                'aiWorkspace.autoConfirmDialog.description',
+                'In Auto-approve mode, Kite AI will execute mutations (including resource deletions, pod exec, and external MCP write tools) without asking for confirmation. Your Kubernetes RBAC permissions and audit logs remain enforced, and new threads will reset to Operate mode.'
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmAutoOpen(false)}
+            >
+              {t('common.actions.cancel', 'Cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setMode('auto')
+                setConfirmAutoOpen(false)
+              }}
+            >
+              {t(
+                'aiWorkspace.autoConfirmDialog.confirm',
+                'Enable Auto-approve'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
@@ -394,10 +635,11 @@ function EffortPicker() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-7 items-center rounded-md px-1.5 text-xs text-muted-foreground/80 transition-colors hover:bg-muted/70 hover:text-foreground"
+          className="hidden h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted @lg/composer:inline-flex"
           title={t('aiWorkspace.effort', 'Effort')}
         >
           <span>{currentLabel}</span>
+          <ChevronDown className="size-3 shrink-0 opacity-60" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-32 p-1">
@@ -426,7 +668,7 @@ function ComposerAttachmentItem() {
   return (
     <AttachmentPrimitive.Root className="flex items-center gap-1.5 rounded-md border bg-muted/50 px-2 py-1 text-xs">
       <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      <span className="max-w-[160px] truncate font-mono text-[11px]">
+      <span className="max-w-[160px] truncate font-mono text-xs">
         <AttachmentPrimitive.Name />
       </span>
       <AttachmentPrimitive.Remove asChild>
@@ -441,16 +683,137 @@ function ComposerAttachmentItem() {
   )
 }
 
+interface ActiveMention {
+  start: number
+  end: number
+  query: string
+}
+
+function findActiveMention(text: string, cursor: number): ActiveMention | null {
+  if (cursor < 0 || cursor > text.length) return null
+  const before = text.slice(0, cursor)
+  const match = before.match(/(?:^|\s)@([^\s@]*)$/)
+  if (!match) return null
+  const query = match[1]
+  const start = cursor - query.length - 1
+  return { start, end: cursor, query }
+}
+
+function formatResourceMention(item: SearchResultItem): string {
+  return item.namespace
+    ? `@${item.resourceType}/${item.namespace}/${item.name}`
+    : `@${item.resourceType}/${item.name}`
+}
+
 function WorkspaceComposer({ compact }: { compact: boolean }) {
   const { t } = useTranslation()
-  const { mode, setMode, isRunning } = useAIWorkspace()
+  const { isRunning } = useAIWorkspace()
   const aui = useAui()
+  const inputRef = useRef<HTMLTextAreaElement | null>(null)
+  const [mention, setMention] = useState<ActiveMention | null>(null)
+  const [mentionResults, setMentionResults] = useState<SearchResultItem[]>([])
+  const [mentionLoading, setMentionLoading] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const searchSeqRef = useRef(0)
+
+  const syncMentionFromInput = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) {
+      setMention(null)
+      return
+    }
+    const cursor = el.selectionStart ?? el.value.length
+    setMention(findActiveMention(el.value, cursor))
+  }, [])
+
+  useEffect(() => {
+    if (!mention) {
+      setMentionResults([])
+      setMentionLoading(false)
+      return
+    }
+    const seq = ++searchSeqRef.current
+    const trimmed = mention.query.trim()
+    const timer = window.setTimeout(async () => {
+      setMentionLoading(true)
+      try {
+        const data = await apiClient.get<{ results?: SearchResultItem[] }>(
+          `/search?q=${encodeURIComponent(trimmed || 'a')}&limit=10`
+        )
+        if (searchSeqRef.current !== seq) return
+        setMentionResults(Array.isArray(data.results) ? data.results : [])
+        setActiveIndex(0)
+      } catch {
+        if (searchSeqRef.current === seq) {
+          setMentionResults([])
+        }
+      } finally {
+        if (searchSeqRef.current === seq) {
+          setMentionLoading(false)
+        }
+      }
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [mention])
+
+  const handleSelectMention = useCallback(
+    (item: SearchResultItem) => {
+      if (!mention) return
+      const refText = `${formatResourceMention(item)} `
+      const current = aui.composer().getState().text
+      const next =
+        current.slice(0, mention.start) + refText + current.slice(mention.end)
+      const nextCursor = mention.start + refText.length
+      aui.composer().setText(next)
+      setMention(null)
+      window.requestAnimationFrame(() => {
+        const el = inputRef.current
+        if (el) {
+          el.focus()
+          el.setSelectionRange(nextCursor, nextCursor)
+        }
+      })
+    },
+    [aui, mention]
+  )
+
+  const handleInputKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (!mention || e.nativeEvent.isComposing) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setMention(null)
+        return
+      }
+      if (mentionResults.length === 0) return
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setActiveIndex((prev) => (prev + 1) % mentionResults.length)
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setActiveIndex(
+          (prev) => (prev - 1 + mentionResults.length) % mentionResults.length
+        )
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault()
+        e.stopPropagation()
+        const target = mentionResults[activeIndex] ?? mentionResults[0]
+        if (target) {
+          handleSelectMention(target)
+        }
+      }
+    },
+    [activeIndex, handleSelectMention, mention, mentionResults]
+  )
 
   const handleInsertMention = useCallback(
-    (mention: string) => {
+    (mentionText: string) => {
       const current = aui.composer().getState().text
-      const next = current.trim() ? `${current} ${mention} ` : `${mention} `
+      const next = current.trim()
+        ? `${current} ${mentionText} `
+        : `${mentionText} `
       aui.composer().setText(next)
+      inputRef.current?.focus()
     },
     [aui]
   )
@@ -460,85 +823,119 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
       className={`shrink-0 bg-background ${compact ? 'border-t p-2.5' : 'px-4 pb-4 pt-2'}`}
     >
       <ComposerPrimitive.Root
-        className={`flex w-full flex-col rounded-2xl border bg-background shadow-xs focus-within:border-ring/60 focus-within:ring-1 focus-within:ring-ring/30 ${
+        className={`@container/composer relative flex w-full flex-col rounded-2xl border bg-background shadow-xs focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 ${
           compact ? '' : 'mx-auto max-w-4xl'
         }`}
       >
+        {mention && (
+          <div className="absolute right-0 bottom-full left-0 z-40 mb-1.5 max-w-sm overflow-hidden rounded-xl border bg-popover p-1.5 shadow-lg">
+            <div className="max-h-56 overflow-y-auto">
+              {mentionLoading && mentionResults.length === 0 ? (
+                <div className="py-3 text-center text-xs text-muted-foreground">
+                  {t('common.loading', 'Loading...')}
+                </div>
+              ) : mentionResults.length === 0 ? (
+                <div className="py-3 text-center text-xs text-muted-foreground">
+                  {t(
+                    'aiWorkspace.noMatchingResources',
+                    'No matching resources'
+                  )}
+                </div>
+              ) : (
+                mentionResults.map((item, idx) => (
+                  <button
+                    key={`${item.resourceType}-${item.namespace || ''}-${item.name}`}
+                    type="button"
+                    className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                      idx === activeIndex
+                        ? 'bg-accent text-accent-foreground'
+                        : 'hover:bg-muted'
+                    }`}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      handleSelectMention(item)
+                    }}
+                  >
+                    <span className="truncate font-mono">{item.name}</span>
+                    <span className="ml-2 shrink-0 text-xs text-muted-foreground">
+                      {item.resourceType}
+                      {item.namespace ? ` · ${item.namespace}` : ''}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap gap-1.5 px-3.5 pt-2 empty:hidden">
           <ComposerPrimitive.Attachments
             components={{ Attachment: ComposerAttachmentItem }}
           />
         </div>
         <ComposerPrimitive.Input
+          ref={inputRef}
           rows={compact ? 1 : 2}
           autoFocus
+          onChange={(e) => syncMentionFromInput(e.currentTarget)}
+          onClick={(e) => syncMentionFromInput(e.currentTarget)}
+          onKeyUp={(e) => {
+            if (
+              e.key === 'ArrowLeft' ||
+              e.key === 'ArrowRight' ||
+              e.key === 'Home' ||
+              e.key === 'End'
+            ) {
+              syncMentionFromInput(e.currentTarget)
+            }
+          }}
+          onKeyDown={handleInputKeyDown}
+          onBlur={() => setMention(null)}
           placeholder={t(
             'aiWorkspace.composerPlaceholder',
-            'Ask Kite AI to diagnose pods, inspect logs, query metrics, or draft YAML changes...'
+            'Ask anything... Type @ to mention a resource'
           )}
-          className={`max-h-48 w-full resize-none bg-transparent px-4 pt-2.5 pb-1.5 text-sm placeholder:text-muted-foreground/70 focus:outline-none ${
+          className={`max-h-48 w-full resize-none bg-transparent px-4 pt-2.5 pb-1.5 text-[0.875rem] placeholder:text-muted-foreground/70 focus:outline-none ${
             compact ? 'min-h-[40px]' : 'min-h-[52px]'
           }`}
         />
 
         <div className="flex items-center justify-between gap-2 px-3 pb-2">
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <ResourceMentionPicker onInsert={handleInsertMention} />
 
-            <ComposerPrimitive.AddAttachment asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                title={t(
-                  'aiWorkspace.attachFile',
-                  'Attach YAML, log, or text file'
-                )}
-              >
-                <Paperclip className="h-3.5 w-3.5" />
-              </Button>
-            </ComposerPrimitive.AddAttachment>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <ComposerPrimitive.AddAttachment asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                    aria-label={t('aiWorkspace.attachFile', 'Attach file')}
+                  >
+                    <Paperclip className="size-3.5" />
+                  </Button>
+                </ComposerPrimitive.AddAttachment>
+              </TooltipTrigger>
+              <TooltipContent>
+                {t('aiWorkspace.attachFile', 'Attach file')}
+              </TooltipContent>
+            </Tooltip>
 
-            <button
-              type="button"
-              onClick={() =>
-                setMode(mode === 'readonly' ? 'readwrite' : 'readonly')
-              }
-              className={`inline-flex h-7 items-center rounded-md px-2 text-xs font-medium transition-colors hover:bg-muted/70 ${
-                mode === 'readonly'
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-amber-800/85 dark:text-amber-300/90'
-              }`}
-              title={
-                mode === 'readonly'
-                  ? t(
-                      'aiWorkspace.readonlyTooltip',
-                      'Read-only diagnostics: mutations and pod exec are disabled'
-                    )
-                  : t(
-                      'aiWorkspace.readwriteTooltip',
-                      'Operate mode: mutations allowed with explicit YAML diff approval'
-                    )
-              }
-            >
-              {mode === 'readonly'
-                ? t('aiWorkspace.modeReadonly', 'Read-only')
-                : t('aiWorkspace.modeOperate', 'Operate')}
-            </button>
+            <ModePicker />
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             <ModelPicker />
             <EffortPicker />
             {isRunning ? (
               <ComposerPrimitive.Cancel asChild>
                 <Button
                   size="icon"
-                  variant="destructive"
-                  className="ml-1 h-7 w-7 rounded-full"
+                  className="ml-1 h-7 w-7 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                 >
-                  <Square className="h-3 w-3 fill-current" />
+                  <Square className="size-2.5 fill-current" />
                 </Button>
               </ComposerPrimitive.Cancel>
             ) : (
@@ -558,30 +955,60 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
 function EmptyState({ compact }: { compact: boolean }) {
   const { t } = useTranslation()
   const { pageContext } = useAIChatContext()
+  const { isLoadingThread } = useAIWorkspace()
+  const { currentCluster } = useCluster()
 
-  const suggestions =
+  if (isLoadingThread) {
+    return (
+      <div className="my-auto flex w-full items-center justify-center py-12 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
+    )
+  }
+
+  const resourceParams = {
+    resourceKind: pageContext.resourceKind,
+    resourceName: pageContext.resourceName,
+    namespace: pageContext.namespace || 'default',
+  }
+  const suggestions: { key: string; icon: LucideIcon; prompt: string }[] =
     pageContext.resourceKind && pageContext.resourceName
       ? [
-          t('aiChat.suggestedPrompts.detail.summary', {
-            resourceKind: pageContext.resourceKind,
-            resourceName: pageContext.resourceName,
-            namespace: pageContext.namespace || 'default',
-          }),
-          t('aiChat.suggestedPrompts.detail.anomaly', {
-            resourceKind: pageContext.resourceKind,
-            resourceName: pageContext.resourceName,
-            namespace: pageContext.namespace || 'default',
-          }),
-          t('aiChat.suggestedPrompts.detail.nextSteps', {
-            resourceKind: pageContext.resourceKind,
-            resourceName: pageContext.resourceName,
-            namespace: pageContext.namespace || 'default',
-          }),
+          {
+            key: 'summary',
+            icon: FileText,
+            prompt: t('aiChat.suggestedPrompts.detail.summary', resourceParams),
+          },
+          {
+            key: 'anomaly',
+            icon: ScanSearch,
+            prompt: t('aiChat.suggestedPrompts.detail.anomaly', resourceParams),
+          },
+          {
+            key: 'nextSteps',
+            icon: ListChecks,
+            prompt: t(
+              'aiChat.suggestedPrompts.detail.nextSteps',
+              resourceParams
+            ),
+          },
         ]
       : [
-          t('aiChat.suggestedPrompts.overview.clusterHealth'),
-          t('aiChat.suggestedPrompts.overview.errorPods'),
-          t('aiChat.suggestedPrompts.overview.namespaceSummary'),
+          {
+            key: 'clusterHealth',
+            icon: HeartPulse,
+            prompt: t('aiChat.suggestedPrompts.overview.clusterHealth'),
+          },
+          {
+            key: 'errorPods',
+            icon: TriangleAlert,
+            prompt: t('aiChat.suggestedPrompts.overview.errorPods'),
+          },
+          {
+            key: 'namespaceSummary',
+            icon: LayoutGrid,
+            prompt: t('aiChat.suggestedPrompts.overview.namespaceSummary'),
+          },
         ]
 
   return (
@@ -594,14 +1021,23 @@ function EmptyState({ compact }: { compact: boolean }) {
         <Sparkles className="h-5 w-5 text-primary" />
       </div>
       <h2 className="text-base font-semibold text-foreground">Kite AI</h2>
+      {currentCluster ? (
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t('aiWorkspace.emptyContext', { cluster: currentCluster })}
+        </p>
+      ) : null}
       <div className="mt-5 grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
-        {suggestions.map((prompt) => (
-          <ThreadPrimitive.Suggestion key={prompt} prompt={prompt} send asChild>
+        {suggestions.map(({ key, icon: Icon, prompt }) => (
+          <ThreadPrimitive.Suggestion key={key} prompt={prompt} send asChild>
             <button
               type="button"
-              className="flex flex-col justify-between rounded-lg border bg-card p-3 text-left text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted/40 hover:text-foreground"
+              className="group flex flex-col gap-1.5 rounded-lg border bg-card p-3 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm"
             >
-              <span>{prompt}</span>
+              <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+                {t(`aiChat.suggestedPrompts.titles.${key}`)}
+              </span>
+              <span className="text-xs text-muted-foreground">{prompt}</span>
             </button>
           </ThreadPrimitive.Suggestion>
         ))}

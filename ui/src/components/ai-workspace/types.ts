@@ -1,4 +1,4 @@
-export type AIMode = 'readonly' | 'readwrite'
+export type AIMode = 'readonly' | 'readwrite' | 'auto'
 export type AIEffort = '' | 'low' | 'medium' | 'high'
 
 export interface PageContext {
@@ -8,8 +8,10 @@ export interface PageContext {
   resourceKind: string
 }
 
+export type DiagnosticSeverity = 'ok' | 'warning' | 'error'
+
 export interface K8sToolArtifact {
-  kind: 'k8s-diff' | 'k8s-exec'
+  kind: 'k8s-diff' | 'k8s-exec' | 'k8s-trace'
   operation?: string
   resourceKind?: string
   resourceName?: string
@@ -19,6 +21,9 @@ export interface K8sToolArtifact {
   dryRunError?: string
   command?: string[]
   container?: string
+  summary?: string
+  severity?: DiagnosticSeverity
+  durationMs?: number
 }
 
 export interface ChatInputOption {

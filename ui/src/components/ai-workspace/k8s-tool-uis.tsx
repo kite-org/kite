@@ -1,17 +1,15 @@
 import { useMemo, useState, type PropsWithChildren } from 'react'
 import { useAuiState, type ToolCallMessagePartProps } from '@assistant-ui/react'
 import {
-  Activity,
+  AlertTriangle,
   Box,
-  CheckCircle2,
+  Check,
   ChevronRight,
   Layers,
   Loader2,
   Network,
-  PanelRightOpen,
   Server,
-  Wrench,
-  XCircle,
+  X,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -23,8 +21,12 @@ import {
   YAxis,
 } from 'recharts'
 
-import { useAIWorkspace } from './ai-runtime-provider'
+import {
+  isReadOnlyDiagnosticTool,
+  resolveDiagnosticFinding,
+} from './diagnostic-trace'
 import { K8sToolCallCard } from './tool-call-card'
+import type { K8sToolArtifact } from './types'
 
 interface OverviewMetrics {
   nodes?: string
@@ -45,8 +47,7 @@ function parseClusterOverview(text: string): OverviewMetrics | null {
 export function ClusterOverviewToolUI(
   props: ToolCallMessagePartProps & { compact?: boolean }
 ) {
-  const { toolCallId, toolName, args, result, isError, compact } = props
-  const { setInspectedTool, setInspectorOpen } = useAIWorkspace()
+  const { result, isError, compact } = props
 
   const metrics = useMemo(
     () =>
@@ -68,38 +69,17 @@ export function ClusterOverviewToolUI(
   ].filter((item) => item.value)
 
   return (
-    <div className="my-2 rounded-lg border bg-card/60 p-3">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-          <span className="font-mono">{toolName}</span>
-        </div>
-        <button
-          type="button"
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          onClick={() => {
-            setInspectedTool({
-              toolCallId,
-              toolName,
-              args: (args || {}) as Record<string, unknown>,
-              result,
-              isError,
-            })
-            setInspectorOpen(true)
-          }}
-        >
-          <PanelRightOpen className="h-3.5 w-3.5" />
-        </button>
-      </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="my-0.5">
+      <K8sToolCallCard {...props} />
+      <div className="ml-5 mt-1.5 mb-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {items.map((item) => {
           const Icon = item.icon
           return (
             <div
               key={item.label}
-              className="rounded-md border bg-background px-2.5 py-2"
+              className="rounded-md border border-border/70 bg-card/50 px-2.5 py-2"
             >
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Icon className="h-3 w-3" />
                 <span>{item.label}</span>
               </div>
@@ -144,10 +124,7 @@ function parsePrometheusSamples(text: string): PromPoint[] {
 export function PrometheusToolUI(
   props: ToolCallMessagePartProps & { compact?: boolean }
 ) {
-  const { toolCallId, toolName, args, result, isError, compact } = props
-  const { setInspectedTool, setInspectorOpen } = useAIWorkspace()
-  const recordArgs = (args || {}) as Record<string, unknown>
-  const query = typeof recordArgs.query === 'string' ? recordArgs.query : ''
+  const { result, isError, compact } = props
 
   const samples = useMemo(
     () =>
@@ -162,67 +139,45 @@ export function PrometheusToolUI(
   }
 
   return (
-    <div className="my-2 rounded-lg border bg-card/60 p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs">
-          <Activity className="h-3.5 w-3.5 shrink-0 text-primary" />
-          <span
-            className="truncate font-mono text-muted-foreground"
-            title={query}
-          >
-            {query}
-          </span>
+    <div className="my-0.5">
+      <K8sToolCallCard {...props} />
+      <div className="ml-5 mt-1.5 mb-2 rounded-md border border-border/70 bg-card/50 p-2.5">
+        <div className="h-40 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={samples}
+              margin={{ top: 4, right: 8, left: 0, bottom: 16 }}
+            >
+              <XAxis
+                dataKey="name"
+                tick={{ fontSize: 12 }}
+                interval={0}
+                angle={-15}
+                textAnchor="end"
+                height={36}
+              />
+              <YAxis tick={{ fontSize: 12 }} width={42} />
+              <Tooltip
+                contentStyle={{
+                  fontSize: 12,
+                  borderRadius: 8,
+                }}
+              />
+              <Bar
+                dataKey="value"
+                fill="var(--primary)"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={36}
+              />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
-        <button
-          type="button"
-          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          onClick={() => {
-            setInspectedTool({
-              toolCallId,
-              toolName,
-              args: recordArgs,
-              result,
-              isError,
-            })
-            setInspectorOpen(true)
-          }}
-        >
-          <PanelRightOpen className="h-3.5 w-3.5" />
-        </button>
-      </div>
-      <div className="h-44 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={samples}
-            margin={{ top: 4, right: 8, left: 0, bottom: 16 }}
-          >
-            <XAxis
-              dataKey="name"
-              tick={{ fontSize: 10 }}
-              interval={0}
-              angle={-15}
-              textAnchor="end"
-              height={36}
-            />
-            <YAxis tick={{ fontSize: 10 }} width={42} />
-            <Tooltip
-              contentStyle={{
-                fontSize: 11,
-                borderRadius: 8,
-              }}
-            />
-            <Bar
-              dataKey="value"
-              fill="var(--primary)"
-              radius={[4, 4, 0, 0]}
-              maxBarSize={36}
-            />
-          </BarChart>
-        </ResponsiveContainer>
       </div>
     </div>
   )
 }
+
+const AUTO_EXPAND_STEP_LIMIT = 4
 
 export function K8sToolGroup({
   startIndex,
@@ -237,63 +192,115 @@ export function K8sToolGroup({
     [endIndex, parts, startIndex]
   )
 
-  const hasInteractiveOrVisual = groupParts.some((part) => {
-    if (part.type !== 'tool-call') return false
-    if (part.interrupt) return true
-    if (
-      part.toolName === 'get_cluster_overview' ||
-      part.toolName === 'query_prometheus'
-    ) {
-      return true
-    }
-    return false
-  })
-  const isAnyRunning = groupParts.some(
-    (part) => part.type === 'tool-call' && part.result === undefined
-  )
-  const hasError = groupParts.some(
-    (part) => part.type === 'tool-call' && part.isError
+  const allReadOnlyTrace = groupParts.every(
+    (part) =>
+      part.type === 'tool-call' &&
+      !part.interrupt &&
+      isReadOnlyDiagnosticTool(part.toolName)
   )
 
-  const [expanded, setExpanded] = useState(false)
+  const { isAnyRunning, completedCount, warningCount, errorCount } =
+    useMemo(() => {
+      let running = false
+      let completed = 0
+      let warnings = 0
+      let errors = 0
+      for (const part of groupParts) {
+        if (part.type !== 'tool-call') continue
+        if (part.result === undefined) {
+          running = true
+          continue
+        }
+        completed++
+        const finding = resolveDiagnosticFinding(
+          part.toolName,
+          part.result,
+          part.isError,
+          part.artifact as K8sToolArtifact | undefined
+        )
+        if (part.isError || finding?.severity === 'error') {
+          errors++
+        } else if (finding?.severity === 'warning') {
+          warnings++
+        }
+      }
+      return {
+        isAnyRunning: running,
+        completedCount: completed,
+        warningCount: warnings,
+        errorCount: errors,
+      }
+    }, [groupParts])
 
-  if (count <= 1 || hasInteractiveOrVisual) {
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null)
+
+  if (!allReadOnlyTrace) {
     return <>{children}</>
   }
 
+  if (count <= 1) {
+    return <div className="my-1">{children}</div>
+  }
+
+  const isExpanded =
+    isAnyRunning ||
+    (userExpanded !== null ? userExpanded : count <= AUTO_EXPAND_STEP_LIMIT)
+
   return (
-    <div className="my-1.5 rounded-lg border border-border/70 bg-muted/20">
+    <div className="my-1.5">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-        onClick={() => setExpanded((v) => !v)}
+        className="group/header flex items-center gap-1.5 rounded-md px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+        onClick={() => setUserExpanded(!isExpanded)}
       >
-        <div className="flex items-center gap-2">
-          {isAnyRunning ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-          ) : hasError ? (
-            <XCircle className="h-3.5 w-3.5 text-destructive" />
-          ) : (
-            <Wrench className="h-3.5 w-3.5 text-emerald-500" />
-          )}
-          <span className="font-medium">
-            {isAnyRunning
-              ? t('aiWorkspace.runningSteps', {
-                  count,
-                  defaultValue: `Running ${count} diagnostic steps...`,
-                })
-              : t('aiWorkspace.completedSteps', {
-                  count,
-                  defaultValue: `Completed ${count} diagnostic steps`,
-                })}
+        {isAnyRunning ? (
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
+        ) : errorCount > 0 ? (
+          <X className="h-3.5 w-3.5 shrink-0 text-destructive" />
+        ) : warningCount > 0 ? (
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+        ) : (
+          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+        )}
+        <span className="font-medium">
+          {isAnyRunning
+            ? t('aiWorkspace.trace.runningSummary', {
+                completed: completedCount,
+                total: count,
+                defaultValue: `Investigating (${completedCount}/${count})…`,
+              })
+            : t('aiWorkspace.trace.completedSummary', {
+                count,
+                defaultValue: `Checked ${count} steps`,
+              })}
+        </span>
+        {!isAnyRunning && warningCount > 0 && (
+          <span className="text-xs text-amber-600 dark:text-amber-400">
+            ·{' '}
+            {t('aiWorkspace.trace.signalsFound', {
+              count: warningCount,
+              defaultValue: `${warningCount} warning(s)`,
+            })}
           </span>
-        </div>
+        )}
+        {!isAnyRunning && errorCount > 0 && (
+          <span className="text-xs text-destructive">
+            ·{' '}
+            {t('aiWorkspace.trace.errorsFound', {
+              count: errorCount,
+              defaultValue: `${errorCount} failed`,
+            })}
+          </span>
+        )}
         <ChevronRight
-          className={`h-3.5 w-3.5 transition-transform ${expanded || isAnyRunning ? 'rotate-90' : ''}`}
+          className={`h-3 w-3 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
         />
       </button>
-      {(expanded || isAnyRunning) && (
-        <div className="border-t px-2.5 py-1.5">{children}</div>
+
+      {isExpanded && (
+        <div className="ml-2 mt-1 border-l border-border/70 pl-2.5">
+          {children}
+        </div>
       )}
     </div>
   )

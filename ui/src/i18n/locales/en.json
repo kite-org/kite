@@ -30,6 +30,9 @@
       "jumpToBottom": "Jump to bottom",
       "moveDown": "Move down",
       "moveUp": "Move up",
+      "showLess": "Show less",
+      "showMoreCount": "+{{count}} more",
+      "moreActions": "More actions",
       "newChat": "New Chat",
       "patch": "Patch",
       "refresh": "Refresh",
@@ -291,6 +294,7 @@
       "jobs": "Jobs",
       "logs": "Logs",
       "monitor": "Monitor",
+      "more": "More",
       "overview": "Overview",
       "pods": "Pods",
       "related": "Related",
@@ -385,7 +389,6 @@
   },
   "nav": {
     "overview": "Overview",
-    "aiWorkspace": "AI Workspace",
     "pods": "Pods",
     "deployments": "Deployments",
     "statefulsets": "StatefulSets",
@@ -1190,36 +1193,112 @@
     "form": {
       "provider": "Provider"
     },
+    "floatingChat": {
+      "title": "Show Floating AI Button",
+      "description": "Show the quick-access AI button in the bottom-right corner. You can still open AI from the sidebar when hidden."
+    },
+    "autoApprove": {
+      "title": "Allow Auto-approve Mode",
+      "description": "Allow users to switch a chat session to Auto-approve mode to run mutations without per-action confirmation. When disabled, this mode is hidden and blocked."
+    },
     "messages": {
       "updated": "AI settings updated"
+    },
+    "mcp": {
+      "title": "Remote MCP Servers",
+      "description": "Connect external tools (observability, CI/CD, ticketing, internal platforms) to Kite AI over Streamable HTTP or SSE.",
+      "addServer": "Add Server",
+      "empty": "No remote MCP servers configured yet.",
+      "headersConfigured": "{{count}} header(s)",
+      "disabledToolsCount": "{{count}} disabled",
+      "policy": {
+        "nonReadOnly": "Confirm writes",
+        "always": "Always confirm",
+        "never": "Auto-run"
+      },
+      "dialog": {
+        "addTitle": "Add MCP Server",
+        "editTitle": "Edit MCP Server",
+        "description": "Configure a remote MCP server endpoint. Tools from enabled servers are exposed to Kite AI."
+      },
+      "form": {
+        "name": "Server Name",
+        "nameHint": "Lowercase letters, digits, - or _ (used as tool prefix).",
+        "transport": "Transport",
+        "url": "Server URL",
+        "confirmationPolicy": "Confirmation Policy",
+        "timeout": "Timeout (seconds)",
+        "description": "Description",
+        "descriptionPlaceholder": "Optional note about what this server provides",
+        "headers": "HTTP Headers",
+        "headersHint": "Optional headers (e.g. Authorization: Bearer ...). Stored encrypted.",
+        "headersExistingHint": "Configured: {{keys}}. Leave empty to keep existing headers, or add new entries to replace them.",
+        "addHeader": "Add Header",
+        "clearHeaders": "Clear existing headers on save"
+      },
+      "tools": {
+        "title": "Connection & Tool Discovery",
+        "description": "Test the connection and choose which tools to expose to Kite AI.",
+        "testButton": "Test Connection",
+        "empty": "Connected, but this server exposes no tools.",
+        "readOnly": "Read-Only"
+      },
+      "messages": {
+        "created": "MCP server added",
+        "updated": "MCP server updated",
+        "deleted": "MCP server deleted",
+        "testSuccess": "Connected successfully ({{count}} tools discovered)"
+      },
+      "deleteDialog": {
+        "title": "Delete MCP Server",
+        "description": "Are you sure you want to delete MCP server \"{{name}}\"? Its tools will no longer be available to Kite AI."
+      },
+      "presets": {
+        "title": "Quick Presets",
+        "noAuth": "No auth",
+        "deepwikiDesc": "Public GitHub repository docs & architecture",
+        "context7Desc": "Up-to-date library & framework documentation",
+        "githubDesc": "Issues, PRs, and code (requires Bearer token)",
+        "grafanaDesc": "Dashboards, alerts, and logs (self-hosted URL)"
+      }
     }
   },
   "aiWorkspace": {
-    "title": "AI Workspace",
+    "title": "AI",
     "newThread": "New",
-    "openWorkspace": "Open full AI Workspace",
+    "openWorkspace": "Open full view",
     "toggleSidebar": "Toggle threads",
-    "inspectorTitle": "K8s Inspector",
     "emptyThreads": "No investigations yet. Start a new thread to diagnose your cluster.",
-    "welcomeTitle": "Kite AI Workspace",
+    "welcomeTitle": "Kite AI",
     "welcomeSubtitle": "Investigate failing pods, inspect cluster events and metrics, and review YAML diffs before applying changes.",
-    "composerPlaceholder": "Ask Kite AI to diagnose pods, inspect logs, query metrics, or draft YAML changes...",
+    "composerPlaceholder": "Ask anything... Type @ to mention a resource",
     "modeReadonly": "Read-only",
     "modeOperate": "Operate",
+    "modeAuto": "Auto-approve",
     "readonlyTooltip": "Read-only diagnostics: mutations and pod exec are disabled",
     "readwriteTooltip": "Operate mode: mutations allowed with explicit YAML diff approval",
-    "mentionResource": "Attach Kubernetes resource",
+    "autoTooltip": "Auto-approve for this session: runs mutations without confirmation (RBAC still enforced)",
+    "autoConfirmDialog": {
+      "title": "Enable Auto-approve for this session?",
+      "description": "In Auto-approve mode, Kite AI will execute mutations (including resource deletions, pod exec, and external MCP write tools) without asking for confirmation. Your Kubernetes RBAC permissions and audit logs remain enforced, and new threads will reset to Operate mode.",
+      "confirm": "Enable Auto-approve"
+    },
+    "confirmAllowSession": "Confirm & allow for session",
+    "mentionResource": "Mention resource (@)",
     "resource": "Resource",
     "searchResourcesPlaceholder": "Search pods, deployments, services...",
     "noMatchingResources": "No matching resources",
     "inspectOutput": "Inspect in side panel",
+    "newReply": "New reply",
     "approvalRequired": "Approval Required",
     "reviewDiff": "Review YAML Diff",
     "diffSubtitle": "Cluster live state (left) vs proposed change (right)",
+    "diffUnavailableOnError": "Preview diff is unavailable because dry-run failed.",
+    "noDiffContent": "No diff content to display.",
     "confirmMutationHint": "Review changes before applying to cluster",
     "noToolSelected": "Click any tool step in the conversation to inspect its arguments, YAML, or logs here.",
     "noResourcesTouched": "Kubernetes resources inspected during this investigation will appear here.",
-    "disabledTitle": "AI Workspace is not enabled",
+    "disabledTitle": "AI is not enabled",
     "disabledDescription": "Configure an OpenAI or Anthropic provider in Settings to start diagnosing your Kubernetes clusters with Kite AI.",
     "tabs": {
       "diff": "YAML Diff",
@@ -1234,9 +1313,50 @@
     "effortLow": "Low",
     "effortMedium": "Medium",
     "effortHigh": "High",
-    "attachFile": "Attach YAML, log, or text file",
-    "runningSteps": "Running {{count}} diagnostic steps...",
-    "completedSteps": "Completed {{count}} diagnostic steps"
+    "attachFile": "Attach file",
+    "chart": "Chart",
+    "source": "Source",
+    "chartTitle": "Chart",
+    "showChart": "Show chart",
+    "showSource": "Show source",
+    "trace": {
+      "runningSummary": "Investigating ({{completed}}/{{total}})…",
+      "completedSummary": "Checked {{count}} steps",
+      "signalsFound": "{{count}} warning(s)",
+      "errorsFound": "{{count}} failed",
+      "allNamespaces": "all namespaces",
+      "getResourceRunning": "Fetching {{kind}} status…",
+      "getResourceDone": "Fetched {{kind}} status",
+      "describeResourceRunning": "Inspecting {{kind}} details & events…",
+      "describeResourceDone": "Inspected {{kind}} details & events",
+      "listEventsRunning": "Checking cluster Events…",
+      "listEventsDone": "Checked cluster Events",
+      "listResourcesRunning": "Listing {{kind}}…",
+      "listResourcesDone": "Listed {{kind}}",
+      "getPodLogsRunning": "Fetching container logs…",
+      "getPodLogsDone": "Fetched container logs",
+      "getPreviousLogsRunning": "Fetching previous container logs…",
+      "getPreviousLogsDone": "Fetched previous container logs",
+      "clusterOverviewRunning": "Checking cluster overview…",
+      "clusterOverviewDone": "Checked cluster overview",
+      "promMemoryRunning": "Querying memory metrics…",
+      "promMemoryDone": "Queried memory metrics",
+      "promCpuRunning": "Querying CPU metrics…",
+      "promCpuDone": "Queried CPU metrics",
+      "promNetworkRunning": "Querying network metrics…",
+      "promNetworkDone": "Queried network metrics",
+      "promGenericRunning": "Querying Prometheus metrics…",
+      "promGenericDone": "Queried Prometheus metrics"
+    },
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "emptyContext": "Ask questions or manage resources in {{cluster}}",
+    "threadGroups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "previous7Days": "Previous 7 Days",
+      "older": "Older"
+    }
   },
   "aiChat": {
     "disclaimer": "AI may make mistakes. Please verify carefully before use.",
@@ -1280,6 +1400,14 @@
         "healthCheck": "Run a quick cluster check and list top 3 risks",
         "workloadIssues": "List problematic workloads and probable root causes",
         "runbook": "Provide a prioritized troubleshooting runbook"
+      },
+      "titles": {
+        "clusterHealth": "Cluster health",
+        "errorPods": "Error pods",
+        "namespaceSummary": "Namespace summary",
+        "summary": "Status summary",
+        "anomaly": "Find anomalies",
+        "nextSteps": "Next steps"
       }
     }
   },

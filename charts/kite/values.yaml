@@ -288,6 +288,14 @@ service:
     # ipFamilyPolicy can be one of "SingleStack", "PreferDualStack", or "RequireDualStack".
     ipFamilyPolicy: "PreferDualStack"
 
+# Serve HTTPS directly from Kite (e.g. for re-encryption behind a reverse proxy).
+# Liveness/readiness probes are switched to HTTPS automatically.
+tls:
+  enabled: false
+  # Name of a kubernetes.io/tls Secret containing tls.crt and tls.key (e.g. created by cert-manager).
+  # Certificate changes are reloaded automatically on new TLS handshakes.
+  secretName: ""
+
 # This block is for setting up the ingress for more information can be found here: https://kubernetes.io/docs/concepts/services-networking/ingress/
 ingress:
   enabled: false

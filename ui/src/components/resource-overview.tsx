@@ -9,10 +9,7 @@ import { getEventTime } from '@/lib/k8s'
 import { formatDate } from '@/lib/utils'
 import { useOwnerInfo } from '@/hooks/use-owner-info'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  WorkloadInfoBlock,
-  WorkloadInfoRow,
-} from '@/components/workload-overview-parts'
+import { WorkloadInfoRow } from '@/components/workload-overview-parts'
 
 import {
   CompactEventsCard,
@@ -70,13 +67,13 @@ export function ResourceOverview({
             </CardHeader>
             <CardContent className="px-3 pb-3 pt-1">
               <div className="space-y-3">
-                <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-                  <WorkloadInfoBlock label={t('common.fields.created')}>
+                <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+                  <WorkloadInfoRow label={t('common.fields.created')}>
                     {metadata?.creationTimestamp
                       ? formatDate(metadata.creationTimestamp)
                       : '-'}
-                  </WorkloadInfoBlock>
-                  <WorkloadInfoBlock
+                  </WorkloadInfoRow>
+                  <WorkloadInfoRow
                     label={t('common.fields.owner')}
                     truncate={!!ownerInfo}
                   >
@@ -98,7 +95,7 @@ export function ResourceOverview({
                         {t('common.values.none')}
                       </span>
                     )}
-                  </WorkloadInfoBlock>
+                  </WorkloadInfoRow>
                 </div>
 
                 {fields && fields.length > 0 ? (
@@ -121,7 +118,6 @@ export function ResourceOverview({
                     label={t('common.fields.uid')}
                     mono
                     truncate={false}
-                    compact
                   >
                     <span className="break-all">{metadata?.uid || '-'}</span>
                   </WorkloadInfoRow>

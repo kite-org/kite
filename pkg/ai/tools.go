@@ -271,6 +271,225 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 			},
 			Required: []string{"kind", "name"},
 		},
+		{
+			Name:        "list_helm_releases",
+			Description: "List Helm releases installed in the cluster. Omit namespace to list across all accessible namespaces.",
+			Properties: map[string]any{
+				"namespace": map[string]any{
+					"type":        "string",
+					"description": "Namespace to list releases in. Omit to list across all namespaces.",
+				},
+				"label_selector": map[string]any{
+					"type":        "string",
+					"description": "Optional Kubernetes label selector for Helm releases.",
+				},
+			},
+		},
+		{
+			Name:        "get_helm_release",
+			Description: "Get details of one Helm release, including chart info, status, managed resources, and optionally user-supplied values, notes, or rendered manifest.",
+			Properties: map[string]any{
+				"name": map[string]any{
+					"type":        "string",
+					"description": "Helm release name without a namespace prefix.",
+				},
+				"namespace": map[string]any{
+					"type":        "string",
+					"description": "Namespace of the Helm release.",
+				},
+				"include_values": map[string]any{
+					"type":        "boolean",
+					"description": "Include user-supplied values YAML with sensitive values redacted. Defaults to true.",
+				},
+				"include_manifest": map[string]any{
+					"type":        "boolean",
+					"description": "Include rendered Kubernetes manifest with Secrets/ConfigMaps redacted. Defaults to false.",
+				},
+				"include_notes": map[string]any{
+					"type":        "boolean",
+					"description": "Include Helm release NOTES output. Defaults to false.",
+				},
+			},
+			Required: []string{"name", "namespace"},
+		},
+		{
+			Name:        "get_helm_release_history",
+			Description: "Get the revision history of one Helm release to inspect past upgrades or choose a rollback target.",
+			Properties: map[string]any{
+				"name": map[string]any{
+					"type":        "string",
+					"description": "Helm release name without a namespace prefix.",
+				},
+				"namespace": map[string]any{
+					"type":        "string",
+					"description": "Namespace of the Helm release.",
+				},
+			},
+			Required: []string{"name", "namespace"},
+		},
+		{
+			Name:        "list_helm_repositories",
+			Description: "List Helm chart repositories configured in Kite.",
+			Properties:  map[string]any{},
+		},
+		{
+			Name:        "search_helm_charts",
+			Description: "Search Helm charts from Kite's configured repositories or ArtifactHub, returning latest versions and chart URLs for installation or upgrade.",
+			Properties: map[string]any{
+				"query": map[string]any{
+					"type":        "string",
+					"description": "Search keyword matching chart name or description.",
+				},
+				"repository": map[string]any{
+					"type":        "string",
+					"description": "Optional repository name filter.",
+				},
+				"source": map[string]any{
+					"type":        "string",
+					"description": "Chart source: 'repository' for configured Kite repositories, or 'artifacthub' for ArtifactHub. Defaults to 'repository'.",
+					"enum":        []string{"repository", "artifacthub"},
+				},
+				"limit": map[string]any{
+					"type":        "integer",
+					"description": "Maximum number of results to return (1-50). Defaults to 20.",
+				},
+			},
+		},
+		{
+			Name:        "install_helm_release",
+			Description: "Install a Helm chart as a new release in a namespace. This is a mutation and requires user confirmation.",
+			Properties: map[string]any{
+				"name": map[string]any{
+					"type":        "string",
+					"description": "Release name to install.",
+				},
+				"namespace": map[string]any{
+					"type":        "string",
+					"description": "Target namespace for the release.",
+				},
+				"chart_url": map[string]any{
+					"type":        "string",
+					"description": "Chart archive URL or OCI reference (e.g. from search_helm_charts).",
+				},
+				"repository_name": map[string]any{
+					"type":        "string",
+					"description": "Optional configured repository name used for credentials or TLS settings.",
+				},
+				"source": map[string]any{
+					"type":        "string",
+					"description": "Chart source: 'repository' or 'artifacthub'.",
+					"enum":        []string{"repository", "artifacthub"},
+				},
+				"values": map[string]any{
+					"type":        "string",
+					"description": "Optional YAML string of Helm values overrides.",
+				},
+				"description": map[string]any{
+					"type":        "string",
+					"description": "Optional install description.",
+				},
+				"create_namespace": map[string]any{
+					"type":        "boolean",
+					"description": "Create the target namespace if it does not exist.",
+				},
+				"wait": map[string]any{
+					"type":        "boolean",
+					"description": "Wait until resources are ready before returning.",
+				},
+			},
+			Required: []string{"name", "namespace", "chart_url"},
+		},
+		{
+			Name:        "upgrade_helm_release",
+			Description: "Upgrade an existing Helm release with a new chart version and/or updated values. Omit chart_url to upgrade values using the currently installed chart. This is a mutation and requires user confirmation.",
+			Properties: map[string]any{
+				"name": map[string]any{
+					"type":        "string",
+					"description": "Existing Helm release name.",
+				},
+				"namespace": map[string]any{
+					"type":        "string",
+					"description": "Namespace of the Helm release.",
+				},
+				"chart_url": map[string]any{
+					"type":        "string",
+					"description": "Optional chart archive URL or OCI reference. Omit to reuse the current release's chart.",
+				},
+				"repository_name": map[string]any{
+					"type":        "string",
+					"description": "Optional configured repository name used for credentials or TLS settings.",
+				},
+				"source": map[string]any{
+					"type":        "string",
+					"description": "Chart source: 'repository' or 'artifacthub'.",
+					"enum":        []string{"repository", "artifacthub"},
+				},
+				"values": map[string]any{
+					"type":        "string",
+					"description": "Optional YAML string of only the Helm values to change; omitted keys keep their previous values. Set a key to null to remove a previously set value and fall back to the chart default.",
+				},
+				"values_strategy": map[string]any{
+					"type":        "string",
+					"enum":        []string{"reset_then_reuse", "reset", "reuse"},
+					"description": "How to combine values during upgrade. 'reset_then_reuse' (default): apply the target chart's defaults, keep the last release's user-supplied values, and merge overrides from values (--reset-then-reuse-values). 'reset': apply the target chart's defaults and discard all previous user-supplied values (--reset-values). 'reuse': reuse the last release's coalesced values instead of the new chart's defaults and merge overrides from values (--reuse-values).",
+				},
+				"description": map[string]any{
+					"type":        "string",
+					"description": "Optional upgrade description.",
+				},
+				"force_conflicts": map[string]any{
+					"type":        "boolean",
+					"description": "Force field manager conflicts during Server-Side Apply.",
+				},
+				"rollback_on_failure": map[string]any{
+					"type":        "boolean",
+					"description": "Roll back changes if the upgrade fails.",
+				},
+				"wait": map[string]any{
+					"type":        "boolean",
+					"description": "Wait until resources are ready before returning.",
+				},
+			},
+			Required: []string{"name", "namespace"},
+		},
+		{
+			Name:        "rollback_helm_release",
+			Description: "Roll back a Helm release to a previous revision. Omit revision to roll back to the immediately preceding revision. This is a mutation and requires user confirmation.",
+			Properties: map[string]any{
+				"name": map[string]any{
+					"type":        "string",
+					"description": "Helm release name.",
+				},
+				"namespace": map[string]any{
+					"type":        "string",
+					"description": "Namespace of the Helm release.",
+				},
+				"revision": map[string]any{
+					"type":        "integer",
+					"description": "Target revision number. Omit or pass 0 to roll back to the previous revision.",
+				},
+			},
+			Required: []string{"name", "namespace"},
+		},
+		{
+			Name:        "uninstall_helm_release",
+			Description: "Uninstall a Helm release from a namespace. This is a destructive mutation and requires user confirmation.",
+			Properties: map[string]any{
+				"name": map[string]any{
+					"type":        "string",
+					"description": "Helm release name.",
+				},
+				"namespace": map[string]any{
+					"type":        "string",
+					"description": "Namespace of the Helm release.",
+				},
+				"description": map[string]any{
+					"type":        "string",
+					"description": "Optional uninstall description.",
+				},
+			},
+			Required: []string{"name", "namespace"},
+		},
 	}
 
 	// Only add Prometheus tool if Prometheus client is available

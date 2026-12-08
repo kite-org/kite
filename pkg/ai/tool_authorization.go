@@ -171,6 +171,9 @@ func requiredToolPermissions(ctx context.Context, cs *cluster.ClientSet, toolNam
 			Namespace: common.AllNamespaces,
 		}}, nil
 	default:
+		if perms, ok, err := requiredHelmToolPermissions(toolName, args); ok {
+			return perms, err
+		}
 		return nil, nil
 	}
 }
@@ -243,7 +246,28 @@ func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, too
 		return executeDeleteResource(ctx, cs, user, args)
 	case "query_prometheus":
 		return executeQueryPrometheus(ctx, cs, args)
+	case "list_helm_releases":
+		return executeListHelmReleases(ctx, cs, user, args)
+	case "get_helm_release":
+		return executeGetHelmRelease(ctx, cs, args)
+	case "get_helm_release_history":
+		return executeGetHelmReleaseHistory(ctx, cs, args)
+	case "list_helm_repositories":
+		return executeListHelmRepositories(ctx)
+	case "search_helm_charts":
+		return executeSearchHelmCharts(ctx, args)
+	case "install_helm_release":
+		return executeInstallHelmRelease(ctx, cs, user, args)
+	case "upgrade_helm_release":
+		return executeUpgradeHelmRelease(ctx, cs, user, args)
+	case "rollback_helm_release":
+		return executeRollbackHelmRelease(ctx, cs, user, args)
+	case "uninstall_helm_release":
+		return executeUninstallHelmRelease(ctx, cs, user, args)
 	default:
+		if isMCPToolName(toolName) {
+			return executeMCPTool(ctx, toolName, args, nil)
+		}
 		return fmt.Sprintf("Unknown tool: %s", toolName), true
 	}
 }

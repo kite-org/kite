@@ -1,13 +1,17 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { Event as KubernetesEvent, Pod } from 'kubernetes-types/core/v1'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { getEventTime, getPodErrorMessage, getPodStatus } from '@/lib/k8s'
-import { cn, formatDate, getAge } from '@/lib/utils'
+import { formatDate, getAge } from '@/lib/utils'
 import { useOwnerInfo } from '@/hooks/use-owner-info'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PodStatusIcon } from '@/components/pod-status-icon'
+import {
+  WorkloadInfoRow,
+  WorkloadSummaryCard,
+} from '@/components/workload-overview-parts'
 
 import { ContainerDetailDialog } from './pod-container-detail-dialog'
 import {
@@ -152,8 +156,8 @@ function PodSummaryGrid({
   const { t } = useTranslation()
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 @4xl/pod-overview:grid-cols-6">
-      <PodSummaryCard
+    <div className="grid gap-3 md:grid-cols-3">
+      <WorkloadSummaryCard
         label={t('common.fields.status')}
         value={
           <span className="inline-flex min-w-0 items-center gap-2">
@@ -166,30 +170,18 @@ function PodSummaryGrid({
             </span>
           </span>
         }
-        detail={
-          pod.status?.phase
-            ? formatStatusLabel(pod.status.phase, t)
-            : t('status.unknown')
-        }
+        detail={[
+          `${t('common.fields.ready')} ${podStatus.readyContainers}/${podStatus.totalContainers}`,
+          `${t('common.fields.restartCount')} ${podStatus.restartString}`,
+        ].join(' · ')}
       />
-      <PodSummaryCard
-        label={t('common.fields.ready')}
-        value={`${podStatus.readyContainers}/${podStatus.totalContainers}`}
-        detail={t('common.fields.containers')}
-      />
-      <PodSummaryCard
-        label={t('common.fields.restartCount')}
-        value={podStatus.restartString}
-        detail={t('common.fields.allContainers')}
-      />
-      <PodSummaryCard
+      <WorkloadSummaryCard
         label={t('common.fields.node')}
-        truncateValue={false}
         value={
           pod.spec?.nodeName ? (
             <Link
               to={`/nodes/${pod.spec.nodeName}`}
-              className="app-link line-clamp-2 max-w-full break-all leading-snug"
+              className="app-link"
               title={pod.spec.nodeName}
             >
               {pod.spec.nodeName}
@@ -198,15 +190,18 @@ function PodSummaryGrid({
             '-'
           )
         }
-        detail={pod.status?.hostIP || '-'}
-      />
-      <PodSummaryCard
-        label="IP"
-        value={pod.status?.podIP || '-'}
-        detail={t('common.fields.podIP')}
+        detail={
+          <>
+            {t('common.fields.podIP')}{' '}
+            <span className="font-mono">{pod.status?.podIP || '-'}</span>
+            {' · '}
+            {t('common.fields.hostIP')}{' '}
+            <span className="font-mono">{pod.status?.hostIP || '-'}</span>
+          </>
+        }
         mono
       />
-      <PodSummaryCard
+      <WorkloadSummaryCard
         label={t('common.fields.created')}
         value={
           pod.metadata?.creationTimestamp
@@ -216,9 +211,13 @@ function PodSummaryGrid({
             : '-'
         }
         detail={
-          pod.metadata?.creationTimestamp
-            ? formatDate(pod.metadata.creationTimestamp)
-            : t('common.messages.notCreated')
+          pod.metadata?.creationTimestamp ? (
+            <span className="font-mono">
+              {formatDate(pod.metadata.creationTimestamp)}
+            </span>
+          ) : (
+            t('common.messages.notCreated')
+          )
         }
       />
     </div>
@@ -250,8 +249,8 @@ function PodInformationCard({ pod }: { pod: Pod }) {
       </CardHeader>
       <CardContent className="px-3 pb-3 pt-1">
         <div className="space-y-3">
-          <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-            <PodInfoBlock
+          <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+            <WorkloadInfoRow
               label={t('common.fields.owner')}
               truncate={!!ownerInfo}
             >
@@ -273,173 +272,70 @@ function PodInformationCard({ pod }: { pod: Pod }) {
                   {t('common.values.none')}
                 </span>
               )}
-            </PodInfoBlock>
-            <PodInfoBlock label={t('common.fields.started')}>
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label={t('common.fields.started')}>
               {pod.status?.startTime
                 ? formatDate(pod.status.startTime, true)
                 : t('common.messages.notStarted')}
-            </PodInfoBlock>
+            </WorkloadInfoRow>
           </div>
 
           <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
-            <PodInfoRow label={t('common.fields.serviceAccount')} mono>
+            <WorkloadInfoRow label={t('common.fields.serviceAccount')} mono>
               {pod.spec?.serviceAccountName || '-'}
-            </PodInfoRow>
-            <PodInfoRow label={t('pods.qosClass')}>
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label={t('pods.qosClass')}>
               {pod.status?.qosClass || '-'}
-            </PodInfoRow>
-            <PodInfoRow label={t('pods.restartPolicy')}>
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label={t('pods.restartPolicy')}>
               {pod.spec?.restartPolicy || '-'}
-            </PodInfoRow>
-            <PodInfoRow label={t('pods.priorityClass')} mono>
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label={t('pods.priorityClass')} mono>
               {priorityClass || '-'}
-            </PodInfoRow>
-            <PodInfoRow label={t('pods.dnsPolicy')}>
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label={t('pods.dnsPolicy')}>
               {pod.spec?.dnsPolicy || '-'}
-            </PodInfoRow>
-            <PodInfoRow label={t('pods.hostNetwork')}>
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label={t('pods.hostNetwork')}>
               {pod.spec?.hostNetwork
                 ? t('common.values.yes')
                 : t('common.values.no')}
-            </PodInfoRow>
-            <PodInfoRow label={t('pods.terminationGrace')}>
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label={t('pods.terminationGrace')}>
               {pod.spec?.terminationGracePeriodSeconds !== undefined
                 ? `${pod.spec.terminationGracePeriodSeconds}s`
                 : '-'}
-            </PodInfoRow>
-            <PodInfoRow label={t('common.fields.volumes')}>
+            </WorkloadInfoRow>
+            <WorkloadInfoRow label={t('common.fields.volumes')}>
               <Link to={volumeTabSearch} className="app-link">
                 {pod.spec?.volumes?.length ?? 0}
               </Link>
-            </PodInfoRow>
+            </WorkloadInfoRow>
             {pod.spec?.runtimeClassName ? (
-              <PodInfoRow label={t('pods.runtimeClass')} mono>
+              <WorkloadInfoRow label={t('pods.runtimeClass')} mono>
                 {pod.spec.runtimeClassName}
-              </PodInfoRow>
+              </WorkloadInfoRow>
             ) : null}
             {schedulerName && schedulerName !== 'default-scheduler' ? (
-              <PodInfoRow label={t('pods.scheduler')} mono>
+              <WorkloadInfoRow label={t('pods.scheduler')} mono>
                 {schedulerName}
-              </PodInfoRow>
+              </WorkloadInfoRow>
             ) : null}
             {nodeSelectorEntries.length > 0 ? (
-              <PodInfoRow label={t('pods.nodeSelector')} mono>
+              <WorkloadInfoRow label={t('pods.nodeSelector')} mono>
                 {nodeSelectorSummary}
-              </PodInfoRow>
+              </WorkloadInfoRow>
             ) : null}
           </div>
 
           <div className="border-t border-border/60 pt-2">
-            <PodInfoRow label="UID" mono truncate={false} compact>
+            <WorkloadInfoRow label="UID" mono truncate={false}>
               <span className="break-all">{uid || '-'}</span>
-            </PodInfoRow>
+            </WorkloadInfoRow>
           </div>
         </div>
       </CardContent>
     </Card>
-  )
-}
-
-function PodSummaryCard({
-  label,
-  value,
-  detail,
-  mono,
-  truncateValue = true,
-}: {
-  label: string
-  value: ReactNode
-  detail?: ReactNode
-  mono?: boolean
-  truncateValue?: boolean
-}) {
-  return (
-    <Card className="gap-0 rounded-lg border-border/70 py-0 shadow-none">
-      <CardContent className="p-4">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div
-          className={cn(
-            'mt-2 min-w-0 text-lg font-semibold tabular-nums',
-            truncateValue && 'truncate',
-            mono && 'font-mono'
-          )}
-          title={typeof value === 'string' ? value : undefined}
-        >
-          {value}
-        </div>
-        {detail ? (
-          <div
-            className="mt-1 truncate text-xs text-muted-foreground"
-            title={typeof detail === 'string' ? detail : undefined}
-          >
-            {detail}
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
-  )
-}
-
-function PodInfoBlock({
-  label,
-  children,
-  mono,
-  truncate = true,
-}: {
-  label: string
-  children: ReactNode
-  mono?: boolean
-  truncate?: boolean
-}) {
-  return (
-    <div className="min-w-0">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div
-        className={cn(
-          'mt-1 min-w-0 text-sm text-foreground/70 tabular-nums',
-          mono && 'font-mono',
-          truncate && 'truncate'
-        )}
-      >
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function PodInfoRow({
-  label,
-  children,
-  mono,
-  compact,
-  truncate = true,
-}: {
-  label: string
-  children: ReactNode
-  mono?: boolean
-  compact?: boolean
-  truncate?: boolean
-}) {
-  return (
-    <div
-      className={cn(
-        'grid min-w-0 items-baseline gap-3 text-sm',
-        compact
-          ? 'grid-cols-[3rem_minmax(0,1fr)]'
-          : 'grid-cols-[8.5rem_minmax(0,1fr)]'
-      )}
-    >
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span
-        className={cn(
-          'min-w-0 text-foreground/70 tabular-nums',
-          mono && 'font-mono',
-          truncate && 'truncate'
-        )}
-      >
-        {children}
-      </span>
-    </div>
   )
 }
 

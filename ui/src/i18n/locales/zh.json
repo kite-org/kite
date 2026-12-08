@@ -30,6 +30,9 @@
       "jumpToBottom": "跳到底部",
       "moveDown": "下移",
       "moveUp": "上移",
+      "showLess": "收起",
+      "showMoreCount": "+{{count}} 项",
+      "moreActions": "更多操作",
       "newChat": "新对话",
       "patch": "Patch",
       "refresh": "刷新",
@@ -291,6 +294,7 @@
       "jobs": "Jobs",
       "logs": "日志",
       "monitor": "监控",
+      "more": "更多",
       "overview": "概览",
       "pods": "Pods",
       "related": "相关资源",
@@ -389,7 +393,6 @@
   },
   "nav": {
     "overview": "概览",
-    "aiWorkspace": "AI 工作台",
     "workloads": "工作负载",
     "pods": "Pods",
     "deployments": "Deployments",
@@ -1198,36 +1201,112 @@
     "form": {
       "provider": "模型提供方"
     },
+    "floatingChat": {
+      "title": "显示右下角 AI 悬浮窗",
+      "description": "在页面右下角显示快捷 AI 入口，关闭后仍可从左侧导航进入 AI 工作台"
+    },
+    "autoApprove": {
+      "title": "允许本会话免确认模式",
+      "description": "允许用户在会话中开启免确认自动执行模式。关闭后，前端将隐藏该模式且后端会拒绝免确认请求。"
+    },
     "messages": {
       "updated": "AI 设置已更新"
+    },
+    "mcp": {
+      "title": "远程 MCP 服务器",
+      "description": "通过 Streamable HTTP 或 SSE 将外部系统工具（可观测、CI/CD、工单、内部运维平台等）接入 Kite AI。",
+      "addServer": "添加服务器",
+      "empty": "暂未配置远程 MCP 服务器。",
+      "headersConfigured": "{{count}} 个请求头",
+      "disabledToolsCount": "已禁用 {{count}} 个工具",
+      "policy": {
+        "nonReadOnly": "写操作需确认",
+        "always": "全部需确认",
+        "never": "自动执行"
+      },
+      "dialog": {
+        "addTitle": "添加 MCP 服务器",
+        "editTitle": "编辑 MCP 服务器",
+        "description": "配置远程 MCP 服务器地址。启用后，该服务器提供的工具将暴露给 Kite AI。"
+      },
+      "form": {
+        "name": "服务器名称",
+        "nameHint": "仅支持小写字母、数字、- 或 _（用作工具名称前缀）。",
+        "transport": "传输协议",
+        "url": "服务器地址",
+        "confirmationPolicy": "执行确认策略",
+        "timeout": "超时时间（秒）",
+        "description": "描述",
+        "descriptionPlaceholder": "可选，说明该服务器提供的能力",
+        "headers": "HTTP 请求头",
+        "headersHint": "可选请求头（如 Authorization: Bearer ...），将加密存储。",
+        "headersExistingHint": "已配置：{{keys}}。留空将保留现有请求头，新增条目则会在保存时替换。",
+        "addHeader": "添加请求头",
+        "clearHeaders": "保存时清空已有请求头"
+      },
+      "tools": {
+        "title": "连接测试与工具发现",
+        "description": "测试连接并勾选需要暴露给 Kite AI 的工具。",
+        "testButton": "测试连接",
+        "empty": "连接成功，但该服务器未暴露任何工具。",
+        "readOnly": "只读"
+      },
+      "messages": {
+        "created": "MCP 服务器已添加",
+        "updated": "MCP 服务器已更新",
+        "deleted": "MCP 服务器已删除",
+        "testSuccess": "连接成功（发现 {{count}} 个工具）"
+      },
+      "deleteDialog": {
+        "title": "删除 MCP 服务器",
+        "description": "确定要删除 MCP 服务器 \"{{name}}\" 吗？删除后其工具将不再对 Kite AI 可用。"
+      },
+      "presets": {
+        "title": "快捷预设",
+        "noAuth": "免鉴权",
+        "deepwikiDesc": "查询公开 GitHub 仓库文档与架构",
+        "context7Desc": "获取最新开源库与框架官方文档",
+        "githubDesc": "查看 Issue、PR 与代码（需填写 Bearer Token）",
+        "grafanaDesc": "查询监控面板、告警与日志（替换为自建地址）"
+      }
     }
   },
   "aiWorkspace": {
-    "title": "AI 工作台",
+    "title": "AI",
     "newThread": "新建会话",
-    "openWorkspace": "打开完整 AI 工作台",
+    "openWorkspace": "全屏打开",
     "toggleSidebar": "切换会话列表",
-    "inspectorTitle": "K8s 检查器",
     "emptyThreads": "暂无排查记录，新建会话以开始诊断集群问题。",
-    "welcomeTitle": "Kite AI 工作台",
+    "welcomeTitle": "Kite AI",
     "welcomeSubtitle": "排查异常 Pod、查看集群事件与监控指标，并在应用变更前审查 YAML Diff。",
-    "composerPlaceholder": "向 Kite AI 提问：排查 Pod 异常、查看日志、查询指标或生成 YAML 变更...",
+    "composerPlaceholder": "随便问点什么... 输入 @ 引用资源",
     "modeReadonly": "只读诊断",
     "modeOperate": "允许变更",
+    "modeAuto": "本会话免确认",
     "readonlyTooltip": "只读诊断模式：禁用所有集群变更与容器执行操作",
     "readwriteTooltip": "操作模式：允许变更，执行前需审查 YAML Diff 并手动确认",
-    "mentionResource": "引用 Kubernetes 资源",
+    "autoTooltip": "本会话自动执行：跳过确认弹窗直接执行变更（仍受 RBAC 权限约束）",
+    "autoConfirmDialog": {
+      "title": "确认开启本会话免确认模式？",
+      "description": "开启后，Kite AI 在当前会话中执行集群变更（包括删除资源、Pod 执行命令及外部 MCP 写操作）时将不再弹窗确认。您的 Kubernetes RBAC 权限与审计日志仍会严格生效，新建会话将自动恢复为“允许变更”模式。",
+      "confirm": "确认开启"
+    },
+    "confirmAllowSession": "确认且本会话不再询问",
+    "mentionResource": "引用资源 (@)",
     "resource": "引用资源",
     "searchResourcesPlaceholder": "搜索 Pod、Deployment、Service...",
     "noMatchingResources": "未找到匹配资源",
     "inspectOutput": "在右侧检查器中查看",
+    "newReply": "有新回复",
     "approvalRequired": "需要确认变更",
     "reviewDiff": "审查 YAML Diff",
     "diffSubtitle": "集群当前状态（左）与拟应用变更（右）",
+    "diffUnavailableOnError": "由于 Dry-Run 失败，无法生成变更预览。",
+    "noDiffContent": "暂无可展示的变更内容。",
     "confirmMutationHint": "请审查变更内容后再应用到集群",
     "noToolSelected": "点击对话中的任意工具步骤，即可在此查看详细参数、YAML 或日志输出。",
     "noResourcesTouched": "本次排查过程中涉及的 Kubernetes 资源将自动汇总在此处。",
-    "disabledTitle": "尚未启用 AI 工作台",
+    "disabledTitle": "尚未启用 AI",
     "disabledDescription": "请在设置中配置 OpenAI 或 Anthropic 模型提供方，即可使用 Kite AI 排查集群问题。",
     "tabs": {
       "diff": "YAML Diff",
@@ -1242,9 +1321,50 @@
     "effortLow": "低",
     "effortMedium": "中",
     "effortHigh": "高",
-    "attachFile": "附加 YAML、日志或文本文件",
-    "runningSteps": "正在执行 {{count}} 个诊断步骤...",
-    "completedSteps": "已完成 {{count}} 个诊断步骤"
+    "attachFile": "上传附件",
+    "chart": "图表",
+    "source": "源码",
+    "chartTitle": "图表",
+    "showChart": "查看图表",
+    "showSource": "查看源码",
+    "trace": {
+      "runningSummary": "正在排查（{{completed}}/{{total}}）…",
+      "completedSummary": "已完成 {{count}} 步排查",
+      "signalsFound": "发现 {{count}} 处异常",
+      "errorsFound": "{{count}} 步失败",
+      "allNamespaces": "全部命名空间",
+      "getResourceRunning": "正在获取 {{kind}} 状态…",
+      "getResourceDone": "获取 {{kind}} 状态",
+      "describeResourceRunning": "正在检查 {{kind}} 详情与事件…",
+      "describeResourceDone": "检查 {{kind}} 详情与事件",
+      "listEventsRunning": "正在检索集群 Events…",
+      "listEventsDone": "检索集群 Events",
+      "listResourcesRunning": "正在列出 {{kind}}…",
+      "listResourcesDone": "列出 {{kind}}",
+      "getPodLogsRunning": "正在拉取容器日志…",
+      "getPodLogsDone": "拉取容器日志",
+      "getPreviousLogsRunning": "正在拉取上一实例日志…",
+      "getPreviousLogsDone": "拉取上一实例日志",
+      "clusterOverviewRunning": "正在获取集群概览…",
+      "clusterOverviewDone": "获取集群概览",
+      "promMemoryRunning": "正在查询内存指标…",
+      "promMemoryDone": "查询内存指标",
+      "promCpuRunning": "正在查询 CPU 指标…",
+      "promCpuDone": "查询 CPU 指标",
+      "promNetworkRunning": "正在查询网络指标…",
+      "promNetworkDone": "查询网络指标",
+      "promGenericRunning": "正在查询监控指标…",
+      "promGenericDone": "查询监控指标"
+    },
+    "expandSidebar": "展开侧边栏",
+    "collapseSidebar": "收起侧边栏",
+    "emptyContext": "在 {{cluster}} 中提问或管理资源",
+    "threadGroups": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "previous7Days": "过去 7 天",
+      "older": "更早"
+    }
   },
   "aiChat": {
     "disclaimer": "AI 回复仅供参考，请仔细核实。",
@@ -1288,6 +1408,14 @@
         "healthCheck": "快速检查集群健康状况，列出 Top 3 风险",
         "workloadIssues": "列出异常工作负载及可能根因",
         "runbook": "给出按优先级排序的排障清单"
+      },
+      "titles": {
+        "clusterHealth": "集群健康",
+        "errorPods": "异常 Pod",
+        "namespaceSummary": "Namespace 概况",
+        "summary": "状态汇总",
+        "anomaly": "异常排查",
+        "nextSteps": "下一步建议"
       }
     }
   },
