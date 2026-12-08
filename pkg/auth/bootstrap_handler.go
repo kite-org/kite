@@ -27,9 +27,10 @@ type bootstrapAuthOptions struct {
 }
 
 type bootstrapCapabilities struct {
-	AIEnabled         bool `json:"aiEnabled"`
-	AIFloatingEnabled bool `json:"aiFloatingEnabled"`
-	KubectlEnabled    bool `json:"kubectlEnabled"`
+	AIEnabled            bool `json:"aiEnabled"`
+	AIFloatingEnabled    bool `json:"aiFloatingEnabled"`
+	AIAutoApproveEnabled bool `json:"aiAutoApproveEnabled"`
+	KubectlEnabled       bool `json:"kubectlEnabled"`
 }
 
 type bootstrapResponse struct {
@@ -67,9 +68,10 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 		Setup:       setup,
 		Auth:        h.bootstrapAuth(setting),
 		Capabilities: bootstrapCapabilities{
-			AIEnabled:         setting.AIAgentEnabled && strings.TrimSpace(string(setting.AIAPIKey)) != "",
-			AIFloatingEnabled: setting.AIFloatingEnabled,
-			KubectlEnabled:    setting.KubectlEnabled,
+			AIEnabled:            setting.AIAgentEnabled && strings.TrimSpace(string(setting.AIAPIKey)) != "",
+			AIFloatingEnabled:    setting.AIFloatingEnabled,
+			AIAutoApproveEnabled: setting.AIAutoApproveEnabled,
+			KubectlEnabled:       setting.KubectlEnabled,
 		},
 		User:                       user,
 		HasGlobalSidebarPreference: globalSidebarPreference != "",

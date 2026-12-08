@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
+import { useAuth } from '@/contexts/auth-context'
 import {
   AssistantRuntimeProvider,
   SimpleTextAttachmentAdapter,
@@ -153,6 +154,7 @@ function deriveThreadTitle(messages: readonly ThreadMessage[]): string {
 
 interface AIWorkspaceContextValue {
   mode: AIMode
+  allowAutoApprove: boolean
   setMode: (mode: AIMode) => void
   models: string[]
   defaultModel: string
@@ -174,7 +176,7 @@ interface AIWorkspaceContextValue {
   messages: readonly ThreadMessage[]
   respondToTool: (
     toolCallId: string,
-    action: 'confirm' | 'deny' | 'submit',
+    action: 'confirm' | 'confirm_all' | 'deny' | 'submit',
     values?: Record<string, unknown>
   ) => Promise<void>
   refreshThreads: () => Promise<void>
@@ -207,6 +209,9 @@ export function KiteAIRuntimeProvider({
   const { currentCluster } = useCluster()
   const { pageContext } = useAIChatContext()
   const queryClient = useQueryClient()
+
+  const { capabilities } = useAuth()
+  const allowAutoApprove = capabilities.aiAutoApproveEnabled ?? true
 
   const clusterKey = currentCluster || ''
   const threadsQueryKey = useMemo(
@@ -246,6 +251,16 @@ export function KiteAIRuntimeProvider({
   const selectSeqRef = useRef(0)
   const deletedThreadIdsRef = useRef<Set<string>>(new Set())
   const pendingSavesRef = useRef<Map<string, Promise<boolean>>>(new Map())
+
+  const effectiveMode: AIMode =
+    !allowAutoApprove && mode === 'auto' ? 'readwrite' : mode
+
+  useEffect(() => {
+    if (!allowAutoApprove && modeRef.current === 'auto') {
+      modeRef.current = 'readwrite'
+      setModeState('readwrite')
+    }
+  }, [allowAutoApprove])
 
   const isRunning = Boolean(
     currentThreadId && runningThreadIds.has(currentThreadId)
@@ -592,7 +607,10 @@ export function KiteAIRuntimeProvider({
             }>(`/ai/threads/${encodeURIComponent(threadId)}`)
             return {
               messages: rehydrateMessages(data.messages),
-              mode: data.mode === 'readonly' ? 'readonly' : 'readwrite',
+              mode:
+                data.mode === 'readonly' || data.mode === 'auto'
+                  ? data.mode
+                  : 'readwrite',
             }
           },
           staleTime: 0,
@@ -629,17 +647,23 @@ export function KiteAIRuntimeProvider({
     messagesRef.current = []
     setMessages([])
     setInspectedTool(null)
+    if (modeRef.current === 'auto') {
+      modeRef.current = 'readwrite'
+      setModeState('readwrite')
+    }
   }, [])
 
   const setMode = useCallback(
     (nextMode: AIMode) => {
-      modeRef.current = nextMode
-      setModeState(nextMode)
+      const resolvedMode: AIMode =
+        !allowAutoApprove && nextMode === 'auto' ? 'readwrite' : nextMode
+      modeRef.current = resolvedMode
+      setModeState(resolvedMode)
       const threadId = currentThreadIdRef.current
       if (threadId) {
         const activeRun = runsRef.current.get(threadId)
         if (activeRun) {
-          activeRun.mode = nextMode
+          activeRun.mode = resolvedMode
         }
       }
       if (
@@ -649,18 +673,18 @@ export function KiteAIRuntimeProvider({
       ) {
         queryClient.setQueryData<CachedThreadDetail>(
           ['ai-thread', clusterKey, threadId],
-          (prev) => (prev ? { ...prev, mode: nextMode } : prev)
+          (prev) => (prev ? { ...prev, mode: resolvedMode } : prev)
         )
         void apiClient
           .put(`/ai/threads/${encodeURIComponent(threadId)}`, {
-            mode: nextMode,
+            mode: resolvedMode,
           })
           .catch(() => {
             toast.error('Failed to update workspace mode')
           })
       }
     },
-    [clusterKey, queryClient]
+    [allowAutoApprove, clusterKey, queryClient]
   )
 
   const flushCurrentThread = useCallback(async (): Promise<string | null> => {
@@ -1228,18 +1252,13 @@ export function KiteAIRuntimeProvider({
   const respondToTool = useCallback(
     async (
       toolCallId: string,
-      action: 'confirm' | 'deny' | 'submit',
+      action: 'confirm' | 'confirm_all' | 'deny' | 'submit',
       values?: Record<string, unknown>
     ) => {
       if (isRunning) return
-      if (action === 'confirm' && modeRef.current === 'readonly') {
-        toast.error(
-          'Switch to Operate mode before confirming cluster mutations'
-        )
-        return
-      }
       let targetAssistantId: string | null = null
       let sessionId = ''
+      let targetToolName = ''
 
       for (const msg of messagesRef.current) {
         if (msg.role !== 'assistant') continue
@@ -1250,12 +1269,29 @@ export function KiteAIRuntimeProvider({
             if (payload?.sessionId) {
               targetAssistantId = msg.id
               sessionId = payload.sessionId
+              targetToolName = part.toolName
             }
           }
         }
       }
 
       if (!targetAssistantId || !sessionId) return
+
+      const isMCPTool = targetToolName.startsWith('mcp__')
+      if (
+        (action === 'confirm' || action === 'confirm_all') &&
+        modeRef.current === 'readonly' &&
+        !(action === 'confirm' && isMCPTool)
+      ) {
+        toast.error(
+          'Switch to Operate mode before confirming cluster mutations'
+        )
+        return
+      }
+
+      if (action === 'confirm_all') {
+        setMode('auto')
+      }
 
       const threadId = currentThreadIdRef.current || createId('thr')
       if (!currentThreadIdRef.current) {
@@ -1360,6 +1396,7 @@ export function KiteAIRuntimeProvider({
       isRunning,
       markThreadAttention,
       persistThread,
+      setMode,
       syncRunningThreadIds,
       updateAssistantMessage,
     ]
@@ -1369,7 +1406,7 @@ export function KiteAIRuntimeProvider({
     async (options: AddToolResultOptions) => {
       const payload = options.result as
         | {
-            action?: 'confirm' | 'deny' | 'submit'
+            action?: 'confirm' | 'confirm_all' | 'deny' | 'submit'
             values?: Record<string, unknown>
           }
         | undefined
@@ -1490,7 +1527,8 @@ export function KiteAIRuntimeProvider({
 
   const workspaceValue = useMemo<AIWorkspaceContextValue>(
     () => ({
-      mode,
+      mode: effectiveMode,
+      allowAutoApprove,
       setMode,
       models,
       defaultModel,
@@ -1528,7 +1566,8 @@ export function KiteAIRuntimeProvider({
       runningThreadIds,
       threadAttention,
       messages,
-      mode,
+      effectiveMode,
+      allowAutoApprove,
       models,
       defaultModel,
       selectedModel,

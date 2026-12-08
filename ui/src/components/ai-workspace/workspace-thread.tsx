@@ -36,6 +36,7 @@ import {
   Pencil,
   RefreshCw,
   ScanSearch,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Square,
@@ -52,6 +53,14 @@ import { apiClient } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
 import { useCluster } from '@/hooks/use-cluster'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -455,7 +464,8 @@ function ModelPicker() {
 
 function ModePicker() {
   const { t } = useTranslation()
-  const { mode, setMode } = useAIWorkspace()
+  const { mode, allowAutoApprove, setMode } = useAIWorkspace()
+  const [confirmAutoOpen, setConfirmAutoOpen] = useState(false)
   const options = [
     {
       value: 'readonly' as const,
@@ -475,66 +485,133 @@ function ModePicker() {
         'Operate mode: mutations allowed with explicit YAML diff approval'
       ),
     },
+    ...(allowAutoApprove
+      ? [
+          {
+            value: 'auto' as const,
+            icon: ShieldAlert,
+            label: t('aiWorkspace.modeAuto', 'Auto-approve'),
+            description: t(
+              'aiWorkspace.autoTooltip',
+              'Auto-approve for this session: runs mutations without confirmation (RBAC still enforced)'
+            ),
+          },
+        ]
+      : []),
   ]
   const current = options.find((opt) => opt.value === mode) ?? options[0]
   const CurrentIcon = current.icon
 
   return (
-    <DropdownMenu modal={false}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            {/* Narrow composer: tinted icon pill; wide: plain icon + label. */}
-            <button
-              type="button"
-              aria-label={current.label}
-              className={cn(
-                'inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs whitespace-nowrap transition-colors @lg/composer:gap-1 @lg/composer:rounded-md @lg/composer:bg-transparent @lg/composer:px-1.5 @lg/composer:text-muted-foreground @lg/composer:hover:bg-muted @lg/composer:hover:text-foreground @lg/composer:data-[state=open]:bg-muted',
-                mode === 'readonly'
-                  ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400'
-                  : 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 dark:text-amber-400'
-              )}
-            >
-              <CurrentIcon
-                className={
-                  mode === 'readonly'
-                    ? 'size-3.5 text-emerald-600 dark:text-emerald-400'
-                    : 'size-3.5 text-amber-600 dark:text-amber-400'
-                }
-              />
-              <span className="hidden @lg/composer:inline">
-                {current.label}
-              </span>
-              <ChevronDown className="size-3 opacity-70" />
-            </button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{current.description}</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="start" className="w-72">
-        {options.map((opt) => {
-          const Icon = opt.icon
-          return (
-            <DropdownMenuItem
-              key={opt.value}
-              onSelect={() => setMode(opt.value)}
-              className="items-start gap-2"
-            >
-              <Icon className="mt-0.5" />
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">{opt.label}</div>
-                <div className="text-xs text-muted-foreground">
-                  {opt.description}
+    <>
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              {/* Narrow composer: tinted icon pill; wide: plain icon + label. */}
+              <button
+                type="button"
+                aria-label={current.label}
+                className={cn(
+                  'inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs whitespace-nowrap transition-colors @lg/composer:gap-1 @lg/composer:rounded-md @lg/composer:px-1.5',
+                  mode === 'auto'
+                    ? 'bg-orange-500/15 text-orange-600 hover:bg-orange-500/20 dark:text-orange-400'
+                    : mode === 'readonly'
+                      ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400 @lg/composer:bg-transparent @lg/composer:text-muted-foreground @lg/composer:hover:bg-muted @lg/composer:hover:text-foreground @lg/composer:data-[state=open]:bg-muted'
+                      : 'bg-amber-500/10 text-amber-600 hover:bg-amber-500/15 dark:text-amber-400 @lg/composer:bg-transparent @lg/composer:text-muted-foreground @lg/composer:hover:bg-muted @lg/composer:hover:text-foreground @lg/composer:data-[state=open]:bg-muted'
+                )}
+              >
+                <CurrentIcon
+                  className={
+                    mode === 'auto'
+                      ? 'size-3.5 text-orange-600 dark:text-orange-400'
+                      : mode === 'readonly'
+                        ? 'size-3.5 text-emerald-600 dark:text-emerald-400'
+                        : 'size-3.5 text-amber-600 dark:text-amber-400'
+                  }
+                />
+                <span className="hidden @lg/composer:inline">
+                  {current.label}
+                </span>
+                <ChevronDown className="size-3 opacity-70" />
+              </button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{current.description}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="start" className="w-72">
+          {options.map((opt) => {
+            const Icon = opt.icon
+            return (
+              <DropdownMenuItem
+                key={opt.value}
+                onSelect={() => {
+                  if (opt.value === 'auto' && mode !== 'auto') {
+                    setConfirmAutoOpen(true)
+                    return
+                  }
+                  setMode(opt.value)
+                }}
+                className="items-start gap-2"
+              >
+                <Icon className="mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{opt.label}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {opt.description}
+                  </div>
                 </div>
-              </div>
-              {mode === opt.value ? (
-                <Check className="mt-0.5 text-primary" />
-              ) : null}
-            </DropdownMenuItem>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+                {mode === opt.value ? (
+                  <Check className="mt-0.5 text-primary" />
+                ) : null}
+              </DropdownMenuItem>
+            )
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={confirmAutoOpen} onOpenChange={setConfirmAutoOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-orange-500" />
+              {t(
+                'aiWorkspace.autoConfirmDialog.title',
+                'Enable Auto-approve for this session?'
+              )}
+            </DialogTitle>
+            <DialogDescription>
+              {t(
+                'aiWorkspace.autoConfirmDialog.description',
+                'In Auto-approve mode, Kite AI will execute mutations (including resource deletions, pod exec, and external MCP write tools) without asking for confirmation. Your Kubernetes RBAC permissions and audit logs remain enforced, and new threads will reset to Operate mode.'
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmAutoOpen(false)}
+            >
+              {t('common.actions.cancel', 'Cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setMode('auto')
+                setConfirmAutoOpen(false)
+              }}
+            >
+              {t(
+                'aiWorkspace.autoConfirmDialog.confirm',
+                'Enable Auto-approve'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

@@ -143,6 +143,14 @@ func registerAdminRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, cm *
 	generalSettingAPI.GET("/", settings.HandleGetGeneralSetting)
 	generalSettingAPI.PUT("/", settings.HandleUpdateGeneralSetting)
 
+	mcpServerAPI := adminAPI.Group("/mcp-servers")
+	mcpServerAPI.GET("/", ai.HandleListMCPServers)
+	mcpServerAPI.POST("/", ai.HandleCreateMCPServer)
+	mcpServerAPI.POST("/test", ai.HandleTestMCPServerConfig)
+	mcpServerAPI.PUT("/:id", ai.HandleUpdateMCPServer)
+	mcpServerAPI.DELETE("/:id", ai.HandleDeleteMCPServer)
+	mcpServerAPI.POST("/:id/test", ai.HandleTestMCPServerByID)
+
 	templateAPI := adminAPI.Group("/templates")
 	templateAPI.POST("/", templates.CreateTemplate)
 	templateAPI.PUT("/:id", templates.UpdateTemplate)

@@ -104,6 +104,7 @@ func InitDB() {
 		ResourceTemplate{},
 		PendingSession{},
 		AIThread{},
+		MCPServer{},
 		HelmRepository{},
 		ScheduledTask{},
 		Plugin{},

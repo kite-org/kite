@@ -77,12 +77,14 @@ type PageContext struct {
 
 // Agent handles the AI conversation loop with tool calling.
 type Agent struct {
-	providerName string
-	provider     modelProvider
-	cs           *cluster.ClientSet
-	model        string
-	effort       string
-	maxTokens    int
+	providerName     string
+	provider         modelProvider
+	cs               *cluster.ClientSet
+	model            string
+	effort           string
+	maxTokens        int
+	allowAutoApprove bool
+	mcpTools         map[string]mcpCachedTool
 }
 
 type runtimePromptContext struct {
@@ -111,11 +113,17 @@ func NewAgent(cs *cluster.ClientSet, cfg *RuntimeConfig) (*Agent, error) {
 		maxTokens = cfg.MaxTokens
 	}
 
+	allowAutoApprove := true
+	if cfg != nil {
+		allowAutoApprove = cfg.AllowAutoApprove
+	}
+
 	agent := &Agent{
-		providerName: provider,
-		cs:           cs,
-		model:        modelName,
-		maxTokens:    maxTokens,
+		providerName:     provider,
+		cs:               cs,
+		model:            modelName,
+		maxTokens:        maxTokens,
+		allowAutoApprove: allowAutoApprove,
 	}
 
 	switch provider {
@@ -250,9 +258,10 @@ func buildContextualSystemPrompt(pageCtx *PageContext, runtimeCtx runtimePromptC
 const maxAgentIterations = 100
 
 const (
-	continuationConfirm = "confirm"
-	continuationSubmit  = "submit"
-	continuationDeny    = "deny"
+	continuationConfirm    = "confirm"
+	continuationConfirmAll = "confirm_all"
+	continuationSubmit     = "submit"
+	continuationDeny       = "deny"
 )
 
 func (a *Agent) ProcessChat(c *gin.Context, req *ChatRequest, sendEvent func(AgentEvent)) {
@@ -262,6 +271,9 @@ func (a *Agent) ProcessChat(c *gin.Context, req *ChatRequest, sendEvent func(Age
 		language = "en"
 	}
 	mode := normalizeAIMode(req.Mode)
+	if mode == AIModeAuto && !a.allowAutoApprove {
+		mode = AIModeReadWrite
+	}
 	systemPrompt := buildContextualSystemPrompt(req.PageContext, runtimeCtx, language)
 	if mode == AIModeReadOnly {
 		systemPrompt += "\n\nWorkspace mode: Read-Only Diagnostics.\n- You are restricted to read-only inspection tools. Do not attempt to mutate cluster resources or exec commands. Provide root-cause analysis and concrete kubectl/YAML recommendations for the user to review."
@@ -313,9 +325,15 @@ func (a *Agent) ContinuePending(
 			return err
 		}
 		result = ToolResult{ToolCallID: toolCall.ID, ToolName: toolCall.Name, Content: content}
-	case MutationTools[toolCall.Name]:
-		if action != continuationConfirm {
+	case MutationTools[toolCall.Name] || mcpToolRequiresConfirmation(c.Request.Context(), toolCall.Name, a.mcpTools):
+		if action != continuationConfirm && action != continuationConfirmAll {
 			return fmt.Errorf("pending action requires confirmation")
+		}
+		if action == continuationConfirmAll {
+			if !a.allowAutoApprove {
+				return fmt.Errorf("auto-approve mode is disabled by administrator")
+			}
+			session.Mode = AIModeAuto
 		}
 		executeMutation = true
 	default:
@@ -327,7 +345,7 @@ func (a *Agent) ContinuePending(
 	}
 	if executeMutation {
 		start := time.Now()
-		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		content, isError := a.executeTool(c, toolCall.Name, toolCall.Arguments)
 		summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, isError)
 		result = ToolResult{
 			ToolCallID: toolCall.ID,
@@ -360,6 +378,10 @@ func (a *Agent) runConversation(
 	sendEvent func(AgentEvent),
 ) {
 	tools := toolDefinitions(a.cs, mode)
+	if mcpDefs, mcpToolMap := loadActiveMCPTools(c.Request.Context(), mode); len(mcpDefs) > 0 {
+		tools = append(tools, mcpDefs...)
+		a.mcpTools = mcpToolMap
+	}
 	for iteration := startIteration; iteration < maxAgentIterations; iteration++ {
 		message, err := a.provider.Stream(c.Request.Context(), providerRequest{
 			SystemPrompt: systemPrompt,
@@ -471,7 +493,7 @@ func (a *Agent) processToolBatch(
 			return session.Messages, true
 		}
 
-		if MutationTools[toolCall.Name] {
+		if (!a.allowAutoApprove || normalizeAIMode(session.Mode) != AIModeAuto) && (MutationTools[toolCall.Name] || mcpToolRequiresConfirmation(c.Request.Context(), toolCall.Name, a.mcpTools)) {
 			content, isError := AuthorizeTool(c, a.cs, toolCall.Name, toolCall.Arguments)
 			if isError {
 				summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, true)
@@ -511,7 +533,7 @@ func (a *Agent) processToolBatch(
 		}
 
 		start := time.Now()
-		content, isError := ExecuteTool(c.Request.Context(), c, a.cs, toolCall.Name, toolCall.Arguments)
+		content, isError := a.executeTool(c, toolCall.Name, toolCall.Arguments)
 		summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, isError)
 		result := ToolResult{
 			ToolCallID: toolCall.ID,
@@ -534,4 +556,14 @@ func (a *Agent) processToolBatch(
 		})
 	}
 	return session.Messages, false
+}
+
+func (a *Agent) executeTool(c *gin.Context, toolName string, args map[string]interface{}) (string, bool) {
+	if isMCPToolName(toolName) {
+		if result, isError := AuthorizeTool(c, a.cs, toolName, args); isError {
+			return result, true
+		}
+		return executeMCPTool(c.Request.Context(), toolName, args, a.mcpTools)
+	}
+	return ExecuteTool(c.Request.Context(), c, a.cs, toolName, args)
 }
