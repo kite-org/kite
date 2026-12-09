@@ -15,6 +15,7 @@ import (
 	"github.com/zxh326/kite/pkg/images"
 	"github.com/zxh326/kite/pkg/metrics"
 	"github.com/zxh326/kite/pkg/middleware"
+	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/plugins"
 	"github.com/zxh326/kite/pkg/proxy"
 	"github.com/zxh326/kite/pkg/rbac"
@@ -159,65 +160,95 @@ func registerAdminRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, cm *
 	helmChartsHandler.RegisterAdminRoutes(adminAPI)
 }
 
+type clusterRouteHandlers struct {
+	helmCharts      *helm.HelmChartHandler
+	metrics         *metrics.Handler
+	logs            *resources.LogsHandler
+	terminal        *terminal.TerminalHandler
+	nodeTerminal    *terminal.NodeTerminalHandler
+	kubectlTerminal *terminal.KubectlTerminalHandler
+	search          *search.SearchHandler
+	resourceApply   *resources.ResourceApplyHandler
+	proxy           *proxy.ProxyHandler
+}
+
+func requireClusterAccess() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		cs := c.MustGet("cluster").(*cluster.ClientSet)
+		user := c.MustGet("user").(model.User)
+		if !rbac.CanAccessCluster(user, cs.Name) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Access denied"})
+			return
+		}
+		c.Next()
+	}
+}
+
 func registerProtectedRoutes(r *gin.RouterGroup, authHandler *auth.AuthHandler, cm *cluster.ClusterManager, helmChartsHandler *helm.HelmChartHandler) {
 	api := r.Group("/api/v1")
 	api.GET("/clusters", authHandler.RequireAuth(), cm.GetClusters)
 	api.GET("/plugins", authHandler.RequireAuth(), plugins.ListActive)
 	api.GET("/plugins/:id/settings", authHandler.RequireAuth(), plugins.GetSetting)
 	api.PUT("/plugins/:id/settings", authHandler.RequireAuth(), authHandler.RequireAdmin(), plugins.UpdateSetting)
+
+	handlers := &clusterRouteHandlers{
+		helmCharts:      helmChartsHandler,
+		metrics:         metrics.NewHandler(),
+		logs:            resources.NewLogsHandler(),
+		terminal:        terminal.NewTerminalHandler(),
+		nodeTerminal:    terminal.NewNodeTerminalHandler(),
+		kubectlTerminal: terminal.NewKubectlTerminalHandler(),
+		search:          search.NewSearchHandler(resources.SearchFuncs()),
+		resourceApply:   resources.NewResourceApplyHandler(),
+		proxy:           proxy.NewProxyHandler(),
+	}
+
 	defaultAPI := api.Group("")
 	defaultAPI.Use(authHandler.RequireAuth(), middleware.ClusterMiddleware(cm))
-	registerClusterProtectedRoutes(defaultAPI, helmChartsHandler)
+	registerClusterProtectedRoutes(defaultAPI, handlers)
 
 	clusterAPI := api.Group("/_clusters/:cluster")
 	clusterAPI.Use(authHandler.RequireAuth(), middleware.ClusterMiddleware(cm))
-	registerClusterProtectedRoutes(clusterAPI, helmChartsHandler)
+	registerClusterProtectedRoutes(clusterAPI, handlers)
 }
 
-func registerClusterProtectedRoutes(api *gin.RouterGroup, helmChartsHandler *helm.HelmChartHandler) {
+func registerClusterProtectedRoutes(api *gin.RouterGroup, handlers *clusterRouteHandlers) {
 	api.GET("/overview", system.GetOverview)
 
-	metricsHandler := metrics.NewHandler()
-	api.GET("/prometheus/query", metricsHandler.QueryPrometheus)
-	api.GET("/prometheus/query_range", metricsHandler.QueryPrometheus)
-	api.GET("/prometheus/resource-usage-history", metricsHandler.GetResourceUsageHistory)
-	api.GET("/prometheus/pods/:namespace/:podName/metrics", metricsHandler.GetPodMetrics)
+	api.GET("/prometheus/query", handlers.metrics.QueryPrometheus)
+	api.GET("/prometheus/query_range", handlers.metrics.QueryPrometheus)
+	api.GET("/prometheus/resource-usage-history", handlers.metrics.GetResourceUsageHistory)
+	api.GET("/prometheus/pods/:namespace/:podName/metrics", handlers.metrics.GetPodMetrics)
 
-	logsHandler := resources.NewLogsHandler()
-	api.GET("/logs/:namespace/:podName/ws", logsHandler.HandleLogsWebSocket)
+	api.GET("/logs/:namespace/:podName/ws", handlers.logs.HandleLogsWebSocket)
 
-	terminalHandler := terminal.NewTerminalHandler()
-	api.GET("/terminal/:namespace/:podName/ws", terminalHandler.HandleTerminalWebSocket)
+	api.GET("/terminal/:namespace/:podName/ws", handlers.terminal.HandleTerminalWebSocket)
 
-	nodeTerminalHandler := terminal.NewNodeTerminalHandler()
-	api.GET("/node-terminal/:nodeName/ws", nodeTerminalHandler.HandleNodeTerminalWebSocket)
+	api.GET("/node-terminal/:nodeName/ws", handlers.nodeTerminal.HandleNodeTerminalWebSocket)
 
-	kubectlTerminalHandler := terminal.NewKubectlTerminalHandler()
-	api.GET("/kubectl-terminal/ws", kubectlTerminalHandler.HandleKubectlTerminalWebSocket)
+	api.GET("/kubectl-terminal/ws", handlers.kubectlTerminal.HandleKubectlTerminalWebSocket)
 
-	searchHandler := search.NewSearchHandler(resources.SearchFuncs())
-	api.GET("/search", searchHandler.GlobalSearch)
+	api.GET("/search", handlers.search.GlobalSearch)
 
-	resourceApplyHandler := resources.NewResourceApplyHandler()
-	api.POST("/resources/apply", resourceApplyHandler.ApplyResource)
+	api.POST("/resources/apply", handlers.resourceApply.ApplyResource)
 	api.GET("/resources/resolve", resources.ResolveResource)
 
 	api.GET("/image/tags", images.GetImageTags)
 	api.GET("/templates", templates.ListTemplates)
 
-	helmChartsHandler.RegisterRoutes(api)
+	handlers.helmCharts.RegisterRoutes(api)
 
-	proxyHandler := proxy.NewProxyHandler()
-	proxyHandler.RegisterRoutes(api)
+	handlers.proxy.RegisterRoutes(api)
 
-	api.GET("/ai/models", ai.HandleListModels)
-	api.GET("/ai/threads", ai.HandleListThreads)
-	api.POST("/ai/threads", ai.HandleCreateThread)
-	api.GET("/ai/threads/:id", ai.HandleGetThread)
-	api.PUT("/ai/threads/:id", ai.HandleUpdateThread)
-	api.DELETE("/ai/threads/:id", ai.HandleDeleteThread)
-	api.POST("/ai/chat", ai.HandleChat)
-	api.POST("/ai/continue", ai.HandleContinue)
+	aiGroup := api.Group("/ai", requireClusterAccess())
+	aiGroup.GET("/models", ai.HandleListModels)
+	aiGroup.GET("/threads", ai.HandleListThreads)
+	aiGroup.POST("/threads", ai.HandleCreateThread)
+	aiGroup.GET("/threads/:id", ai.HandleGetThread)
+	aiGroup.PUT("/threads/:id", ai.HandleUpdateThread)
+	aiGroup.DELETE("/threads/:id", ai.HandleDeleteThread)
+	aiGroup.POST("/chat", ai.HandleChat)
+	aiGroup.POST("/continue", ai.HandleContinue)
 
 	api.Use(middleware.RBACMiddleware())
 	resources.RegisterRoutes(api)
