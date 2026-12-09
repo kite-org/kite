@@ -46,20 +46,27 @@ func (h *CRHandler) getCRDByName(ctx context.Context, client *kube.K8sClient, cr
 	return &crd, nil
 }
 
-// getGVRFromCRD extracts GroupVersionResource from CRD
-func (h *CRHandler) getGVRFromCRD(crd *apiextensionsv1.CustomResourceDefinition) schema.GroupVersionResource {
-	// Use the first served version as default
-	var version string
+func selectCRDVersion(crd *apiextensionsv1.CustomResourceDefinition) string {
+	var fallback string
 	for _, v := range crd.Spec.Versions {
-		if v.Served {
-			version = v.Name
-			break
+		if !v.Served {
+			continue
+		}
+		if v.Storage {
+			return v.Name
+		}
+		if fallback == "" {
+			fallback = v.Name
 		}
 	}
+	return fallback
+}
 
+// getGVRFromCRD extracts GroupVersionResource from CRD
+func (h *CRHandler) getGVRFromCRD(crd *apiextensionsv1.CustomResourceDefinition) schema.GroupVersionResource {
 	return schema.GroupVersionResource{
 		Group:    crd.Spec.Group,
-		Version:  version,
+		Version:  selectCRDVersion(crd),
 		Resource: crd.Spec.Names.Plural,
 	}
 }
@@ -677,10 +684,9 @@ func (h *CRHandler) Delete(c *gin.Context) {
 		}
 		err := kube.WaitForResourceDeletion(ctx, cs.K8sClient, cr, timeout)
 		if err != nil {
-			if forceDelete {
-				cr.SetFinalizers([]string{})
-				if err := cs.K8sClient.Update(ctx, cr); err != nil {
-					klog.Errorf("Failed to remove finalizers for %s/%s: %v", cr.GetNamespace(), cr.GetName(), err)
+			if forceDelete && ctx.Err() == nil {
+				if patchErr := cs.K8sClient.Patch(ctx, cr, client.RawPatch(types.MergePatchType, []byte(`{"metadata":{"finalizers":null}}`))); patchErr != nil && !errors.IsNotFound(patchErr) {
+					klog.Errorf("Failed to remove finalizers for %s/%s: %v", cr.GetNamespace(), cr.GetName(), patchErr)
 				}
 				err = kube.WaitForResourceDeletion(ctx, cs.K8sClient, cr, 1*time.Second)
 				if err == nil {
