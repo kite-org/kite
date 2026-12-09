@@ -86,16 +86,20 @@ func (s *SliceString) Scan(value interface{}) error {
 		*s = nil
 		return nil
 	}
-	var strArray []string
+	var raw string
 	switch v := value.(type) {
 	case string:
-		strArray = strings.Split(v, ",")
+		raw = v
 	case []byte:
-		strArray = strings.Split(string(v), ",")
+		raw = string(v)
 	default:
 		return fmt.Errorf("cannot scan %T into SliceString", value)
 	}
-	*s = SliceString(strArray)
+	if raw == "" {
+		*s = SliceString{}
+		return nil
+	}
+	*s = SliceString(strings.Split(raw, ","))
 	return nil
 }
 

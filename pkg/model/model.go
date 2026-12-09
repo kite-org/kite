@@ -49,7 +49,7 @@ func InitDB() {
 			Logger: newLogger,
 		}
 		if common.DBType == "sqlite" {
-			DB, err = gorm.Open(sqlite.Open(dsn), cfg)
+			DB, err = gorm.Open(sqlite.Open(buildSQLiteDSN(dsn)), cfg)
 			if err != nil {
 				panic("failed to connect database: " + err.Error())
 			}
@@ -119,6 +119,42 @@ func InitDB() {
 	if err == nil {
 		sqldb.SetMaxOpenConns(common.DBMaxOpenConns)
 		sqldb.SetMaxIdleConns(common.DBMaxIdleConns)
-		sqldb.SetConnMaxLifetime(common.DBMaxIdleTime)
+		sqldb.SetConnMaxIdleTime(common.DBMaxIdleTime)
 	}
+}
+
+func buildSQLiteDSN(dsn string) string {
+	if strings.TrimSpace(dsn) == "" {
+		return dsn
+	}
+	lower := strings.ToLower(dsn)
+	query := ""
+	if idx := strings.Index(lower, "?"); idx >= 0 {
+		query = lower[idx+1:]
+	}
+
+	var pragmas []string
+	if !strings.Contains(query, "foreign_keys") {
+		pragmas = append(pragmas, "_pragma=foreign_keys(1)")
+	}
+	if !strings.Contains(query, "busy_timeout") {
+		pragmas = append(pragmas, "_pragma=busy_timeout(5000)")
+	}
+	isMemory := strings.Contains(lower, ":memory:") || strings.Contains(query, "mode=memory")
+	if !isMemory && !strings.Contains(query, "journal_mode") {
+		pragmas = append(pragmas, "_pragma=journal_mode(WAL)")
+	}
+	if len(pragmas) == 0 {
+		return dsn
+	}
+
+	separator := "?"
+	if strings.Contains(dsn, "?") {
+		if strings.HasSuffix(dsn, "?") || strings.HasSuffix(dsn, "&") {
+			separator = ""
+		} else {
+			separator = "&"
+		}
+	}
+	return dsn + separator + strings.Join(pragmas, "&")
 }
