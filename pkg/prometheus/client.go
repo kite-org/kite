@@ -207,11 +207,13 @@ func (c *Client) QueryRange(ctx context.Context, query string, r v1.Range, opts 
 	return result, warnings, err
 }
 
-func (c *Client) GetCPUUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	// Build query conditionally based on whether pod name prefix and container are provided
-	conditions := []string{
-		`container!="POD"`, // Exclude the "POD" container
-		`container!=""`,    // Exclude empty containers
+func (c *Client) queryPodMetricRange(ctx context.Context, queryFormat string, excludePodContainers bool, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
+	var conditions []string
+	if excludePodContainers {
+		conditions = append(conditions,
+			`container!="POD"`, // Exclude the "POD" container
+			`container!=""`,    // Exclude empty containers
+		)
 	}
 	if podNamePrefix != "" {
 		conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podNamePrefix+".*"))
@@ -222,93 +224,32 @@ func (c *Client) GetCPUUsage(ctx context.Context, namespace, podNamePrefix, cont
 	if namespace != "" {
 		conditions = append(conditions, fmt.Sprintf(`namespace=%q`, namespace))
 	}
-	query := fmt.Sprintf(`sum(rate(container_cpu_usage_seconds_total{%s}[1m]))`, strings.Join(conditions, ","))
+	query := fmt.Sprintf(queryFormat, strings.Join(conditions, ","))
 	return c.queryRange(ctx, query, start, end, step)
+}
+
+func (c *Client) GetCPUUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
+	return c.queryPodMetricRange(ctx, `sum(rate(container_cpu_usage_seconds_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetMemoryUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	// Build query conditionally based on whether pod name prefix and container are provided
-	conditions := []string{
-		`container!="POD"`, // Exclude the "POD" container
-		`container!=""`,    // Exclude empty containers
-	}
-	if podNamePrefix != "" {
-		conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podNamePrefix+".*"))
-	}
-	if container != "" {
-		conditions = append(conditions, fmt.Sprintf(`container=%q`, container))
-	}
-	if namespace != "" {
-		conditions = append(conditions, fmt.Sprintf(`namespace=%q`, namespace))
-	}
-	query := fmt.Sprintf(`sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`, strings.Join(conditions, ","))
-	return c.queryRange(ctx, query, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetNetworkInUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	conditions := []string{}
-	if podNamePrefix != "" {
-		conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podNamePrefix+".*"))
-	}
-	if container != "" {
-		conditions = append(conditions, fmt.Sprintf(`container=%q`, container))
-	}
-	if namespace != "" {
-		conditions = append(conditions, fmt.Sprintf(`namespace=%q`, namespace))
-	}
-	query := fmt.Sprintf(`sum(rate(container_network_receive_bytes_total{%s}[1m]))`, strings.Join(conditions, ","))
-	return c.queryRange(ctx, query, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_network_receive_bytes_total{%s}[1m]))`, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetNetworkOutUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	conditions := []string{}
-	if podNamePrefix != "" {
-		conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podNamePrefix+".*"))
-	}
-	if container != "" {
-		conditions = append(conditions, fmt.Sprintf(`container=%q`, container))
-	}
-	if namespace != "" {
-		conditions = append(conditions, fmt.Sprintf(`namespace=%q`, namespace))
-	}
-	query := fmt.Sprintf(`sum(rate(container_network_transmit_bytes_total{%s}[1m]))`, strings.Join(conditions, ","))
-	return c.queryRange(ctx, query, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_network_transmit_bytes_total{%s}[1m]))`, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetDiskReadUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	conditions := []string{
-		`container!="POD"`, // Exclude the "POD" container
-		`container!=""`,    // Exclude empty containers
-	}
-	if podNamePrefix != "" {
-		conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podNamePrefix+".*"))
-	}
-	if container != "" {
-		conditions = append(conditions, fmt.Sprintf(`container=%q`, container))
-	}
-	if namespace != "" {
-		conditions = append(conditions, fmt.Sprintf(`namespace=%q`, namespace))
-	}
-	query := fmt.Sprintf(`sum(rate(container_fs_reads_bytes_total{%s}[1m]))`, strings.Join(conditions, ","))
-	return c.queryRange(ctx, query, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_reads_bytes_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetDiskWriteUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	conditions := []string{
-		`container!="POD"`, // Exclude the "POD" container
-		`container!=""`,    // Exclude empty containers
-	}
-	if podNamePrefix != "" {
-		conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podNamePrefix+".*"))
-	}
-	if container != "" {
-		conditions = append(conditions, fmt.Sprintf(`container=%q`, container))
-	}
-	if namespace != "" {
-		conditions = append(conditions, fmt.Sprintf(`namespace=%q`, namespace))
-	}
-	query := fmt.Sprintf(`sum(rate(container_fs_writes_bytes_total{%s}[1m]))`, strings.Join(conditions, ","))
-	return c.queryRange(ctx, query, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_writes_bytes_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func FillMissingDataPoints(startTime time.Time, step time.Duration, existing []UsageDataPoint) []UsageDataPoint {
