@@ -215,6 +215,20 @@ func ResolveURL(baseURL, refURL string) string {
 	return resolved
 }
 
+func effectiveURLPort(u *url.URL) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http":
+		return "80"
+	case "https":
+		return "443"
+	default:
+		return ""
+	}
+}
+
 func sameURLHost(baseURL, targetURL string) bool {
 	base, err := url.Parse(baseURL)
 	if err != nil {
@@ -224,7 +238,10 @@ func sameURLHost(baseURL, targetURL string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.EqualFold(base.Hostname(), target.Hostname())
+	return base.Hostname() != "" &&
+		strings.EqualFold(base.Scheme, target.Scheme) &&
+		strings.EqualFold(base.Hostname(), target.Hostname()) &&
+		effectiveURLPort(base) == effectiveURLPort(target)
 }
 
 func archiveCacheKey(chartURL string, repository *model.HelmRepository) RepositoryCacheKey {

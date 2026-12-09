@@ -58,14 +58,6 @@ func loadOCIRepositoryIndex(repository model.HelmRepository) (*repo.IndexFile, e
 		return nil, fmt.Errorf("no semver chart versions found at %s (non-semver tags are ignored)", repository.URL)
 	}
 
-	latestChart, err := LoadArchive(ociChartVersionURL(repository.URL, tags[0]), &repository)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load chart at %s: %w", repository.URL, err)
-	}
-	if latestChart.Metadata != nil && latestChart.Metadata.Name != "" {
-		chartName = latestChart.Metadata.Name
-	}
-
 	entries := make(repo.ChartVersions, 0, len(tags))
 	for _, tag := range tags {
 		entries = append(entries, &repo.ChartVersion{
@@ -73,14 +65,30 @@ func loadOCIRepositoryIndex(repository model.HelmRepository) (*repo.IndexFile, e
 			URLs:     []string{ociChartVersionURL(repository.URL, tag)},
 		})
 	}
+	indexFile := &repo.IndexFile{Entries: map[string]repo.ChartVersions{chartName: entries}}
+	indexFile.SortEntries()
+	entries = indexFile.Entries[chartName]
+
+	latestChart, err := LoadArchive(entries[0].URLs[0], &repository)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load chart at %s: %w", repository.URL, err)
+	}
 	if latestChart.Metadata != nil {
+		if latestChart.Metadata.Name != "" && latestChart.Metadata.Name != chartName {
+			delete(indexFile.Entries, chartName)
+			chartName = latestChart.Metadata.Name
+			for _, entry := range entries {
+				entry.Name = chartName
+			}
+			indexFile.Entries[chartName] = entries
+		}
 		metadata := *latestChart.Metadata
 		metadata.Name = chartName
 		metadata.Version = entries[0].Version
 		entries[0].Metadata = &metadata
 	}
 
-	return &repo.IndexFile{Entries: map[string]repo.ChartVersions{chartName: entries}}, nil
+	return indexFile, nil
 }
 
 func listOCIChartVersions(repository *model.HelmRepository, chartURL string) ([]string, error) {
