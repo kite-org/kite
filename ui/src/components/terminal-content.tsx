@@ -365,9 +365,13 @@ export function Terminal({
       if (speedUpdateTimerRef.current)
         clearInterval(speedUpdateTimerRef.current)
       if (fitAddonRef.current) {
-        const { cols, rows } = fitAddonRef.current.proposeDimensions()!
-        if (cols && rows) {
-          const message = JSON.stringify({ type: 'resize', cols, rows })
+        const dims = fitAddonRef.current.proposeDimensions()
+        if (dims?.cols && dims?.rows) {
+          const message = JSON.stringify({
+            type: 'resize',
+            cols: dims.cols,
+            rows: dims.rows,
+          })
           websocket.send(message)
           updateNetworkStats(new Blob([message]).size, true)
         }
@@ -459,6 +463,10 @@ export function Terminal({
         if (!fitAddonRef.current || websocket.readyState !== WebSocket.OPEN) {
           return
         }
+        const dims = fitAddonRef.current.proposeDimensions()
+        if (!dims?.cols || !dims?.rows) {
+          return
+        }
         fitAddonRef.current.fit()
         const { cols, rows } = terminal
         const message = JSON.stringify({ type: 'resize', cols, rows })
@@ -490,6 +498,9 @@ export function Terminal({
 
     return () => {
       window.removeEventListener('resize', handleResize)
+      if (resizeDebounceTimer) {
+        clearTimeout(resizeDebounceTimer)
+      }
       if (resizeObserver) {
         resizeObserver.disconnect()
       }
