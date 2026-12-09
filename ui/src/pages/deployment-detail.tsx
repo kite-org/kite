@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import {
   createResource,
   patchResource,
+  restartWorkload,
   updateResource,
   updateResourceFromYaml,
   useRelatedResources,
@@ -153,14 +154,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
   const handleRestart = useCallback(async () => {
     if (!deployment) return
     try {
-      const updated = { ...deployment } as Deployment
-      if (!updated.spec!.template?.metadata?.annotations) {
-        updated.spec!.template!.metadata!.annotations = {}
-      }
-      updated.spec!.template!.metadata!.annotations![
-        'kite.kubernetes.io/restartedAt'
-      ] = new Date().toISOString()
-      await updateResource('deployments', name, namespace, updated)
+      await restartWorkload('deployments', name, namespace)
       toast.success(
         t('detail.status.restartInitiated', { resource: 'Deployment' })
       )
