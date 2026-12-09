@@ -190,8 +190,9 @@ export const useHelmReleaseAutoUpgrade = (
   name: string,
   options?: { enabled?: boolean; staleTime?: number }
 ) => {
+  const { currentCluster } = useCluster()
   return useQuery({
-    queryKey: ['helmrelease-auto-upgrade', namespace, name],
+    queryKey: ['helmrelease-auto-upgrade', currentCluster, namespace, name],
     queryFn: () => fetchHelmReleaseAutoUpgrade(namespace, name),
     enabled: (options?.enabled ?? true) && !!namespace && !!name,
     staleTime: options?.staleTime || 30000,
@@ -232,8 +233,9 @@ export const useHelmReleaseHistory = (
   name: string,
   options?: { enabled?: boolean; staleTime?: number }
 ) => {
+  const { currentCluster } = useCluster()
   return useQuery({
-    queryKey: ['helmrelease-history', namespace, name],
+    queryKey: ['helmrelease-history', currentCluster, namespace, name],
     queryFn: () => fetchHelmReleaseHistory(namespace, name),
     enabled: options?.enabled ?? true,
     staleTime: options?.staleTime || 30000,
@@ -625,7 +627,7 @@ export const patchResource = async <T extends ResourceType>(
 }
 
 export const restartWorkload = async (
-  resource: 'deployments' | 'statefulsets',
+  resource: 'deployments' | 'statefulsets' | 'daemonsets',
   name: string,
   namespace: string
 ): Promise<void> => {
@@ -706,8 +708,9 @@ export const useResourcesEvents = <T extends ResourceType>(
   name: string,
   namespace?: string
 ) => {
+  const { currentCluster } = useCluster()
   return useQuery({
-    queryKey: ['resource-events', resource, namespace, name],
+    queryKey: ['resource-events', currentCluster, resource, namespace, name],
     queryFn: () => {
       const endpoint =
         '/events/resources?' +
@@ -720,7 +723,8 @@ export const useResourcesEvents = <T extends ResourceType>(
     },
     select: (data: ResourcesTypeMap['events']): ResourcesItems<'events'> =>
       data.items,
-    placeholderData: (prevData) => prevData,
+    placeholderData: (prevData, previousQuery) =>
+      previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
   })
 }
 
@@ -737,9 +741,11 @@ export const useResources = <T extends ResourceType>(
     reduce?: boolean
   }
 ) => {
+  const { currentCluster } = useCluster()
   return useQuery({
     queryKey: [
       resource,
+      currentCluster,
       namespace,
       options?.limit,
       options?.labelSelector,
@@ -757,7 +763,8 @@ export const useResources = <T extends ResourceType>(
     },
     enabled: !options?.disable,
     select: (data: ResourcesTypeMap[T]): ResourcesItems<T> => data.items,
-    placeholderData: (prevData) => prevData,
+    placeholderData: (prevData, previousQuery) =>
+      previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
     refetchInterval: options?.refreshInterval || 0,
     staleTime: options?.staleTime || (resource === 'crds' ? 5000 : 1000),
   })
@@ -774,6 +781,7 @@ export function useResourcesWatch<T extends ResourceType>(
     enabled?: boolean
   }
 ) {
+  const { currentCluster } = useCluster()
   const [data, setData] = useState<ResourcesItems<T> | undefined>(undefined)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
@@ -788,7 +796,7 @@ export function useResourcesWatch<T extends ResourceType>(
       params.append('labelSelector', options.labelSelector)
     if (options?.fieldSelector)
       params.append('fieldSelector', options.fieldSelector)
-    appendCurrentClusterParam(params)
+    appendCurrentClusterParam(params, currentCluster)
     return withSubPath(
       `${API_BASE_URL}/${resource}/${ns}/watch?${params.toString()}`
     )
@@ -798,6 +806,7 @@ export function useResourcesWatch<T extends ResourceType>(
     options?.reduce,
     options?.labelSelector,
     options?.fieldSelector,
+    currentCluster,
   ])
 
   const disconnect = useCallback(() => {
@@ -955,8 +964,9 @@ export const useDescribe = (
   namespace?: string,
   options?: { staleTime?: number; enabled?: boolean }
 ) => {
+  const { currentCluster } = useCluster()
   return useQuery({
-    queryKey: [resourceType, name, namespace, 'describe'],
+    queryKey: [resourceType, currentCluster, name, namespace, 'describe'],
     queryFn: () => fetchDescribe(resourceType, name, namespace),
     enabled: (options?.enabled ?? true) && !!name,
     staleTime: options?.staleTime || 0,
@@ -1105,11 +1115,13 @@ export function useRelatedResources(
   name: string,
   namespace?: string
 ) {
+  const { currentCluster } = useCluster()
   return useQuery({
-    queryKey: ['related-resources', resource, name, namespace],
+    queryKey: ['related-resources', currentCluster, resource, name, namespace],
     queryFn: () => getRelatedResources(resource, name, namespace),
     staleTime: 60 * 1000, // 1 min
-    placeholderData: (prev) => prev,
+    placeholderData: (prevData, previousQuery) =>
+      previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
   })
 }
 // Resource History API
@@ -1180,9 +1192,11 @@ export const useResourceHistory = (
   pageSize: number = 10,
   options?: { enabled?: boolean; staleTime?: number }
 ) => {
+  const { currentCluster } = useCluster()
   return useQuery({
     queryKey: [
       'resource-history',
+      currentCluster,
       resourceType,
       namespace,
       name,
