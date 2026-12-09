@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zxh326/kite/pkg/common"
@@ -21,6 +22,8 @@ const DefaultGeneralClusterAgentImage = "ghcr.io/kite-org/kite:latest"
 const GeneralAIProviderOpenAI = "openai"
 const GeneralAIProviderAnthropic = "anthropic"
 const DefaultGeneralAIProvider = GeneralAIProviderOpenAI
+
+var jwtSecretMu sync.Mutex
 
 func DefaultGeneralNodeTerminalImageValue() string {
 	image := strings.TrimSpace(common.NodeTerminalImage)
@@ -155,8 +158,8 @@ func GetGeneralSetting() (*GeneralSetting, error) {
 		KubectlImage:         DefaultGeneralKubectlImageValue(),
 		NodeTerminalImage:    DefaultGeneralNodeTerminalImageValue(),
 		ClusterAgentImage:    DefaultGeneralClusterAgentImageValue(),
-		EnableAnalytics:      common.EnableAnalytics,
-		EnableVersionCheck:   common.EnableVersionCheck,
+		EnableAnalytics:      common.IsAnalyticsEnabled(),
+		EnableVersionCheck:   common.IsVersionCheckEnabled(),
 		EnableMFA:            true,
 		EnablePasskeyLogin:   true,
 	}
@@ -189,16 +192,19 @@ func applyRuntimeGeneralSetting(setting *GeneralSetting) {
 	if setting == nil {
 		return
 	}
-	common.EnableAnalytics = setting.EnableAnalytics
-	common.EnableVersionCheck = setting.EnableVersionCheck
+	common.SetAnalyticsEnabled(setting.EnableAnalytics)
+	common.SetVersionCheckEnabled(setting.EnableVersionCheck)
 	registries, _ := common.NormalizeAllowedImageRegistries(setting.AllowedImageRegistries)
 	setting.AllowedImageRegistries = SliceString(registries)
 	common.SetAllowedImageRegistries(registries)
 }
 
 func ensureJWTSecret(setting *GeneralSetting, updates map[string]interface{}) error {
+	jwtSecretMu.Lock()
+	defer jwtSecretMu.Unlock()
+
 	storedSecret := strings.TrimSpace(string(setting.JWTSecret))
-	configuredSecret := strings.TrimSpace(common.JwtSecret)
+	configuredSecret := strings.TrimSpace(common.GetJWTSecret())
 
 	switch {
 	case configuredSecret != "" && configuredSecret != common.DefaultJWTSecret:
@@ -208,10 +214,10 @@ func ensureJWTSecret(setting *GeneralSetting, updates map[string]interface{}) er
 				updates["jwt_secret"] = setting.JWTSecret
 			}
 		}
-		common.JwtSecret = configuredSecret
+		common.SetJWTSecret(configuredSecret)
 		return nil
 	case storedSecret != "" && storedSecret != common.DefaultJWTSecret:
-		common.JwtSecret = storedSecret
+		common.SetJWTSecret(storedSecret)
 		return nil
 	default:
 		generatedSecret, err := generateJWTSecret()
@@ -219,7 +225,7 @@ func ensureJWTSecret(setting *GeneralSetting, updates map[string]interface{}) er
 			return err
 		}
 		setting.JWTSecret = SecretString(generatedSecret)
-		common.JwtSecret = generatedSecret
+		common.SetJWTSecret(generatedSecret)
 		if updates != nil {
 			updates["jwt_secret"] = setting.JWTSecret
 		}

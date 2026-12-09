@@ -23,7 +23,7 @@ const maxAuthTokenCookieValueLength = 3800
 
 func NewOAuthManager() *OAuthManager {
 	return &OAuthManager{
-		jwtSecret: common.JwtSecret,
+		jwtSecret: common.GetJWTSecret(),
 	}
 }
 
