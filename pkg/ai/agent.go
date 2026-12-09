@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -325,6 +326,17 @@ func (a *Agent) ContinuePending(
 			return err
 		}
 		result = ToolResult{ToolCallID: toolCall.ID, ToolName: toolCall.Name, Content: content}
+	case normalizeAIMode(session.Mode) == AIModeReadOnly && a.isMutationTool(c.Request.Context(), toolCall.Name):
+		content := fmt.Sprintf("Error: tool %q is not allowed in read-only mode", toolCall.Name)
+		summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, true)
+		result = ToolResult{
+			ToolCallID: toolCall.ID,
+			ToolName:   toolCall.Name,
+			Content:    content,
+			IsError:    true,
+			Summary:    summary,
+			Severity:   severity,
+		}
 	case MutationTools[toolCall.Name] || mcpToolRequiresConfirmation(c.Request.Context(), toolCall.Name, a.mcpTools):
 		if action != continuationConfirm && action != continuationConfirmAll {
 			return fmt.Errorf("pending action requires confirmation")
@@ -333,7 +345,9 @@ func (a *Agent) ContinuePending(
 			if !a.allowAutoApprove {
 				return fmt.Errorf("auto-approve mode is disabled by administrator")
 			}
-			session.Mode = AIModeAuto
+			if normalizeAIMode(session.Mode) != AIModeReadOnly {
+				session.Mode = AIModeAuto
+			}
 		}
 		executeMutation = true
 	default:
@@ -493,6 +507,23 @@ func (a *Agent) processToolBatch(
 			return session.Messages, true
 		}
 
+		if normalizeAIMode(session.Mode) == AIModeReadOnly && a.isMutationTool(c.Request.Context(), toolCall.Name) {
+			content := fmt.Sprintf("Error: tool %q is not allowed in read-only mode", toolCall.Name)
+			summary, severity := summarizeToolResult(toolCall.Name, toolCall.Arguments, content, true)
+			result := ToolResult{
+				ToolCallID: toolCall.ID,
+				ToolName:   toolCall.Name,
+				Content:    content,
+				IsError:    true,
+				Summary:    summary,
+				Severity:   severity,
+			}
+			sendEvent(AgentEvent{Type: "tool_result", Data: ToolResultEvent{ToolResult: result}})
+			session.ToolResults = append(session.ToolResults, toolResultBlock(result))
+			session.NextToolIndex++
+			continue
+		}
+
 		if (!a.allowAutoApprove || normalizeAIMode(session.Mode) != AIModeAuto) && (MutationTools[toolCall.Name] || mcpToolRequiresConfirmation(c.Request.Context(), toolCall.Name, a.mcpTools)) {
 			content, isError := AuthorizeTool(c, a.cs, toolCall.Name, toolCall.Arguments)
 			if isError {
@@ -556,6 +587,20 @@ func (a *Agent) processToolBatch(
 		})
 	}
 	return session.Messages, false
+}
+
+func (a *Agent) isMutationTool(ctx context.Context, toolName string) bool {
+	if MutationTools[toolName] {
+		return true
+	}
+	if !isMCPToolName(toolName) {
+		return false
+	}
+	tool, _, err := resolveMCPTool(ctx, toolName, a.mcpTools)
+	if err != nil {
+		return true
+	}
+	return !tool.ReadOnly
 }
 
 func (a *Agent) executeTool(c *gin.Context, toolName string, args map[string]interface{}) (string, bool) {
