@@ -241,12 +241,12 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		Description               string `json:"description"`
 		Config                    string `json:"config"`
 		PrometheusURL             string `json:"prometheusURL"`
-		InCluster                 bool   `json:"inCluster"`
-		Impersonate               bool   `json:"impersonate"`
+		InCluster                 *bool  `json:"inCluster"`
+		Impersonate               *bool  `json:"impersonate"`
 		ImpersonateUsernamePrefix string `json:"impersonateUsernamePrefix"`
 		ImpersonateGroupsPrefix   string `json:"impersonateGroupsPrefix"`
-		IsDefault                 bool   `json:"isDefault"`
-		Enabled                   bool   `json:"enabled"`
+		IsDefault                 *bool  `json:"isDefault"`
+		Enabled                   *bool  `json:"enabled"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -270,26 +270,36 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		return
 	}
 
-	if req.IsDefault && !cluster.IsDefault {
+	if req.IsDefault != nil && *req.IsDefault && !cluster.IsDefault {
 		if err := model.ClearDefaultCluster(); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
 	}
 	if cluster.ClusterAgent {
-		req.InCluster = false
+		inCluster := false
+		req.InCluster = &inCluster
 		req.Config = ""
 	}
 
 	updates := map[string]interface{}{
 		"description":                 req.Description,
 		"prometheus_url":              req.PrometheusURL,
-		"in_cluster":                  req.InCluster,
-		"impersonate":                 req.Impersonate,
 		"impersonate_username_prefix": req.ImpersonateUsernamePrefix,
 		"impersonate_groups_prefix":   req.ImpersonateGroupsPrefix,
-		"is_default":                  req.IsDefault,
-		"enable":                      req.Enabled,
+	}
+
+	if req.InCluster != nil {
+		updates["in_cluster"] = *req.InCluster
+	}
+	if req.Impersonate != nil {
+		updates["impersonate"] = *req.Impersonate
+	}
+	if req.IsDefault != nil {
+		updates["is_default"] = *req.IsDefault
+	}
+	if req.Enabled != nil {
+		updates["enable"] = *req.Enabled
 	}
 
 	if req.Name != "" && req.Name != cluster.Name {
