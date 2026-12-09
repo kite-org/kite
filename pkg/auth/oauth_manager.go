@@ -149,6 +149,12 @@ func (om *OAuthManager) RefreshJWT(c *gin.Context, tokenString string) (string, 
 	}
 
 	if !time.Now().After(claims.ExpiresAt.Time) {
+		if model.DB != nil {
+			existingUser, err := model.GetUserByIDCached(uint64(claims.UserID))
+			if err != nil || !existingUser.Enabled {
+				return "", fmt.Errorf("user not found or disabled")
+			}
+		}
 		user := &model.User{
 			Model: model.Model{
 				ID: claims.UserID,
@@ -161,6 +167,12 @@ func (om *OAuthManager) RefreshJWT(c *gin.Context, tokenString string) (string, 
 	}
 
 	if claims.RefreshToken != "" {
+		if model.DB != nil {
+			existingUser, err := model.GetUserByID(uint64(claims.UserID))
+			if err != nil || !existingUser.Enabled {
+				return "", fmt.Errorf("user not found or disabled")
+			}
+		}
 		provider, err := om.GetProvider(c, claims.Provider)
 		if err != nil {
 			return "", err
@@ -177,6 +189,14 @@ func (om *OAuthManager) RefreshJWT(c *gin.Context, tokenString string) (string, 
 			return "", err
 		}
 		user.ID = claims.UserID
+		if model.DB != nil {
+			_ = model.DB.Model(&model.User{}).Where("id = ?", claims.UserID).Updates(map[string]any{
+				"oidc_groups": user.OIDCGroups,
+				"name":        user.Name,
+				"avatar_url":  user.AvatarURL,
+			}).Error
+			model.InvalidateUserCache(uint64(claims.UserID))
+		}
 
 		// Generate new JWT with refreshed token
 		newRefreshToken := tokenResp.RefreshToken

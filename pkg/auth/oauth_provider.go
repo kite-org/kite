@@ -194,9 +194,15 @@ func (g *GenericProvider) makeTokenRequest(data url.Values) (*TokenResponse, err
 		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("token request failed with status %d", resp.StatusCode)
+	}
 	var tokenResp TokenResponse
 	if err := json.NewDecoder(resp.Body).Decode(&tokenResp); err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(tokenResp.AccessToken) == "" {
+		return nil, errors.New("token response missing access_token")
 	}
 	return &tokenResp, nil
 }
@@ -267,6 +273,9 @@ func (g *GenericProvider) fetchUserInfo(accessToken string) (map[string]interfac
 	defer func() {
 		_ = resp.Body.Close()
 	}()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return nil, fmt.Errorf("userinfo request failed with status %d", resp.StatusCode)
+	}
 
 	var userInfo map[string]interface{}
 	if err := json.NewDecoder(resp.Body).Decode(&userInfo); err != nil {

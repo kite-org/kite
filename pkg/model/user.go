@@ -117,17 +117,22 @@ func FindWithSubOrUpsertUser(user *User) error {
 	var existingUser User
 	now := time.Now()
 	user.LastLoginAt = &now
-	if err := DB.Where("sub = ?", user.Sub).First(&existingUser).Error; err != nil {
+	query := DB.Where("sub = ?", user.Sub)
+	if user.Provider != "" {
+		query = DB.Where("sub = ? AND (provider = ? OR provider = '')", user.Sub, user.Provider)
+	}
+	if err := query.First(&existingUser).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return DB.Create(user).Error
 		}
 		return err
 	}
 	user.Enabled = existingUser.Enabled
-
 	user.ID = existingUser.ID
 	user.CreatedAt = existingUser.CreatedAt
 	user.SidebarPreference = existingUser.SidebarPreference
+	user.MFAEnabled = existingUser.MFAEnabled
+	user.MFASecret = existingUser.MFASecret
 	err := DB.Save(user).Error
 	InvalidateUserCache(uint64(user.ID))
 	return err
@@ -342,6 +347,8 @@ func UpsertLDAPUser(user *User) (*User, error) {
 	user.CreatedAt = existingUser.CreatedAt
 	user.Enabled = existingUser.Enabled
 	user.SidebarPreference = existingUser.SidebarPreference
+	user.MFAEnabled = existingUser.MFAEnabled
+	user.MFASecret = existingUser.MFASecret
 	user.Sub = existingUser.Sub
 	if strings.TrimSpace(user.Name) == "" {
 		user.Name = existingUser.Name
