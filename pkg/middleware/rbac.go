@@ -24,6 +24,9 @@ func RBACMiddleware() gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "Invalid resource URL"})
 			return
 		}
+		if resource == string(common.Pods) && isPodExecSubRoute(path) {
+			verbs = string(common.VerbExec)
+		}
 		if verbs == string(common.VerbGet) && resource == string(common.Events) &&
 			strings.HasSuffix(c.FullPath(), "/events/resources") {
 			ns = c.Query("namespace")
@@ -206,4 +209,31 @@ func isCrossNamespaceWatch(path string) bool {
 	return len(parts) == resourceIndex+3 &&
 		parts[resourceIndex+1] == common.AllNamespaces &&
 		parts[resourceIndex+2] == "watch"
+}
+
+// isPodExecSubRoute reports whether the URL targets a pod exec or pod file
+// sub-action (/:ns/:name/exec or /:ns/:name/files[/preview|/download|/upload]).
+// Debug sub-routes (/debug, /debug-copy) are intentionally excluded so they
+// keep requiring update/create in addition to exec.
+func isPodExecSubRoute(path string) bool {
+	if common.Base != "" {
+		path = strings.TrimPrefix(path, common.Base)
+	}
+	parts := strings.Split(strings.TrimSuffix(path, "/"), "/")
+	resourceIndex := 3
+	if len(parts) > resourceIndex && parts[resourceIndex] == "_clusters" {
+		resourceIndex += 2
+	}
+	if len(parts) <= resourceIndex+3 || parts[resourceIndex+1] == "" || parts[resourceIndex+2] == "" {
+		return false
+	}
+	sub := parts[resourceIndex+3:]
+	switch len(sub) {
+	case 1:
+		return sub[0] == "exec" || sub[0] == "files"
+	case 2:
+		return sub[0] == "files" && (sub[1] == "preview" || sub[1] == "download" || sub[1] == "upload")
+	default:
+		return false
+	}
 }

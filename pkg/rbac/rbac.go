@@ -5,11 +5,47 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"github.com/zxh326/kite/pkg/common"
 	"github.com/zxh326/kite/pkg/model"
 	"k8s.io/klog/v2"
 )
+
+const maxPatternCacheEntries = 4096
+
+type compiledPattern struct {
+	re *regexp.Regexp
+}
+
+var (
+	patternCache      sync.Map
+	patternCacheCount atomic.Int32
+)
+
+func clearPatternCache() {
+	patternCache.Clear()
+	patternCacheCount.Store(0)
+}
+
+func compilePattern(pattern string) *regexp.Regexp {
+	if cached, ok := patternCache.Load(pattern); ok {
+		return cached.(compiledPattern).re
+	}
+	re, err := regexp.Compile("^(?:" + pattern + ")$")
+	if err != nil {
+		klog.Error(err)
+		re = nil
+	}
+	if patternCacheCount.Load() >= maxPatternCacheEntries {
+		clearPatternCache()
+	}
+	if _, loaded := patternCache.LoadOrStore(pattern, compiledPattern{re: re}); !loaded {
+		patternCacheCount.Add(1)
+	}
+	return re
+}
 
 // CanAccess checks if user/oidcGroup can access resource with verb in cluster/namespace
 func CanAccess(user model.User, resource, verb, cluster, namespace string) bool {
@@ -158,9 +194,8 @@ func matchPattern(pattern, val string) bool {
 	if !strings.ContainsAny(pattern, `\^$*+?()[]{}|`) {
 		return false
 	}
-	re, err := regexp.Compile("^(?:" + pattern + ")$")
-	if err != nil {
-		klog.Error(err)
+	re := compilePattern(pattern)
+	if re == nil {
 		return false
 	}
 	return re.MatchString(val)
