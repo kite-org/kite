@@ -433,6 +433,13 @@ type FileInfo struct {
 	GID     string `json:"gid,omitempty"`
 }
 
+func sanitizeContainerPath(p string) string {
+	if strings.HasPrefix(p, "-") {
+		return "./" + p
+	}
+	return p
+}
+
 func (h *PodHandler) ListFiles(c *gin.Context) {
 	namespace := c.Param("namespace")
 	podName := c.Param("name")
@@ -441,10 +448,14 @@ func (h *PodHandler) ListFiles(c *gin.Context) {
 	if path == "" {
 		path = "/"
 	}
+	cleanPath := sanitizeContainerPath(path)
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
 	user := c.MustGet("user").(model.User)
-	cmd := []string{"ls", "-lah", "--full-time", path}
+	cmd := []string{"ls", "-lah", "--full-time", cleanPath}
 	stdout, stderr, err := cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), cmd)
+	if err != nil && (strings.Contains(stderr, "full-time") || strings.Contains(stderr, "unrecognized option") || strings.Contains(stderr, "illegal option")) {
+		stdout, stderr, err = cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), []string{"ls", "-lah", cleanPath})
+	}
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") || strings.Contains(stderr, "not found") {
 			c.JSON(http.StatusBadRequest, gin.H{
@@ -480,10 +491,21 @@ func parseLsOutput(output string) []FileInfo {
 		uid := parts[2]
 		gid := parts[3]
 		size := parts[4]
+		dateStart := 5
+		nameStart := 8
+		if (strings.HasPrefix(mode, "c") || strings.HasPrefix(mode, "b")) && strings.HasSuffix(size, ",") && len(parts) >= 10 {
+			size = parts[4] + " " + parts[5]
+			dateStart = 6
+			nameStart = 9
+		}
 
-		rawDate := strings.Join(parts[5:7], " ")
-		modTime := rawDate
-		name := strings.Join(parts[8:], " ")
+		modTime := strings.Join(parts[dateStart:dateStart+2], " ")
+		name := strings.Join(parts[nameStart:], " ")
+		if strings.HasPrefix(mode, "l") {
+			if idx := strings.Index(name, " -> "); idx >= 0 {
+				name = name[:idx]
+			}
+		}
 		// Skip . and ..
 		if name == "." || name == ".." {
 			continue
@@ -522,18 +544,18 @@ func (h *PodHandler) PreviewFile(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "path is required"})
 		return
 	}
-	if strings.Contains(path, "->") {
-		path = strings.TrimSpace(strings.SplitN(path, "->", 2)[0])
-	}
 
-	cmd := []string{"cat", path}
+	cleanPath := sanitizeContainerPath(path)
+	cmd := []string{"cat", cleanPath}
 
 	contentType := mime.TypeByExtension(filepath.Ext(path))
 	if contentType == "" {
 		contentType = "text/plain; charset=utf-8"
 	}
 	c.Header("Content-Type", contentType)
-	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filepath.Base(path)))
+	c.Header("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": filepath.Base(path)}))
+	c.Header("Content-Security-Policy", "sandbox")
+	c.Header("X-Content-Type-Options", "nosniff")
 
 	err := cs.K8sClient.ExecCommand(c.Request.Context(), kube.ExecOptions{
 		Namespace:     namespace,
@@ -548,6 +570,11 @@ func (h *PodHandler) PreviewFile(c *gin.Context) {
 
 	if err != nil {
 		klog.Errorf("Failed to preview file: %v", err)
+		if !c.Writer.Written() {
+			c.Writer.Header().Del("Content-Disposition")
+			c.Writer.Header().Del("Content-Security-Policy")
+			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to preview file: %v", err)})
+		}
 	}
 }
 
@@ -564,21 +591,20 @@ func (h *PodHandler) DownloadFile(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "path is required"})
 		return
 	}
-	if strings.Contains(path, "->") {
-		path = strings.TrimSpace(strings.SplitN(path, "->", 2)[0])
-	}
-	_, _, err := cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), []string{"test", "-d", path})
+	cleanPath := sanitizeContainerPath(path)
+	_, _, err := cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), []string{"test", "-d", cleanPath})
 	isDir := err == nil
 
 	var cmd []string
+	c.Header("X-Content-Type-Options", "nosniff")
 	if isDir {
-		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s.tar\"", filepath.Base(path)))
+		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(path) + ".tar"}))
 		c.Header("Content-Type", "application/x-tar")
-		cmd = []string{"tar", "cf", "-", path}
+		cmd = []string{"tar", "cf", "-", cleanPath}
 	} else {
-		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filepath.Base(path)))
+		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(path)}))
 		c.Header("Content-Type", "application/octet-stream")
-		cmd = []string{"cat", path}
+		cmd = []string{"cat", cleanPath}
 	}
 
 	err = cs.K8sClient.ExecCommand(c.Request.Context(), kube.ExecOptions{
@@ -594,6 +620,10 @@ func (h *PodHandler) DownloadFile(c *gin.Context) {
 
 	if err != nil {
 		klog.Errorf("Failed to download file: %v", err)
+		if !c.Writer.Written() {
+			c.Writer.Header().Del("Content-Disposition")
+			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to download file: %v", err)})
+		}
 	}
 }
 
@@ -626,7 +656,7 @@ func (h *PodHandler) UploadFile(c *gin.Context) {
 		return
 	}
 
-	destPath := filepath.Join(path, header.Filename)
+	destPath := sanitizeContainerPath(filepath.Join(path, filename))
 	cmd := []string{"tee", destPath}
 
 	err = cs.K8sClient.ExecCommand(c.Request.Context(), kube.ExecOptions{
