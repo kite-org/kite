@@ -300,6 +300,9 @@ func isPodResizeSupported(version string) bool {
 func parseKubeSemver(version string) (semver.Version, error) {
 	trimmed := strings.TrimSpace(version)
 	trimmed = strings.TrimPrefix(trimmed, "v")
+	if idx := strings.IndexAny(trimmed, "-+"); idx >= 0 {
+		trimmed = trimmed[:idx]
+	}
 	if trimmed == "" {
 		return semver.Version{}, errors.New("empty version")
 	}
@@ -571,6 +574,7 @@ func (h *PodHandler) PreviewFile(c *gin.Context) {
 	if err != nil {
 		klog.Errorf("Failed to preview file: %v", err)
 		if !c.Writer.Written() {
+			c.Writer.Header().Del("Content-Type")
 			c.Writer.Header().Del("Content-Disposition")
 			c.Writer.Header().Del("Content-Security-Policy")
 			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to preview file: %v", err)})
@@ -621,6 +625,7 @@ func (h *PodHandler) DownloadFile(c *gin.Context) {
 	if err != nil {
 		klog.Errorf("Failed to download file: %v", err)
 		if !c.Writer.Written() {
+			c.Writer.Header().Del("Content-Type")
 			c.Writer.Header().Del("Content-Disposition")
 			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to download file: %v", err)})
 		}
