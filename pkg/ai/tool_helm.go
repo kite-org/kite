@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -75,6 +76,22 @@ func parseOptionalInt(args map[string]interface{}, key string, defaultVal int) i
 	}
 }
 
+// helmRevisionFromArgs rejects a revision that is not a whole number, which
+// parseOptionalInt would silently turn into "previous revision" while the
+// confirmation prompt shows the requested one. It runs at authorization, so
+// a bad revision is refused before any preview.
+func helmRevisionFromArgs(args map[string]interface{}) (int, error) {
+	raw, ok := args["revision"]
+	if !ok || raw == nil {
+		return 0, nil
+	}
+	revision, ok := raw.(float64)
+	if !ok || revision != math.Trunc(revision) || revision < 0 || revision > math.MaxInt32 {
+		return 0, fmt.Errorf("revision must be a non-negative integer")
+	}
+	return int(revision), nil
+}
+
 func parseHelmValuesYAML(args map[string]interface{}) (map[string]interface{}, bool, error) {
 	raw, ok := args["values"]
 	if !ok || raw == nil {
@@ -107,12 +124,14 @@ func parseHelmValuesYAML(args map[string]interface{}) (map[string]interface{}, b
 const redactedHelmValue = "KITE_REDACTED"
 
 var (
-	sensitiveHelmValueKey = regexp.MustCompile(`(?i)(password|passwd|secret|token|api_?key|credential|private_?key|basic_?auth|dsn|connection_?string)`)
+	sensitiveHelmValueKey = regexp.MustCompile(`(?i)(password|passwd|pwd|secret|token|api[-_.]?key|access[-_.]?key|credential|private[-_.]?key|basic[-_.]?auth|dsn|connection[-_.]?string|^pass$|[-_.]pass$)`)
 	helmSecretRefKey      = regexp.MustCompile(`(?i)(^existing|name$|ref$)`)
 	errRedactedHelmValue  = fmt.Errorf("values contain the redacted placeholder %q; omit those keys so existing values are kept, or ask the user for the real value", redactedHelmValue)
 )
 
-// redactHelmValues returns a copy of values with string leaves under sensitive keys masked.
+// redactHelmValues returns a copy of values with scalar leaves under sensitive
+// keys masked. Non-string scalars are masked too: a numeric password or PIN
+// unmarshals as a number and would otherwise reach the AI provider verbatim.
 func redactHelmValues(v interface{}, sensitive bool) interface{} {
 	switch t := v.(type) {
 	case map[string]interface{}:
@@ -130,6 +149,19 @@ func redactHelmValues(v interface{}, sensitive bool) interface{} {
 		return out
 	case string:
 		if sensitive && t != "" {
+			return redactedHelmValue
+		}
+		// A connection URL carries its password whatever the key is named.
+		if u, err := url.Parse(t); err == nil && u.User != nil {
+			if _, ok := u.User.Password(); ok {
+				u.User = url.UserPassword(u.User.Username(), redactedHelmValue)
+				return u.String()
+			}
+		}
+	case nil, bool:
+		// Flags such as automountServiceAccountToken are config, not secrets.
+	default:
+		if sensitive {
 			return redactedHelmValue
 		}
 	}
@@ -154,6 +186,35 @@ func containsRedactedHelmValue(v interface{}) bool {
 		return strings.Contains(t, redactedHelmValue)
 	}
 	return false
+}
+
+// releaseMayRenderSubcharts reports whether the release's manifest or hooks came
+// from a subchart template, or whether the manifest cannot rule that out. Helm
+// also renders charts under charts/ that Chart.yaml does not declare, and names
+// their templates "<chart>/charts/<subchart>/..." in "# Source:" headers; a
+// manifest from a Helm 3 post-renderer carries no such headers, and Helm 4 names
+// post-rendered objects that lost theirs "generated-by-postrender-...", which is
+// no template path at all.
+func releaseMayRenderSubcharts(rel *release.Release) bool {
+	fromSubchart := func(templatePath string) bool {
+		_, rest, ok := strings.Cut(templatePath, "/")
+		return !ok || strings.HasPrefix(rest, "charts/")
+	}
+	for _, hook := range rel.Hooks {
+		if fromSubchart(hook.Path) {
+			return true
+		}
+	}
+	sourced := false
+	for line := range strings.SplitSeq(rel.Manifest, "\n") {
+		if source, ok := strings.CutPrefix(line, "# Source: "); ok {
+			if fromSubchart(source) {
+				return true
+			}
+			sourced = true
+		}
+	}
+	return !sourced && strings.TrimSpace(rel.Manifest) != ""
 }
 
 func truncateHelmOutput(s string) string {
@@ -212,6 +273,9 @@ func requiredHelmToolPermissions(toolName string, args map[string]interface{}) (
 		}}, true, nil
 	case "rollback_helm_release":
 		if _, err := getRequiredString(args, "name"); err != nil {
+			return nil, true, err
+		}
+		if _, err := helmRevisionFromArgs(args); err != nil {
 			return nil, true, err
 		}
 		namespace, err := getRequiredString(args, "namespace")
@@ -932,6 +996,15 @@ func runHelmUpgrade(ctx context.Context, cs *cluster.ClientSet, params helmUpgra
 	} else {
 		if current.Chart == nil {
 			return current, nil, fmt.Errorf("current release chart is missing; provide chart_url to upgrade")
+		}
+		// The release stores its chart without subchart contents (kite-org/kite#768),
+		// so re-rendering a chart with subcharts leaves their resources out and Helm
+		// deletes the deployed ones. Helm prunes disabled dependencies from the
+		// stored metadata, but the lock still lists them for values to enable; the
+		// rendered output reveals subcharts vendored without a declaration.
+		meta, lock := current.Chart.Metadata, current.Chart.Lock
+		if (meta != nil && len(meta.Dependencies) > 0) || (lock != nil && len(lock.Dependencies) > 0) || releaseMayRenderSubcharts(current) {
+			return current, nil, fmt.Errorf("its chart has subcharts, or its manifest cannot rule them out, and the stored release chart does not include them, so re-rendering would leave their resources out and delete any already deployed; provide chart_url (e.g. from search_helm_charts) to upgrade with a full chart package")
 		}
 		chartToUpgrade = current.Chart
 	}
