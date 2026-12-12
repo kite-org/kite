@@ -167,13 +167,17 @@ func (om *OAuthManager) RefreshJWT(c *gin.Context, tokenString string) (string, 
 	}
 
 	if claims.RefreshToken != "" {
+		providerName := claims.Provider
 		if model.DB != nil {
 			existingUser, err := model.GetUserByID(uint64(claims.UserID))
 			if err != nil || !existingUser.Enabled {
 				return "", fmt.Errorf("user not found or disabled")
 			}
+			if existingUser.Provider != "" {
+				providerName = existingUser.Provider
+			}
 		}
-		provider, err := om.GetProvider(c, claims.Provider)
+		provider, err := om.GetProvider(c, providerName)
 		if err != nil {
 			return "", err
 		}
