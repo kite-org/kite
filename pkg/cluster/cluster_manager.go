@@ -1,6 +1,8 @@
 package cluster
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -17,6 +19,8 @@ import (
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/prometheus"
 	"gorm.io/gorm"
+	"k8s.io/apimachinery/pkg/version"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
@@ -59,7 +63,28 @@ type ClusterManager struct {
 	clusterAgentManager *clusteragent.Manager
 }
 
-const clusterStartupSyncTimeout = 10 * time.Second
+const (
+	clusterStartupSyncTimeout = 10 * time.Second
+	serverVersionTimeout      = 5 * time.Second
+)
+
+func getServerVersionWithTimeout(clientSet kubernetes.Interface, timeout time.Duration) (*version.Info, error) {
+	discoveryClient := clientSet.Discovery()
+	if restClient := discoveryClient.RESTClient(); restClient != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		body, err := restClient.Get().AbsPath("/version").Timeout(timeout).Do(ctx).Raw()
+		if err != nil {
+			return nil, err
+		}
+		var info version.Info
+		if err := json.Unmarshal(body, &info); err != nil {
+			return nil, fmt.Errorf("unable to parse the server version: %w", err)
+		}
+		return &info, nil
+	}
+	return discoveryClient.ServerVersion()
+}
 
 func createClientSetInCluster(name, prometheusURL string) (*ClientSet, error) {
 	config, err := rest.InClusterConfig()
@@ -130,7 +155,7 @@ func newClientSetWithOptions(name string, k8sConfig *rest.Config, prometheusURL 
 			klog.Warningf("Failed to create Prometheus client for cluster %s, some features may not work as expected, err: %v", name, err)
 		}
 	}
-	v, err := cs.K8sClient.ClientSet.Discovery().ServerVersion()
+	v, err := getServerVersionWithTimeout(cs.K8sClient.ClientSet, serverVersionTimeout)
 	if err != nil {
 		klog.Warningf("Failed to get server version for cluster %s: %v", name, err)
 	} else {
@@ -217,9 +242,11 @@ func (cm *ClusterManager) GetClientSet(clusterName string) (*ClientSet, error) {
 	if clusterName == "" {
 		clusterName = cm.defaultContext
 		if clusterName == "" {
-			// If no default context is set, return the first available cluster
-			for _, cs := range cm.clusters {
-				return cs, nil
+			// If no default context is set, pick the lexicographically smallest cluster name.
+			for name := range cm.clusters {
+				if clusterName == "" || name < clusterName {
+					clusterName = name
+				}
 			}
 		}
 	}
@@ -451,7 +478,7 @@ func shouldUpdateCluster(cs *ClientSet, cluster *model.Cluster) bool {
 	// k8s version change
 	// TODO: Replace direct ClientSet.Discovery() call with a small DiscoveryInterface.
 	// current code depends on *kubernetes.Clientset, which is hard to mock in tests.
-	version, err := cs.K8sClient.ClientSet.Discovery().ServerVersion()
+	version, err := getServerVersionWithTimeout(cs.K8sClient.ClientSet, serverVersionTimeout)
 	if err != nil {
 		klog.Warningf("Failed to get server version for cluster %s: %v", cluster.Name, err)
 	} else if version.String() != cs.Version {

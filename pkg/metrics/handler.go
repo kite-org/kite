@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -125,25 +126,46 @@ func (h *Handler) GetPodMetrics(c *gin.Context) {
 	}
 
 	// Try Prometheus first
-	var podMetrics *prometheus.PodMetrics
+	var promMetrics *prometheus.PodMetrics
 	var err error
 	if cs.PromClient != nil {
-		podMetrics, err = cs.PromClient.GetPodMetrics(ctx, namespace, podName, container, duration)
-		if err == nil && podMetrics != nil {
-			podMetrics.Fallback = false
-			c.JSON(http.StatusOK, podMetrics)
+		if labelSelector == "" && !strings.HasSuffix(podName, "-") {
+			promMetrics, err = cs.PromClient.GetExactPodMetrics(ctx, namespace, podName, container, duration)
+		} else {
+			promMetrics, err = cs.PromClient.GetPodMetrics(ctx, namespace, podName, container, duration)
+		}
+		if err == nil && promMetrics != nil && hasPodMetricsData(promMetrics) {
+			promMetrics.Fallback = false
+			c.JSON(http.StatusOK, promMetrics)
 			return
 		}
 	}
 
 	// Fallback: metrics-server
-	podMetrics, err = h.fetchPodMetricsFromMetricsServer(c, namespace, podName, container, labelSelector)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get pod metrics from both Prometheus and metrics-server: %v", err)})
+	podMetrics, fallbackErr := h.fetchPodMetricsFromMetricsServer(c, namespace, podName, container, labelSelector)
+	if fallbackErr != nil {
+		if err == nil && promMetrics != nil {
+			promMetrics.Fallback = false
+			c.JSON(http.StatusOK, promMetrics)
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get pod metrics from both Prometheus and metrics-server: %v", fallbackErr)})
 		return
 	}
 	podMetrics.Fallback = true
 	c.JSON(http.StatusOK, podMetrics)
+}
+
+func hasPodMetricsData(m *prometheus.PodMetrics) bool {
+	if m == nil {
+		return false
+	}
+	return len(m.CPU) > 0 ||
+		len(m.Memory) > 0 ||
+		len(m.NetworkIn) > 0 ||
+		len(m.NetworkOut) > 0 ||
+		len(m.DiskRead) > 0 ||
+		len(m.DiskWrite) > 0
 }
 
 func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, podName, container, labelSelector string) (*prometheus.PodMetrics, error) {

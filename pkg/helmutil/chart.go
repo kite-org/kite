@@ -168,19 +168,11 @@ func repositoryUsesPlainHTTP(repository *model.HelmRepository, targetURL string)
 	if repository == nil || !repository.PlainHTTP || !registry.IsOCI(repository.URL) || !registry.IsOCI(targetURL) {
 		return false
 	}
-	base, err := url.Parse(repository.URL)
-	if err != nil {
-		return false
-	}
-	target, err := url.Parse(targetURL)
-	if err != nil {
-		return false
-	}
-	return strings.EqualFold(base.Host, target.Host)
+	return sameURLHost(repository.URL, targetURL, true)
 }
 
 func repositoryCredentialsApply(repository *model.HelmRepository, targetURL string) bool {
-	return repository != nil && repository.Username != "" && sameURLHost(repository.URL, targetURL)
+	return repository != nil && repository.Username != "" && sameURLHost(repository.URL, targetURL, repository.PlainHTTP)
 }
 
 // OCIChartName returns the last path segment of an OCI repository URL.
@@ -215,7 +207,26 @@ func ResolveURL(baseURL, refURL string) string {
 	return resolved
 }
 
-func sameURLHost(baseURL, targetURL string) bool {
+func effectiveURLPort(u *url.URL, ociPlainHTTP bool) string {
+	if port := u.Port(); port != "" {
+		return port
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http":
+		return "80"
+	case "https":
+		return "443"
+	case registry.OCIScheme:
+		if ociPlainHTTP {
+			return "80"
+		}
+		return "443"
+	default:
+		return ""
+	}
+}
+
+func sameURLHost(baseURL, targetURL string, ociPlainHTTP bool) bool {
 	base, err := url.Parse(baseURL)
 	if err != nil {
 		return false
@@ -224,7 +235,10 @@ func sameURLHost(baseURL, targetURL string) bool {
 	if err != nil {
 		return false
 	}
-	return strings.EqualFold(base.Hostname(), target.Hostname())
+	return base.Hostname() != "" &&
+		strings.EqualFold(base.Scheme, target.Scheme) &&
+		strings.EqualFold(base.Hostname(), target.Hostname()) &&
+		effectiveURLPort(base, ociPlainHTTP) == effectiveURLPort(target, ociPlainHTTP)
 }
 
 func archiveCacheKey(chartURL string, repository *model.HelmRepository) RepositoryCacheKey {

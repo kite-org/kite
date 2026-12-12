@@ -492,13 +492,20 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
       threadId: string,
       nextMessages: ThreadMessage[],
       nextMode?: AIMode,
-      explicitTitle?: string
+      explicitTitle?: string,
+      targetClusterKey?: string,
+      silent?: boolean
     ): Promise<boolean> => {
       if (deletedThreadIdsRef.current.has(threadId)) return false
       const title = explicitTitle ?? deriveThreadTitle(nextMessages)
       const resolvedMode = nextMode ?? modeRef.current
-      const requestOptions = clusterKey
-        ? { headers: { 'x-cluster-name': encodeURIComponent(clusterKey) } }
+      const resolvedClusterKey = targetClusterKey ?? clusterKey
+      const requestOptions = resolvedClusterKey
+        ? {
+            headers: {
+              'x-cluster-name': encodeURIComponent(resolvedClusterKey),
+            },
+          }
         : undefined
       const prevSave = pendingSavesRef.current.get(threadId)
       const saveTask = (async () => {
@@ -516,20 +523,22 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
           )
           if (!deletedThreadIdsRef.current.has(threadId)) {
             queryClient.setQueryData<CachedThreadDetail>(
-              ['ai-thread', clusterKey, threadId],
+              ['ai-thread', resolvedClusterKey, threadId],
               {
                 messages: [...nextMessages],
                 mode: resolvedMode,
               }
             )
             queryClient.setQueryData<AIThreadSummary[]>(
-              threadsQueryKey,
+              ['ai-threads', resolvedClusterKey],
               (prev = []) => [saved, ...prev.filter((t) => t.id !== saved.id)]
             )
           }
           return true
         } catch {
-          toast.error('Failed to save AI conversation')
+          if (!silent) {
+            toast.error('Failed to save AI conversation')
+          }
           return false
         }
       })()
@@ -542,7 +551,7 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [clusterKey, queryClient, threadsQueryKey]
+    [clusterKey, queryClient]
   )
 
   const abortThreadRun = useCallback(
@@ -562,11 +571,31 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
     runsRef.current.clear()
     for (const run of runs) {
       run.controller.abort()
+      if (deletedThreadIdsRef.current.has(run.threadId)) continue
+      const finalizedMessages: ThreadMessage[] = run.messages.map((msg) =>
+        msg.role === 'assistant' && msg.status.type === 'running'
+          ? {
+              ...msg,
+              status: { type: 'incomplete', reason: 'cancelled' },
+            }
+          : msg
+      )
+      void persistThread(
+        run.threadId,
+        finalizedMessages,
+        run.mode,
+        undefined,
+        run.clusterKey,
+        true
+      )
     }
     syncRunningThreadIds()
-  }, [syncRunningThreadIds])
+  }, [persistThread, syncRunningThreadIds])
 
-  useEffect(() => () => abortAllRuns(), [abortAllRuns])
+  const abortAllRunsRef = useRef(abortAllRuns)
+  abortAllRunsRef.current = abortAllRuns
+
+  useEffect(() => () => abortAllRunsRef.current(), [])
 
   useEffect(() => {
     if (prevClusterKeyRef.current === clusterKey) return

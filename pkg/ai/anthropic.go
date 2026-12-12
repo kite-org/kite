@@ -64,6 +64,9 @@ func toAnthropicMessages(messages []AgentMessage) []anthropic.MessageParam {
 		if len(blocks) == 0 {
 			continue
 		}
+		if len(params) == 0 && message.Role != messageRoleUser {
+			continue
+		}
 		if message.Role == messageRoleAssistant {
 			params = append(params, anthropic.NewAssistantMessage(blocks...))
 		} else {

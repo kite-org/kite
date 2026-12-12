@@ -19,6 +19,7 @@ import { ResourceType } from '@/types/api'
 import { deleteResource } from '@/lib/api'
 import { getClusterScopedStorageKey } from '@/lib/current-cluster'
 import { getResourceMetadata } from '@/lib/resource-catalog'
+import { isCRDNotInstalledError, isRBACError } from '@/lib/utils'
 import { useCluster } from '@/hooks/use-cluster'
 import { useResourceTable } from '@/hooks/use-resource-table'
 import { useResourceTableData } from '@/hooks/use-resource-table-data'
@@ -292,7 +293,12 @@ function ResourceTableContent<T>({
   )
 
   useEffect(() => {
-    if (!useSSE && error && !effectiveLabelSelector) {
+    if (
+      !useSSE &&
+      error instanceof Error &&
+      !effectiveLabelSelector &&
+      (isRBACError(error.message) || isCRDNotInstalledError(error.message))
+    ) {
       setRefreshInterval(0)
     }
   }, [useSSE, error, effectiveLabelSelector, setRefreshInterval])

@@ -73,30 +73,35 @@ func (m *Manager) runDue(ctx context.Context) {
 			return
 		}
 		task := tasks[i]
-		if !m.acquire(task, now) {
+		lockOwner, ok := m.acquire(task, now)
+		if !ok {
 			continue
 		}
-		m.runTask(ctx, task)
+		m.runTask(ctx, task, lockOwner)
 	}
 }
 
-func (m *Manager) acquire(task model.ScheduledTask, now time.Time) bool {
+func (m *Manager) acquire(task model.ScheduledTask, now time.Time) (string, bool) {
+	lockOwner := fmt.Sprintf("%s:%d", m.instanceID, now.UnixNano())
+	if len(lockOwner) > 255 {
+		lockOwner = lockOwner[len(lockOwner)-255:]
+	}
 	lockUntil := now.Add(m.lockDuration)
 	result := model.DB.Model(&model.ScheduledTask{}).
 		Where("id = ? AND (lock_until IS NULL OR lock_until < ?)", task.ID, now).
 		Updates(map[string]interface{}{
 			"locked_at":  now,
-			"locked_by":  m.instanceID,
+			"locked_by":  lockOwner,
 			"lock_until": lockUntil,
 		})
 	if result.Error != nil {
 		klog.Errorf("Failed to lock scheduled task %s/%s/%s: %v", task.ClusterName, task.Type, task.Key, result.Error)
-		return false
+		return "", false
 	}
-	return result.RowsAffected == 1
+	return lockOwner, result.RowsAffected == 1
 }
 
-func (m *Manager) runTask(ctx context.Context, task model.ScheduledTask) {
+func (m *Manager) runTask(ctx context.Context, task model.ScheduledTask, lockOwner string) {
 	runAt := time.Now()
 	klog.Infof("Scheduled task started: cluster=%s type=%s key=%s id=%d", task.ClusterName, task.Type, task.Key, task.ID)
 	executor := m.executors[task.Type]
@@ -106,7 +111,7 @@ func (m *Manager) runTask(ctx context.Context, task model.ScheduledTask) {
 	} else {
 		err = executor.Run(ctx, task)
 	}
-	m.finish(task, runAt, err)
+	m.finish(task, lockOwner, runAt, err)
 	if err != nil {
 		klog.Errorf("Scheduled task finished with error: cluster=%s type=%s key=%s id=%d duration=%s error=%v", task.ClusterName, task.Type, task.Key, task.ID, time.Since(runAt), err)
 		return
@@ -114,7 +119,7 @@ func (m *Manager) runTask(ctx context.Context, task model.ScheduledTask) {
 	klog.Infof("Scheduled task finished: cluster=%s type=%s key=%s id=%d duration=%s", task.ClusterName, task.Type, task.Key, task.ID, time.Since(runAt))
 }
 
-func (m *Manager) finish(task model.ScheduledTask, runAt time.Time, err error) {
+func (m *Manager) finish(task model.ScheduledTask, lockOwner string, runAt time.Time, err error) {
 	nextRunAt, scheduleErr := NextRunAt(runAt, task.ScheduleType, task.IntervalMinutes, task.ScheduleTime)
 	updates := map[string]interface{}{
 		"last_run_at": runAt,
@@ -134,8 +139,15 @@ func (m *Manager) finish(task model.ScheduledTask, runAt time.Time, err error) {
 	default:
 		updates["last_success_at"] = runAt
 	}
-	if dbErr := model.DB.Model(&model.ScheduledTask{}).Where("id = ?", task.ID).Updates(updates).Error; dbErr != nil {
-		klog.Errorf("Failed to update scheduled task %s/%s/%s: %v", task.ClusterName, task.Type, task.Key, dbErr)
+	result := model.DB.Model(&model.ScheduledTask{}).
+		Where("id = ? AND locked_by = ?", task.ID, lockOwner).
+		Updates(updates)
+	if result.Error != nil {
+		klog.Errorf("Failed to update scheduled task %s/%s/%s: %v", task.ClusterName, task.Type, task.Key, result.Error)
+		return
+	}
+	if result.RowsAffected == 0 {
+		klog.Warningf("Skipped updating scheduled task %s/%s/%s: lock was lost or task was modified", task.ClusterName, task.Type, task.Key)
 	}
 }
 

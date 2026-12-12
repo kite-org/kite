@@ -131,12 +131,13 @@ func (h *SearchHandler) Search(c *gin.Context, query string, limit int) ([]commo
 		allResults = allResults[:limit]
 	}
 
-	// Only cache results when no failure (panic or error) occurred — avoids
-	// caching incomplete results that would be served as valid 200 OK for the TTL.
-	if !hadFailure.Load() {
+	// Only cache non-empty results when no failure (panic or error) occurred — avoids
+	// caching incomplete or negative results that would be served as valid 200 OK for the TTL.
+	cacheable := !hadFailure.Load() && len(allResults) > 0
+	if cacheable {
 		h.cache.Add(h.createCacheKey(clusterName, user.Key(), query, limit), allResults)
 	}
-	klog.V(4).Infof("search: query=%q resources=%d results=%d cacheable=%t elapsed=%s", query, len(entries), len(allResults), !hadFailure.Load(), time.Since(start))
+	klog.V(4).Infof("search: query=%q resources=%d results=%d cacheable=%t elapsed=%s", query, len(entries), len(allResults), cacheable, time.Since(start))
 	return allResults, nil
 }
 
@@ -178,14 +179,16 @@ func (h *SearchHandler) GlobalSearch(c *gin.Context) {
 
 	if cachedResults, found := h.searchCachedPrefix(clusterName, user.Key(), query, limit); found {
 		cachedResults = filterSearchResultsByAccess(user, clusterName, cachedResults)
-		klog.V(4).Infof("search: query=%q cache=prefix results=%d", query, len(cachedResults))
-		h.cache.Add(cacheKey, cachedResults)
-		response := SearchResponse{
-			Results: cachedResults,
-			Total:   len(cachedResults),
+		if len(cachedResults) > 0 {
+			klog.V(4).Infof("search: query=%q cache=prefix results=%d", query, len(cachedResults))
+			h.cache.Add(cacheKey, cachedResults)
+			response := SearchResponse{
+				Results: cachedResults,
+				Total:   len(cachedResults),
+			}
+			c.JSON(http.StatusOK, response)
+			return
 		}
-		c.JSON(http.StatusOK, response)
-		return
 	}
 
 	allResults, err := h.Search(c, query, limit)

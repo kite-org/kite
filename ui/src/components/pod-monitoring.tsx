@@ -49,15 +49,23 @@ export function PodMonitoring({
   >(undefined)
   const [refreshInterval, setRefreshInterval] = useState(30 * 1000)
 
+  const effectiveSelectedPod = useMemo(() => {
+    if (!selectedPod) return undefined
+    if (podName || !pods) return selectedPod
+    return pods.some((p) => p.metadata?.name === selectedPod)
+      ? selectedPod
+      : undefined
+  }, [selectedPod, podName, pods])
+
   const queryPodName = useMemo(() => {
     return (
-      selectedPod ||
+      effectiveSelectedPod ||
       podName ||
       defaultQueryName ||
       pods?.[0]?.metadata?.generateName?.split('-').slice(0, -2).join('-') ||
       ''
     )
-  }, [selectedPod, podName, defaultQueryName, pods])
+  }, [effectiveSelectedPod, podName, defaultQueryName, pods])
 
   const { data, isLoading, error } = usePodMetrics(
     namespace,
@@ -66,7 +74,8 @@ export function PodMonitoring({
     {
       container: selectedContainer,
       refreshInterval: refreshInterval,
-      labelSelector: labelSelector,
+      labelSelector:
+        effectiveSelectedPod || podName ? undefined : labelSelector,
     }
   )
 
@@ -134,7 +143,7 @@ export function PodMonitoring({
             <PodSelector
               pods={pods}
               showAllOption={true}
-              selectedPod={selectedPod}
+              selectedPod={effectiveSelectedPod}
               onPodChange={(podName) => {
                 setSelectedPod(podName)
               }}

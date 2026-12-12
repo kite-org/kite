@@ -163,16 +163,26 @@ func (h *AuthHandler) handleCredentialLogin(c *gin.Context, provider string, aut
 
 	user, err := authenticate(username, req.Password)
 	if err != nil {
-		errMsg := fmt.Sprintf("%s login failed for %s: %v", strings.ToUpper(provider), username, err)
 		if isCredentialFailure(err) {
+			klog.Warningf("%s login failed for %s: %v", strings.ToUpper(provider), username, err)
 			if shouldRecordCredentialLoginFailure(provider, err) && credentialLoginAttempts.recordFailure(clientIP) {
 				c.JSON(http.StatusTooManyRequests, gin.H{"error": tooManyCredentialLoginAttemptsError})
 				return
 			}
-			c.JSON(http.StatusUnauthorized, gin.H{"error": errMsg})
+			clientMsg := "invalid credentials"
+			switch {
+			case errors.Is(err, ErrLDAPDisabled):
+				clientMsg = ErrLDAPDisabled.Error()
+			case errors.Is(err, ErrLDAPNotConfigured):
+				clientMsg = ErrLDAPNotConfigured.Error()
+			case errors.Is(err, ErrLDAPInvalidCredentials):
+				clientMsg = ErrLDAPInvalidCredentials.Error()
+			}
+			c.JSON(http.StatusUnauthorized, gin.H{"error": clientMsg})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": errMsg})
+		klog.Errorf("%s login error for %s: %v", strings.ToUpper(provider), username, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "authentication failed"})
 		return
 	}
 

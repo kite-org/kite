@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import {
+  patchResource,
+  restartWorkload,
   updateResource,
   updateResourceFromYaml,
   useResource,
@@ -114,16 +116,9 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
   const handleScale = async () => {
     if (!statefulset) return
     try {
-      const updated = { ...statefulset } as StatefulSet
-      if (!updated.spec) {
-        updated.spec = {
-          selector: { matchLabels: {} },
-          template: { spec: { containers: [] } },
-          serviceName: '',
-        }
-      }
-      updated.spec.replicas = scaleReplicas
-      await updateResource('statefulsets', name, namespace, updated)
+      await patchResource('statefulsets', name, namespace, {
+        spec: { replicas: scaleReplicas },
+      })
       toast.success(`StatefulSet scaled to ${scaleReplicas} replicas`)
       setIsScalePopoverOpen(false)
       setRefreshInterval(1000)
@@ -135,27 +130,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
   const handleRestart = async () => {
     if (!statefulset) return
     try {
-      const updated = { ...statefulset } as StatefulSet
-      if (!updated.spec) {
-        updated.spec = {
-          selector: { matchLabels: {} },
-          template: { spec: { containers: [] } },
-          serviceName: '',
-        }
-      }
-      if (!updated.spec.template) {
-        updated.spec.template = { spec: { containers: [] } }
-      }
-      if (!updated.spec.template.metadata) {
-        updated.spec.template.metadata = {}
-      }
-      if (!updated.spec.template.metadata.annotations) {
-        updated.spec.template.metadata.annotations = {}
-      }
-      updated.spec.template.metadata.annotations[
-        'kite.kubernetes.io/restartedAt'
-      ] = new Date().toISOString()
-      await updateResource('statefulsets', name, namespace, updated)
+      await restartWorkload('statefulsets', name, namespace)
       toast.success('StatefulSet restart initiated')
       setIsRestartPopoverOpen(false)
       setRefreshInterval(1000)

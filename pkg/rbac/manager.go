@@ -62,6 +62,7 @@ func loadRolesFromDB() error {
 	}
 	rwlock.Lock()
 	RBACConfig = cfg
+	clearPatternCache()
 	rwlock.Unlock()
 	return nil
 }

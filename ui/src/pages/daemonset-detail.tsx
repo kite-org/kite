@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import {
+  restartWorkload,
   updateResource,
   updateResourceFromYaml,
   useResource,
@@ -92,14 +93,7 @@ export function DaemonSetDetail(props: { namespace: string; name: string }) {
   const handleRestart = async () => {
     if (!daemonset) return
     try {
-      const updated = { ...daemonset }
-      if (!updated.spec!.template!.metadata!.annotations) {
-        updated.spec!.template!.metadata!.annotations = {}
-      }
-      updated.spec!.template!.metadata!.annotations[
-        'kite.kubernetes.io/restartedAt'
-      ] = new Date().toISOString()
-      await updateResource('daemonsets', name, namespace, updated)
+      await restartWorkload('daemonsets', name, namespace)
       toast.success('DaemonSet restart initiated')
       setIsRestartPopoverOpen(false)
       setRefreshInterval(1000)

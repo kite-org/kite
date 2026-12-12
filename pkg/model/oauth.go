@@ -3,6 +3,8 @@ package model
 import (
 	"errors"
 	"strings"
+
+	"gorm.io/gorm"
 )
 
 const AuthProviderPassword = "password"
@@ -78,7 +80,8 @@ func CreateOAuthProvider(provider *OAuthProvider) error {
 	return DB.Create(provider).Error
 }
 
-// UpdateOAuthProvider updates an existing OAuth provider
+// UpdateOAuthProvider updates an existing OAuth provider and migrates linked
+// users' provider values atomically when the provider is renamed.
 func UpdateOAuthProvider(provider *OAuthProvider, updates map[string]interface{}) error {
 	name := string(provider.Name)
 	switch value := updates["name"].(type) {
@@ -90,7 +93,37 @@ func UpdateOAuthProvider(provider *OAuthProvider, updates map[string]interface{}
 	if IsReservedOAuthProviderName(name) {
 		return ErrReservedOAuthProviderName
 	}
-	return DB.Model(provider).Updates(updates).Error
+
+	migratedUsers := false
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var existing OAuthProvider
+		if provider.ID != 0 {
+			if err := tx.First(&existing, provider.ID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+		}
+
+		if err := tx.Model(provider).Updates(updates).Error; err != nil {
+			return err
+		}
+
+		oldName := NormalizeOAuthProviderName(string(existing.Name))
+		newName := NormalizeOAuthProviderName(name)
+		if oldName != "" && newName != "" && oldName != newName && tx.Migrator().HasTable(&User{}) {
+			if err := tx.Model(&User{}).Where("provider = ?", oldName).Update("provider", newName).Error; err != nil {
+				return err
+			}
+			migratedUsers = true
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if migratedUsers {
+		userCache.Purge()
+	}
+	return nil
 }
 
 // DeleteOAuthProvider deletes an OAuth provider by ID

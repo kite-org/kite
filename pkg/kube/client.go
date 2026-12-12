@@ -149,6 +149,7 @@ type K8sClient struct {
 
 	baseTransport http.RoundTripper
 	httpTransport http.RoundTripper
+	done          <-chan struct{}
 	cancel        context.CancelFunc
 }
 
@@ -181,6 +182,31 @@ func (c *K8sClient) HTTPTransport() http.RoundTripper {
 		return nil
 	}
 	return c.httpTransport
+}
+
+// ProxyHTTPClient returns an http.Client that reuses the client's shared HTTP
+// transport when available, falling back to rest.HTTPClientFor otherwise.
+func (c *K8sClient) ProxyHTTPClient() (*http.Client, error) {
+	if c == nil || c.Configuration == nil {
+		return nil, fmt.Errorf("kubernetes client is not initialized")
+	}
+	var rt http.RoundTripper
+	if c.httpTransport != nil {
+		rt = c.httpTransport
+	} else if c.baseTransport != nil && isEmptyImpersonationConfig(c.Configuration.Impersonate) {
+		rt = c.baseTransport
+	}
+	if rt != nil {
+		return &http.Client{
+			Transport: rt,
+			Timeout:   c.Configuration.Timeout,
+		}, nil
+	}
+	return rest.HTTPClientFor(rest.CopyConfig(c.Configuration))
+}
+
+func isEmptyImpersonationConfig(cfg rest.ImpersonationConfig) bool {
+	return cfg.UserName == "" && cfg.UID == "" && len(cfg.Groups) == 0 && len(cfg.Extra) == 0
 }
 
 // NewClient creates a K8sClient from a rest.Config
@@ -239,8 +265,19 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 			Metrics: metricsserver.Options{
 				BindAddress: "0", // Disable metrics server
 			},
+			Client: client.Options{
+				Cache: &client.CacheOptions{
+					DisableFor: []client.Object{
+						&metricsv1.PodMetrics{},
+						&metricsv1.NodeMetrics{},
+						&corev1.Event{},
+					},
+				},
+			},
 			Cache: cache.Options{
+				DefaultTransform: cache.TransformStripManagedFields(),
 				DefaultWatchErrorHandler: func(ctx context.Context, r *toolscache.Reflector, err error) {
+					klog.V(2).Infof("informer watch error: %v", err)
 				},
 			},
 		})
@@ -283,6 +320,7 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 		MetricsClient: metricsClient,
 		CacheEnabled:  cacheEnabled,
 		baseTransport: baseTransport,
+		done:          ctx.Done(),
 		cancel:        cancel,
 	}, nil
 }
@@ -351,6 +389,13 @@ func (c *K8sClient) ForImpersonation(userName string, groups []string) (*K8sClie
 		httpTransport: rt,
 		cancel:        func() {},
 	}, nil
+}
+
+func (c *K8sClient) Done() <-chan struct{} {
+	if c == nil {
+		return nil
+	}
+	return c.done
 }
 
 func (c *K8sClient) Stop(name string) {

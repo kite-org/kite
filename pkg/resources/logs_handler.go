@@ -83,8 +83,13 @@ func (h *LogsHandler) HandleLogsWebSocket(c *gin.Context) {
 
 		labelSelector := c.Query("labelSelector")
 		bl := kube.NewBatchLogHandler(ws.Conn, cs.K8sClient, logOptions)
+		allNamespaces := namespace == common.AllNamespaces
 
-		if podName == common.AllNamespaces && labelSelector != "" {
+		if podName == common.AllNamespaces {
+			if labelSelector == "" {
+				ws.SendErrorMessage("labelSelector is required when streaming logs for all pods")
+				return
+			}
 			selector, err := metav1.ParseToLabelSelector(labelSelector)
 			if err != nil {
 				ws.SendErrorMessage("invalid labelSelector parameter: " + err.Error())
@@ -98,20 +103,32 @@ func (h *LogsHandler) HandleLogsWebSocket(c *gin.Context) {
 
 			podList := &corev1.PodList{}
 			var listOpts []client.ListOption
-			listOpts = append(listOpts, client.InNamespace(namespace))
+			watchNamespace := namespace
+			if allNamespaces {
+				watchNamespace = ""
+			} else {
+				listOpts = append(listOpts, client.InNamespace(namespace))
+			}
 			listOpts = append(listOpts, client.MatchingLabelsSelector{Selector: labelSelectorOption})
 			if err := cs.K8sClient.List(ctx, podList, listOpts...); err != nil {
 				ws.SendErrorMessage("failed to list pods: " + err.Error())
 				return
 			}
 			for _, pod := range podList.Items {
+				if allNamespaces && !rbac.CanAccess(user, string(common.Pods), string(common.VerbLog), cs.Name, pod.Namespace) {
+					continue
+				}
 				if pod.Status.Phase == corev1.PodRunning {
 					bl.AddPod(pod)
 				}
 			}
 
-			go h.watchPods(ctx, cs, namespace, labelSelectorOption, bl)
+			go h.watchPods(ctx, cs, user, watchNamespace, allNamespaces, labelSelectorOption, bl)
 		} else {
+			if allNamespaces {
+				ws.SendErrorMessage("namespace is required for single pod logs")
+				return
+			}
 			bl.AddPod(corev1.Pod{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      podName,
@@ -124,7 +141,7 @@ func (h *LogsHandler) HandleLogsWebSocket(c *gin.Context) {
 	})
 }
 
-func (h *LogsHandler) watchPods(ctx context.Context, cs *cluster.ClientSet, namespace string, labelSelector labels.Selector, bl *kube.BatchLogHandler) {
+func (h *LogsHandler) watchPods(ctx context.Context, cs *cluster.ClientSet, user model.User, namespace string, filterPerPodRBAC bool, labelSelector labels.Selector, bl *kube.BatchLogHandler) {
 	listOptions := metav1.ListOptions{
 		LabelSelector: labelSelector.String(),
 	}
@@ -146,6 +163,9 @@ func (h *LogsHandler) watchPods(ctx context.Context, cs *cluster.ClientSet, name
 
 			pod, ok := event.Object.(*corev1.Pod)
 			if !ok {
+				continue
+			}
+			if filterPerPodRBAC && !rbac.CanAccess(user, string(common.Pods), string(common.VerbLog), cs.Name, pod.Namespace) {
 				continue
 			}
 

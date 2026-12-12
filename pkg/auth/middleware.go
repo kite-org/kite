@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"strconv"
 	"strings"
@@ -38,14 +39,14 @@ func (h *AuthHandler) RequireAPIKeyAuth(c *gin.Context, token string) {
 		c.Abort()
 		return
 	}
-	if !apikey.Enabled || apikey.Provider != common.APIKeyProvider || key == "" || string(apikey.APIKey) == "" || key != string(apikey.APIKey) {
+	if !apikey.Enabled || apikey.Provider != common.APIKeyProvider || key == "" || string(apikey.APIKey) == "" || subtle.ConstantTimeCompare([]byte(key), []byte(apikey.APIKey)) != 1 {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"error": "Invalid API key",
 		})
 		c.Abort()
 		return
 	}
-	_ = model.LoginUser(apikey)
+	model.TouchAPIKeyLastUsed(apikey)
 	apikey.Roles = rbac.GetUserRoles(*apikey)
 	c.Set("user", *apikey)
 }
