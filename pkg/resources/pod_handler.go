@@ -847,18 +847,16 @@ func openPodWatchStream(
 		}
 		ch := make(chan watch.Event, 512)
 		done := ctx.Done()
-		enqueue := func(evType watch.EventType, raw any) {
+		extractPod := func(raw any) *corev1.Pod {
 			if tombstone, ok := raw.(toolscache.DeletedFinalStateUnknown); ok {
 				raw = tombstone.Obj
 			}
-			pod, ok := raw.(*corev1.Pod)
-			if !ok || pod == nil {
-				return
-			}
-			if ns != "" && pod.Namespace != ns {
-				return
-			}
-			if !parsedLabelSelector.Matches(labels.Set(pod.Labels)) {
+			pod, _ := raw.(*corev1.Pod)
+			return pod
+		}
+		enqueue := func(evType watch.EventType, raw any) {
+			pod := extractPod(raw)
+			if pod == nil {
 				return
 			}
 			select {
@@ -866,10 +864,22 @@ func openPodWatchStream(
 			case <-done:
 			}
 		}
-		reg, err := informer.AddEventHandlerWithResyncPeriod(toolscache.ResourceEventHandlerFuncs{
-			AddFunc:    func(obj any) { enqueue(watch.Added, obj) },
-			UpdateFunc: func(_, newObj any) { enqueue(watch.Modified, newObj) },
-			DeleteFunc: func(obj any) { enqueue(watch.Deleted, obj) },
+		reg, err := informer.AddEventHandlerWithResyncPeriod(toolscache.FilteringResourceEventHandler{
+			FilterFunc: func(obj any) bool {
+				pod := extractPod(obj)
+				if pod == nil {
+					return false
+				}
+				if ns != "" && pod.Namespace != ns {
+					return false
+				}
+				return parsedLabelSelector.Matches(labels.Set(pod.Labels))
+			},
+			Handler: toolscache.ResourceEventHandlerFuncs{
+				AddFunc:    func(obj any) { enqueue(watch.Added, obj) },
+				UpdateFunc: func(_, newObj any) { enqueue(watch.Modified, newObj) },
+				DeleteFunc: func(obj any) { enqueue(watch.Deleted, obj) },
+			},
 		}, 0)
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to register watch handler: %w", err)
