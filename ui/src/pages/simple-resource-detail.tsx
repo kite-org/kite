@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { ResourceType, ResourceTypeMap } from '@/types/api'
 import { updateResourceFromYaml, useResource } from '@/lib/api'
 import { EventTable } from '@/components/event-table'
+import { NamespaceMonitoring } from '@/components/namespace-monitoring'
+import { PVCMonitoring } from '@/components/pvc-monitoring'
 import { RelatedResourcesTable } from '@/components/related-resource-table'
 import { ResourceHistoryTable } from '@/components/resource-history-table'
 import { ResourceOverview } from '@/components/resource-overview'
@@ -117,6 +119,24 @@ export function SimpleResourceDetail<T extends ResourceType>(props: {
             />
           ) : null,
         },
+        ...(resourceType === 'persistentvolumeclaims' && namespace
+          ? [
+              {
+                value: 'monitor',
+                label: t('common.tabs.monitor'),
+                content: <PVCMonitoring namespace={namespace} pvcName={name} />,
+              },
+            ]
+          : []),
+        ...(resourceType === 'namespaces'
+          ? [
+              {
+                value: 'monitor',
+                label: t('common.tabs.monitor'),
+                content: <NamespaceMonitoring namespace={name} />,
+              },
+            ]
+          : []),
       ]}
     />
   )

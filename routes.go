@@ -219,6 +219,8 @@ func registerClusterProtectedRoutes(api *gin.RouterGroup, handlers *clusterRoute
 	api.GET("/prometheus/query_range", handlers.metrics.QueryPrometheus)
 	api.GET("/prometheus/resource-usage-history", handlers.metrics.GetResourceUsageHistory)
 	api.GET("/prometheus/pods/:namespace/:podName/metrics", handlers.metrics.GetPodMetrics)
+	api.GET("/prometheus/pvcs/:namespace/:pvcName/metrics", handlers.metrics.GetPVCMetrics)
+	api.GET("/prometheus/namespaces/:namespace/metrics", handlers.metrics.GetNamespaceMetrics)
 
 	api.GET("/logs/:namespace/:podName/ws", handlers.logs.HandleLogsWebSocket)
 
