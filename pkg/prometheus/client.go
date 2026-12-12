@@ -87,18 +87,6 @@ type PVCMetrics struct {
 	InodesTotal    []UsageDataPoint `json:"inodesTotal,omitempty"`
 }
 
-// NamespaceMetrics contains aggregated metrics and top pods for a namespace
-type NamespaceMetrics struct {
-	CPU           []UsageDataPoint `json:"cpu"`
-	Memory        []UsageDataPoint `json:"memory"`
-	NetworkIn     []UsageDataPoint `json:"networkIn"`
-	NetworkOut    []UsageDataPoint `json:"networkOut"`
-	DiskRead      []UsageDataPoint `json:"diskRead"`
-	DiskWrite     []UsageDataPoint `json:"diskWrite"`
-	TopPodsCPU    []NamedSeries    `json:"topPodsCpu,omitempty"`
-	TopPodsMemory []NamedSeries    `json:"topPodsMemory,omitempty"`
-}
-
 func NewClientWithRoundTripper(prometheusURL string, rt http.RoundTripper) (*Client, error) {
 	if prometheusURL == "" {
 		return nil, fmt.Errorf("prometheus URL cannot be empty")
@@ -584,17 +572,18 @@ func (c *Client) GetPVCMetrics(ctx context.Context, namespace, pvcName, duration
 	}
 	cond := fmt.Sprintf(`namespace=%q,persistentvolumeclaim=%q`, namespace, pvcName)
 
-	usedBytes, err := c.queryRange(ctx, fmt.Sprintf(`sum(kubelet_volume_stats_used_bytes{%s})`, cond), start, now, step)
+	// Use max() to deduplicate identical volume stats reported by multiple kubelets (e.g. RWX claims)
+	usedBytes, err := c.queryRange(ctx, fmt.Sprintf(`max(kubelet_volume_stats_used_bytes{%s})`, cond), start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying PVC used bytes: %w", err)
 	}
-	capacityBytes, err := c.queryRange(ctx, fmt.Sprintf(`sum(kubelet_volume_stats_capacity_bytes{%s})`, cond), start, now, step)
+	capacityBytes, err := c.queryRange(ctx, fmt.Sprintf(`max(kubelet_volume_stats_capacity_bytes{%s})`, cond), start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying PVC capacity bytes: %w", err)
 	}
-	availableBytes := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(kubelet_volume_stats_available_bytes{%s})`, cond), start, now, step)
-	inodesUsed := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(kubelet_volume_stats_inodes_used{%s})`, cond), start, now, step)
-	inodesTotal := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(kubelet_volume_stats_inodes{%s})`, cond), start, now, step)
+	availableBytes := c.queryRangeOptional(ctx, fmt.Sprintf(`max(kubelet_volume_stats_available_bytes{%s})`, cond), start, now, step)
+	inodesUsed := c.queryRangeOptional(ctx, fmt.Sprintf(`max(kubelet_volume_stats_inodes_used{%s})`, cond), start, now, step)
+	inodesTotal := c.queryRangeOptional(ctx, fmt.Sprintf(`max(kubelet_volume_stats_inodes{%s})`, cond), start, now, step)
 
 	return &PVCMetrics{
 		UsedBytes:      normalizeUsageDataPoints(usedBytes),
@@ -602,42 +591,5 @@ func (c *Client) GetPVCMetrics(ctx context.Context, namespace, pvcName, duration
 		AvailableBytes: normalizeUsageDataPoints(availableBytes),
 		InodesUsed:     inodesUsed,
 		InodesTotal:    inodesTotal,
-	}, nil
-}
-
-// GetNamespaceMetrics fetches aggregated resource usage and top pods for a Namespace
-func (c *Client) GetNamespaceMetrics(ctx context.Context, namespace, duration string, custom *TimeRange) (*NamespaceMetrics, error) {
-	start, now, step, rateWindow, err := resolveQueryWindow(duration, custom, false)
-	if err != nil {
-		return nil, err
-	}
-	containerCond := buildPodConditions(true, false, namespace, "", "")
-	networkCond := buildPodConditions(false, false, namespace, "", "")
-
-	cpuData, err := c.queryRange(ctx, fmt.Sprintf(`sum(rate(container_cpu_usage_seconds_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
-	if err != nil {
-		return nil, fmt.Errorf("error querying namespace CPU usage: %w", err)
-	}
-	memoryData, err := c.queryRange(ctx, fmt.Sprintf(`sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`, containerCond), start, now, step)
-	if err != nil {
-		return nil, fmt.Errorf("error querying namespace Memory usage: %w", err)
-	}
-	networkInData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_network_receive_bytes_total{%s}[%s]))`, networkCond, rateWindow), start, now, step)
-	networkOutData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_network_transmit_bytes_total{%s}[%s]))`, networkCond, rateWindow), start, now, step)
-	diskReadData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_fs_reads_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
-	diskWriteData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_fs_writes_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
-
-	topPodsCPU := c.queryRangeByPod(ctx, fmt.Sprintf(`topk(5, sum by (pod) (rate(container_cpu_usage_seconds_total{%s}[%s])))`, containerCond, rateWindow), start, now, step)
-	topPodsMemory := c.queryRangeByPod(ctx, fmt.Sprintf(`topk(5, sum by (pod) (container_memory_working_set_bytes{%s}) / 1024 / 1024)`, containerCond), start, now, step)
-
-	return &NamespaceMetrics{
-		CPU:           normalizeUsageDataPoints(cpuData),
-		Memory:        normalizeUsageDataPoints(memoryData),
-		NetworkIn:     normalizeUsageDataPoints(networkInData),
-		NetworkOut:    normalizeUsageDataPoints(networkOutData),
-		DiskRead:      normalizeUsageDataPoints(diskReadData),
-		DiskWrite:     normalizeUsageDataPoints(diskWriteData),
-		TopPodsCPU:    topPodsCPU,
-		TopPodsMemory: topPodsMemory,
 	}, nil
 }

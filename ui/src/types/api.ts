@@ -589,17 +589,6 @@ export interface PVCMetrics {
   inodesTotal?: UsageDataPoint[]
 }
 
-export interface NamespaceMetrics {
-  cpu: UsageDataPoint[]
-  memory: UsageDataPoint[]
-  networkIn: UsageDataPoint[]
-  networkOut: UsageDataPoint[]
-  diskRead: UsageDataPoint[]
-  diskWrite: UsageDataPoint[]
-  topPodsCpu?: NamedSeries[]
-  topPodsMemory?: NamedSeries[]
-}
-
 export interface OverviewData {
   totalNodes: number
   readyNodes: number

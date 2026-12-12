@@ -137,6 +137,7 @@ export function DateTimeRangePicker({
       <div className="flex items-center justify-between">
         <button
           type="button"
+          aria-label="Previous month"
           onClick={() => setViewMonth((m) => subMonths(m, 1))}
           className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
@@ -149,6 +150,7 @@ export function DateTimeRangePicker({
         </div>
         <button
           type="button"
+          aria-label="Next month"
           disabled={!isBefore(startOfMonth(viewMonth), startOfMonth(today))}
           onClick={() => setViewMonth((m) => addMonths(m, 1))}
           className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"

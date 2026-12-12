@@ -206,7 +206,7 @@ const MemoryUsageChart = React.memo((prop: MemoryUsageChartProps) => {
         className="aspect-auto h-[250px] w-full"
       >
         {showPerPod && podSeries ? (
-          <LineChart data={chartData} syncId={syncId}>
+          <LineChart data={chartData} syncId={syncId} syncMethod="value">
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="timestamp"
@@ -267,7 +267,7 @@ const MemoryUsageChart = React.memo((prop: MemoryUsageChartProps) => {
             <ChartLegend content={<ChartLegendContent />} />
           </LineChart>
         ) : (
-          <AreaChart data={chartData} syncId={syncId}>
+          <AreaChart data={chartData} syncId={syncId} syncMethod="value">
             <defs>
               <linearGradient id="fillMemoryUsage" x1="0" y1="0" x2="0" y2="1">
                 <stop

@@ -685,7 +685,6 @@
     "write": "写入",
     "current": "当前",
     "peak": "峰值",
-    "topPods": "资源占用 Top Pod",
     "perPodBreakdown": "按 Pod 对比",
     "allContainers": "全部容器",
     "resourceUtilization": "资源利用率",

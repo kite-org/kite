@@ -154,7 +154,7 @@ export function PVCMonitoring({ namespace, pvcName }: PVCMonitoringProps) {
             config={volumeChartConfig}
             className="aspect-auto h-[250px] w-full"
           >
-            <AreaChart data={usedData} syncId="pvc-usage">
+            <AreaChart data={usedData} syncId="pvc-usage" syncMethod="value">
               <defs>
                 <linearGradient id="fillPvcUsed" x1="0" y1="0" x2="0" y2="1">
                   <stop
@@ -271,7 +271,11 @@ export function PVCMonitoring({ namespace, pvcName }: PVCMonitoringProps) {
               config={inodesChartConfig}
               className="aspect-auto h-[250px] w-full"
             >
-              <AreaChart data={inodesData} syncId="pvc-usage">
+              <AreaChart
+                data={inodesData}
+                syncId="pvc-usage"
+                syncMethod="value"
+              >
                 <defs>
                   <linearGradient
                     id="fillInodesUsed"

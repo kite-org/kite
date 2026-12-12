@@ -95,7 +95,7 @@ export const CPUThrottlingChart = React.memo(
           config={chartConfig}
           className="aspect-auto h-[220px] w-full"
         >
-          <AreaChart data={chartData} syncId={syncId}>
+          <AreaChart data={chartData} syncId={syncId} syncMethod="value">
             <defs>
               <linearGradient id="fillCpuThrottle" x1="0" y1="0" x2="0" y2="1">
                 <stop
@@ -210,7 +210,7 @@ export const PodRestartsChart = React.memo(
           config={chartConfig}
           className="aspect-auto h-[220px] w-full"
         >
-          <AreaChart data={chartData} syncId={syncId}>
+          <AreaChart data={chartData} syncId={syncId} syncMethod="value">
             <defs>
               <linearGradient id="fillRestarts" x1="0" y1="0" x2="0" y2="1">
                 <stop
@@ -335,7 +335,7 @@ export const FilesystemUsageChart = React.memo(
           config={chartConfig}
           className="aspect-auto h-[220px] w-full"
         >
-          <AreaChart data={chartData} syncId={syncId}>
+          <AreaChart data={chartData} syncId={syncId} syncMethod="value">
             <defs>
               <linearGradient id="fillFsUsage" x1="0" y1="0" x2="0" y2="1">
                 <stop
@@ -489,7 +489,7 @@ export const NetworkErrorsChart = React.memo(
           config={chartConfig}
           className="aspect-auto h-[220px] w-full"
         >
-          <LineChart data={chartData} syncId={syncId}>
+          <LineChart data={chartData} syncId={syncId} syncMethod="value">
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="timestamp"

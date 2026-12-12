@@ -80,7 +80,7 @@ export const NodeLoadChart = React.memo(
           config={chartConfig}
           className="aspect-auto h-[250px] w-full"
         >
-          <LineChart data={chartData} syncId={syncId}>
+          <LineChart data={chartData} syncId={syncId} syncMethod="value">
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="timestamp"
@@ -216,7 +216,7 @@ export const NodeDiskUsageChart = React.memo(
           config={chartConfig}
           className="aspect-auto h-[250px] w-full"
         >
-          <AreaChart data={chartData} syncId={syncId}>
+          <AreaChart data={chartData} syncId={syncId} syncMethod="value">
             <defs>
               <linearGradient id="fillNodeDisk" x1="0" y1="0" x2="0" y2="1">
                 <stop
@@ -339,7 +339,7 @@ export const NodePodCountChart = React.memo(
           config={chartConfig}
           className="aspect-auto h-[250px] w-full"
         >
-          <AreaChart data={chartData} syncId={syncId}>
+          <AreaChart data={chartData} syncId={syncId} syncMethod="value">
             <defs>
               <linearGradient id="fillPodCount" x1="0" y1="0" x2="0" y2="1">
                 <stop

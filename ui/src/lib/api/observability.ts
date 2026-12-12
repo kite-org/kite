@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import {
-  NamespaceMetrics,
   OverviewData,
   PodMetrics,
   PVCMetrics,
@@ -212,47 +211,6 @@ export const usePVCMetrics = (
       !!namespace &&
       !!pvcName &&
       options?.enabled !== false,
-    staleTime: 10000,
-    refetchInterval:
-      options?.customRange || options?.refreshInterval === 0
-        ? false
-        : (options?.refreshInterval ?? 30 * 1000),
-    retry: 0,
-    placeholderData: (prevData, previousQuery) =>
-      previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
-  })
-}
-
-export const useNamespaceMetrics = (
-  namespace: string,
-  duration: string,
-  options?: {
-    refreshInterval?: number
-    enabled?: boolean
-    customRange?: CustomTimeRange
-  }
-) => {
-  const { currentCluster } = useCluster()
-  return useQuery({
-    queryKey: [
-      'namespace-metrics',
-      currentCluster,
-      namespace,
-      duration,
-      options?.customRange?.start,
-      options?.customRange?.end,
-    ],
-    queryFn: () =>
-      fetchAPI<NamespaceMetrics>(
-        withCurrentClusterPath(
-          appendCustomRange(
-            `/prometheus/namespaces/${namespace}/metrics?duration=${duration}`,
-            options?.customRange
-          ),
-          currentCluster
-        )
-      ),
-    enabled: !!currentCluster && !!namespace && options?.enabled !== false,
     staleTime: 10000,
     refetchInterval:
       options?.customRange || options?.refreshInterval === 0

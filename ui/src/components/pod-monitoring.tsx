@@ -31,37 +31,46 @@ interface PodMonitoringProps {
   labelSelector?: string
 }
 
-function parseK8sCpuToCores(raw?: string): number {
+const K8S_QUANTITY_SUFFIXES: Record<string, number> = {
+  '': 1,
+  n: 1e-9,
+  u: 1e-6,
+  m: 1e-3,
+  k: 1e3,
+  K: 1e3,
+  M: 1e6,
+  G: 1e9,
+  T: 1e12,
+  P: 1e15,
+  E: 1e18,
+  Ki: 1024,
+  Mi: 1024 ** 2,
+  Gi: 1024 ** 3,
+  Ti: 1024 ** 4,
+  Pi: 1024 ** 5,
+  Ei: 1024 ** 6,
+}
+
+function parseK8sQuantity(raw?: string): number {
   if (!raw) return 0
-  if (raw.endsWith('n')) return parseFloat(raw.slice(0, -1)) / 1e9 || 0
-  if (raw.endsWith('u')) return parseFloat(raw.slice(0, -1)) / 1e6 || 0
-  if (raw.endsWith('m')) return parseFloat(raw.slice(0, -1)) / 1000 || 0
-  return parseFloat(raw) || 0
+  const trimmed = raw.trim()
+  const match = trimmed.match(
+    /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)([numkKMGTPE]i?)?$/
+  )
+  if (!match) return 0
+  const val = Number(match[1])
+  if (!Number.isFinite(val)) return 0
+  const scale = K8S_QUANTITY_SUFFIXES[match[2] || '']
+  if (scale === undefined) return 0
+  return val * scale
+}
+
+function parseK8sCpuToCores(raw?: string): number {
+  return parseK8sQuantity(raw)
 }
 
 function parseK8sMemoryToMB(raw?: string): number {
-  if (!raw) return 0
-  const match = raw.match(/^([\d.]+)([KMGTP]i?|[kMGTPE])?$/)
-  if (!match) return 0
-  const val = parseFloat(match[1])
-  if (!Number.isFinite(val)) return 0
-  const unit = match[2] || ''
-  const bytesMap: Record<string, number> = {
-    '': 1,
-    Ki: 1024,
-    Mi: 1024 ** 2,
-    Gi: 1024 ** 3,
-    Ti: 1024 ** 4,
-    Pi: 1024 ** 5,
-    k: 1e3,
-    K: 1e3,
-    M: 1e6,
-    G: 1e9,
-    T: 1e12,
-    P: 1e15,
-  }
-  const bytes = val * (bytesMap[unit] ?? 1)
-  return bytes / (1024 * 1024)
+  return parseK8sQuantity(raw) / (1024 * 1024)
 }
 
 export function PodMonitoring({
@@ -129,9 +138,34 @@ export function PodMonitoring({
 
   // Compute aggregated CPU/Memory requests & limits for reference lines
   const resourceThresholds = useMemo(() => {
-    const targetContainers = selectedContainer
-      ? _containers.filter((c) => c.name === selectedContainer)
-      : _containers
+    const pickContainers = (
+      regular: Container[],
+      inits: Container[]
+    ): Container[] => {
+      if (selectedContainer) {
+        return [...regular, ...inits].filter(
+          (c) => c.name === selectedContainer
+        )
+      }
+      return regular
+    }
+
+    let targetContainers: Container[] = []
+    if (pods && pods.length > 0) {
+      const relevantPods = effectiveSelectedPod
+        ? pods.filter((p) => p.metadata?.name === effectiveSelectedPod)
+        : pods
+      for (const p of relevantPods) {
+        targetContainers.push(
+          ...pickContainers(
+            p.spec?.containers || [],
+            p.spec?.initContainers || []
+          )
+        )
+      }
+    } else {
+      targetContainers = pickContainers(_containers, initContainers)
+    }
 
     let reqCpu = 0
     let limCpu = 0
@@ -145,18 +179,19 @@ export function PodMonitoring({
       limMem += parseK8sMemoryToMB(c.resources?.limits?.memory)
     }
 
-    const podMultiplier =
-      !effectiveSelectedPod && !podName && pods && pods.length > 0
-        ? pods.length
-        : 1
-
     return {
-      requestCores: reqCpu > 0 ? reqCpu * podMultiplier : undefined,
-      limitCores: limCpu > 0 ? limCpu * podMultiplier : undefined,
-      requestMB: reqMem > 0 ? reqMem * podMultiplier : undefined,
-      limitMB: limMem > 0 ? limMem * podMultiplier : undefined,
+      requestCores: reqCpu > 0 ? reqCpu : undefined,
+      limitCores: limCpu > 0 ? limCpu : undefined,
+      requestMB: reqMem > 0 ? reqMem : undefined,
+      limitMB: limMem > 0 ? limMem : undefined,
     }
-  }, [_containers, selectedContainer, effectiveSelectedPod, podName, pods])
+  }, [
+    _containers,
+    initContainers,
+    selectedContainer,
+    effectiveSelectedPod,
+    pods,
+  ])
 
   return (
     <div className="space-y-6">

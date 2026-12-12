@@ -174,11 +174,21 @@ func (h *Handler) GetPodMetrics(c *gin.Context) {
 	if cs.PromClient != nil {
 		exactPod := labelSelector == "" && !strings.HasSuffix(podName, "-")
 		promMetrics, err = cs.PromClient.GetPodMetricsWithOptions(ctx, namespace, podName, container, duration, customRange, exactPod, perPod)
-		if err == nil && promMetrics != nil && hasPodMetricsData(promMetrics) {
+		if err == nil && promMetrics != nil && (hasPodMetricsData(promMetrics) || customRange != nil) {
 			promMetrics.Fallback = false
 			c.JSON(http.StatusOK, promMetrics)
 			return
 		}
+	}
+
+	// Do not fall back to live metrics-server samples when querying an explicit historical range
+	if customRange != nil {
+		if cs.PromClient == nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Prometheus client not available"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get historical pod metrics: %v", err)})
+		return
 	}
 
 	// Fallback: metrics-server
@@ -340,46 +350,4 @@ func (h *Handler) GetPVCMetrics(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, pvcMetrics)
-}
-
-// GetNamespaceMetrics handles namespace-level aggregated metrics requests
-func (h *Handler) GetNamespaceMetrics(c *gin.Context) {
-	ctx := c.Request.Context()
-	cs := c.MustGet("cluster").(*cluster.ClientSet)
-	user := c.MustGet("user").(model.User)
-	namespace := c.Param("namespace")
-
-	if !rbac.CanAccess(user, string(common.Namespaces), string(common.VerbGet), cs.Name, common.AllNamespaces) &&
-		!rbac.CanAccess(user, string(common.Pods), string(common.VerbGet), cs.Name, namespace) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "Access denied"})
-		return
-	}
-	if namespace == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "namespace is required"})
-		return
-	}
-
-	duration := c.DefaultQuery("duration", "1h")
-	customRange, err := parseCustomTimeRange(c)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	if customRange == nil && !validDurations[duration] {
-		c.JSON(http.StatusBadRequest, gin.H{"error": validDurationsMsg})
-		return
-	}
-
-	if cs.PromClient == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Prometheus client not available"})
-		return
-	}
-
-	nsMetrics, err := cs.PromClient.GetNamespaceMetrics(ctx, namespace, duration, customRange)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get namespace metrics: %v", err)})
-		return
-	}
-
-	c.JSON(http.StatusOK, nsMetrics)
 }

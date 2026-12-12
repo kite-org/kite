@@ -108,7 +108,8 @@ const CPUUsageChart = React.memo((prop: CpuUsageChartProps) => {
         for (const p of s.data) vals.push(p.value)
       }
     }
-    const maxVal = vals.length > 0 ? Math.max(...vals) : 0
+    const maxVal =
+      vals.length > 0 ? vals.reduce((max, v) => Math.max(max, v), -Infinity) : 0
     if (maxVal === 0) return 0.01
     if (!showPerPod && showThresholds && hasThresholds) {
       return maxVal * 1.1
@@ -183,7 +184,7 @@ const CPUUsageChart = React.memo((prop: CpuUsageChartProps) => {
         className="aspect-auto h-[250px] w-full"
       >
         {showPerPod && podSeries ? (
-          <LineChart data={perPodData} syncId={syncId}>
+          <LineChart data={perPodData} syncId={syncId} syncMethod="value">
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="timestamp"
@@ -245,7 +246,7 @@ const CPUUsageChart = React.memo((prop: CpuUsageChartProps) => {
             <ChartLegend content={<ChartLegendContent />} />
           </LineChart>
         ) : (
-          <AreaChart data={chartData} syncId={syncId}>
+          <AreaChart data={chartData} syncId={syncId} syncMethod="value">
             <defs>
               <linearGradient id="fillCpuUsage" x1="0" y1="0" x2="0" y2="1">
                 <stop

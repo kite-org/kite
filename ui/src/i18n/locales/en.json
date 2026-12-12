@@ -680,7 +680,6 @@
     "write": "Write",
     "current": "Current",
     "peak": "Max",
-    "topPods": "Top Pods by Resource Usage",
     "perPodBreakdown": "Per-Pod Breakdown",
     "allContainers": "All Containers",
     "resourceUtilization": "Resource Utilization",

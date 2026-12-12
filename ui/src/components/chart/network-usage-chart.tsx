@@ -116,7 +116,7 @@ const NetworkUsageChart = React.memo((prop: NetworkUsageChartProps) => {
         config={chartConfig}
         className="aspect-auto h-[250px] w-full"
       >
-        <AreaChart data={chartData} syncId={syncId}>
+        <AreaChart data={chartData} syncId={syncId} syncMethod="value">
           <defs>
             <linearGradient id="fillNetworkIn" x1="0" y1="0" x2="0" y2="1">
               <stop
