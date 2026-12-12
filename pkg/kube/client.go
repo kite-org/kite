@@ -150,6 +150,7 @@ type K8sClient struct {
 
 	baseTransport http.RoundTripper
 	httpTransport http.RoundTripper
+	done          <-chan struct{}
 	cancel        context.CancelFunc
 }
 
@@ -323,6 +324,7 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 		Cache:         k8sCache,
 		CacheEnabled:  cacheEnabled,
 		baseTransport: baseTransport,
+		done:          ctx.Done(),
 		cancel:        cancel,
 	}, nil
 }
@@ -391,6 +393,13 @@ func (c *K8sClient) ForImpersonation(userName string, groups []string) (*K8sClie
 		httpTransport: rt,
 		cancel:        func() {},
 	}, nil
+}
+
+func (c *K8sClient) Done() <-chan struct{} {
+	if c == nil {
+		return nil
+	}
+	return c.done
 }
 
 func (c *K8sClient) Stop(name string) {

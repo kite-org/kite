@@ -768,7 +768,7 @@ func (h *PodHandler) Watch(c *gin.Context) {
 		klog.Warningf("Failed to list pod metrics: %v", err)
 	}
 
-	eventCh, stopWatch, err := openPodWatchStream(c.Request.Context(), cs, ns, listOpts, parsedLabelSelector, fieldSelector)
+	eventCh, stopWatch, isStopped, err := openPodWatchStream(c.Request.Context(), cs, ns, listOpts, parsedLabelSelector, fieldSelector)
 	if err != nil {
 		_ = writeSSE(c, "error", gin.H{"error": err.Error()})
 		return
@@ -786,7 +786,14 @@ func (h *PodHandler) Watch(c *gin.Context) {
 		case <-c.Request.Context().Done():
 			_ = writeSSE(c, "close", gin.H{"message": "connection closed"})
 			return
+		case <-cs.K8sClient.Done():
+			_ = writeSSE(c, "close", gin.H{"message": "cluster client stopped"})
+			return
 		case <-ticker.C:
+			if isStopped != nil && isStopped() {
+				_ = writeSSE(c, "close", gin.H{"message": "watch informer stopped"})
+				return
+			}
 			metricsMap, _ = h.ListMetrics(c)
 			if len(metricsMap) > 0 {
 				metricsPayload := h.collectWatchMetricsSnapshot(c, cs, user, ns, listOpts, parsedLabelSelector, fieldSelector, metricsMap)
@@ -839,14 +846,18 @@ func openPodWatchStream(
 	listOpts metav1.ListOptions,
 	parsedLabelSelector labels.Selector,
 	fieldSelector string,
-) (<-chan watch.Event, func(), error) {
+) (<-chan watch.Event, func(), func() bool, error) {
 	if cs.K8sClient.CacheEnabled && cs.K8sClient.Cache != nil && fieldSelector == "" {
 		informer, err := cs.K8sClient.Cache.GetInformer(ctx, &corev1.Pod{})
 		if err != nil {
-			return nil, nil, fmt.Errorf("failed to start watch: %w", err)
+			return nil, nil, nil, fmt.Errorf("failed to start watch: %w", err)
+		}
+		if informer.IsStopped() {
+			return nil, nil, nil, fmt.Errorf("watch informer is stopped")
 		}
 		ch := make(chan watch.Event, 512)
 		done := ctx.Done()
+		clientDone := cs.K8sClient.Done()
 		extractPod := func(raw any) *corev1.Pod {
 			if tombstone, ok := raw.(toolscache.DeletedFinalStateUnknown); ok {
 				raw = tombstone.Obj
@@ -862,6 +873,7 @@ func openPodWatchStream(
 			select {
 			case ch <- watch.Event{Type: evType, Object: pod}:
 			case <-done:
+			case <-clientDone:
 			}
 		}
 		reg, err := informer.AddEventHandlerWithResyncPeriod(toolscache.FilteringResourceEventHandler{
@@ -882,16 +894,16 @@ func openPodWatchStream(
 			},
 		}, 0)
 		if err != nil {
-			return nil, nil, fmt.Errorf("failed to register watch handler: %w", err)
+			return nil, nil, nil, fmt.Errorf("failed to register watch handler: %w", err)
 		}
-		return ch, func() { _ = informer.RemoveEventHandler(reg) }, nil
+		return ch, func() { _ = informer.RemoveEventHandler(reg) }, informer.IsStopped, nil
 	}
 
 	watchInterface, err := cs.K8sClient.ClientSet.CoreV1().Pods(ns).Watch(ctx, listOpts)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to start watch: %w", err)
+		return nil, nil, nil, fmt.Errorf("failed to start watch: %w", err)
 	}
-	return watchInterface.ResultChan(), watchInterface.Stop, nil
+	return watchInterface.ResultChan(), watchInterface.Stop, nil, nil
 }
 
 func (h *PodHandler) collectWatchMetricsSnapshot(
