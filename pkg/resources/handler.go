@@ -333,8 +333,6 @@ func k8sErrorStatus(err error) int {
 	switch {
 	case apierrors.IsForbidden(err):
 		return http.StatusForbidden
-	case apierrors.IsUnauthorized(err):
-		return http.StatusUnauthorized
 	case apierrors.IsBadRequest(err):
 		return http.StatusBadRequest
 	case apierrors.IsConflict(err), apierrors.IsAlreadyExists(err):
