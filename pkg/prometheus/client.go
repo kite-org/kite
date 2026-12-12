@@ -190,14 +190,24 @@ func resolveCustomRangeParams(custom TimeRange) (time.Time, time.Time, time.Dura
 
 func resolveQueryWindow(duration string, custom *TimeRange, isCluster bool) (time.Time, time.Time, time.Duration, string, error) {
 	if custom != nil {
-		return resolveCustomRangeParams(*custom)
+		start, end, step, rateWindow, err := resolveCustomRangeParams(*custom)
+		if err != nil {
+			return time.Time{}, time.Time{}, 0, "", err
+		}
+		alignedStart := start.Truncate(step)
+		alignedEnd := end.Truncate(step)
+		if alignedEnd.After(alignedStart) {
+			return alignedStart, alignedEnd, step, rateWindow, nil
+		}
+		return start, end, step, rateWindow, nil
 	}
 	timeRange, step, rateWindow, err := resolveDurationParams(duration, isCluster)
 	if err != nil {
 		return time.Time{}, time.Time{}, 0, "", err
 	}
-	now := time.Now()
-	return now.Add(-timeRange), now, step, rateWindow, nil
+	// Align query window to step boundaries so historical points remain stable across refreshes
+	end := time.Now().Truncate(step)
+	return end.Add(-timeRange), end, step, rateWindow, nil
 }
 
 // GetResourceUsageHistory fetches historical usage data for cluster or node
