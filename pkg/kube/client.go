@@ -145,7 +145,6 @@ type K8sClient struct {
 	ClientSet     kubernetes.Interface
 	Configuration *rest.Config
 	MetricsClient *metricsclient.Clientset
-	Cache         cache.Cache
 	CacheEnabled  bool // true when using controller-runtime informer cache
 
 	baseTransport http.RoundTripper
@@ -251,7 +250,6 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 	cacheEnabled := !opts.DisableCache && os.Getenv("DISABLE_CACHE") != "true"
 
 	var c client.Client
-	var k8sCache cache.Cache
 	if !cacheEnabled {
 		c, err = client.New(config, client.Options{
 			Scheme: runtimeScheme,
@@ -313,7 +311,6 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 				"Consider increasing KITE_CACHE_SYNC_TIMEOUT or setting DISABLE_CACHE=true", cacheSyncTimeout())
 		}
 		c = mgr.GetClient()
-		k8sCache = mgr.GetCache()
 	}
 
 	return &K8sClient{
@@ -321,7 +318,6 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 		ClientSet:     clientset,
 		Configuration: config,
 		MetricsClient: metricsClient,
-		Cache:         k8sCache,
 		CacheEnabled:  cacheEnabled,
 		baseTransport: baseTransport,
 		done:          ctx.Done(),
