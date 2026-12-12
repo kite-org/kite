@@ -799,6 +799,7 @@ export function useResourcesWatch<T extends ResourceType>(
   const [error, setError] = useState<Error | null>(null)
   const [isConnected, setIsConnected] = useState(false)
   const eventSourceRef = useRef<EventSource | null>(null)
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const buildUrl = useCallback(() => {
     const ns = namespace || '_all'
@@ -822,6 +823,10 @@ export function useResourcesWatch<T extends ResourceType>(
   ])
 
   const disconnect = useCallback(() => {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current)
+      reconnectTimerRef.current = null
+    }
     if (eventSourceRef.current) {
       eventSourceRef.current.close()
       eventSourceRef.current = null
@@ -927,7 +932,10 @@ export function useResourcesWatch<T extends ResourceType>(
 
   const refetch = useCallback(() => {
     disconnect()
-    setTimeout(connect, 100)
+    reconnectTimerRef.current = setTimeout(() => {
+      reconnectTimerRef.current = null
+      connect()
+    }, 100)
   }, [disconnect, connect])
 
   useEffect(() => {
