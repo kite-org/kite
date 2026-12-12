@@ -402,7 +402,7 @@ export function AuditLog() {
           columnCount={columns.length}
           isLoading={isLoading}
           data={auditData?.data}
-          allPageSize={totalRowCount}
+          showAllPageSize={false}
           emptyState={emptyState}
           hasActiveFilters={
             Boolean(operatorId) ||
