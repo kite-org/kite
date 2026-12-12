@@ -194,9 +194,13 @@ func (om *OAuthManager) RefreshJWT(c *gin.Context, tokenString string) (string, 
 		}
 		user.ID = claims.UserID
 		if model.DB != nil {
+			name := user.Name
+			if runes := []rune(name); len(runes) > 100 {
+				name = string(runes[:100])
+			}
 			if err := model.DB.Model(&model.User{}).Where("id = ?", claims.UserID).Updates(map[string]any{
 				"oidc_groups": user.OIDCGroups,
-				"name":        user.Name,
+				"name":        name,
 				"avatar_url":  user.AvatarURL,
 			}).Error; err != nil {
 				return "", fmt.Errorf("failed to persist refreshed user info: %w", err)
