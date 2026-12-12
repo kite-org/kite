@@ -49,6 +49,7 @@ export const fetchResources = <T>(
     labelSelector?: string
     fieldSelector?: string
     reduce?: boolean
+    cluster?: string | null
   }
 ): Promise<T> => {
   let endpoint = namespace ? `/${resource}/${namespace}` : `/${resource}`
@@ -74,7 +75,7 @@ export const fetchResources = <T>(
     endpoint += `?${params.toString()}`
   }
 
-  return fetchAPI<T>(endpoint)
+  return fetchAPI<T>(withCurrentClusterPath(endpoint, opts?.cluster))
 }
 
 // Search API types
@@ -167,10 +168,14 @@ export const rollbackHelmRelease = async (
 
 export const fetchHelmReleaseAutoUpgrade = (
   namespace: string,
-  name: string
+  name: string,
+  cluster?: string | null
 ): Promise<HelmReleaseAutoUpgrade> => {
   return fetchAPI<HelmReleaseAutoUpgrade>(
-    `/helmrelease/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/auto-upgrade`
+    withCurrentClusterPath(
+      `/helmrelease/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/auto-upgrade`,
+      cluster
+    )
   )
 }
 
@@ -193,7 +198,7 @@ export const useHelmReleaseAutoUpgrade = (
   const { currentCluster } = useCluster()
   return useQuery({
     queryKey: ['helmrelease-auto-upgrade', currentCluster, namespace, name],
-    queryFn: () => fetchHelmReleaseAutoUpgrade(namespace, name),
+    queryFn: () => fetchHelmReleaseAutoUpgrade(namespace, name, currentCluster),
     enabled: (options?.enabled ?? true) && !!namespace && !!name,
     staleTime: options?.staleTime || 30000,
   })
@@ -221,10 +226,14 @@ export const dryRunInstallHelmRelease = async (
 
 export const fetchHelmReleaseHistory = (
   namespace: string,
-  name: string
+  name: string,
+  cluster?: string | null
 ): Promise<HelmReleaseHistoryResponse> => {
   return fetchAPI<HelmReleaseHistoryResponse>(
-    `/helmrelease/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/history`
+    withCurrentClusterPath(
+      `/helmrelease/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/history`,
+      cluster
+    )
   )
 }
 
@@ -236,7 +245,7 @@ export const useHelmReleaseHistory = (
   const { currentCluster } = useCluster()
   return useQuery({
     queryKey: ['helmrelease-history', currentCluster, namespace, name],
-    queryFn: () => fetchHelmReleaseHistory(namespace, name),
+    queryFn: () => fetchHelmReleaseHistory(namespace, name, currentCluster),
     enabled: options?.enabled ?? true,
     staleTime: options?.staleTime || 30000,
   })
@@ -719,7 +728,9 @@ export const useResourcesEvents = <T extends ResourceType>(
           name: name,
           namespace: namespace || '',
         }).toString()
-      return fetchAPI<ResourcesTypeMap['events']>(endpoint)
+      return fetchAPI<ResourcesTypeMap['events']>(
+        withCurrentClusterPath(endpoint, currentCluster)
+      )
     },
     select: (data: ResourcesTypeMap['events']): ResourcesItems<'events'> =>
       data.items,
@@ -759,6 +770,7 @@ export const useResources = <T extends ResourceType>(
         labelSelector: options?.labelSelector,
         fieldSelector: options?.fieldSelector,
         reduce: options?.reduce,
+        cluster: currentCluster,
       })
     },
     enabled: !options?.disable,
@@ -967,10 +979,11 @@ export const useResource = <T extends keyof ResourceTypeMap>(
 export const fetchDescribe = async (
   resourceType: ResourceType,
   name: string,
-  namespace?: string
+  namespace?: string,
+  cluster?: string | null
 ): Promise<{ result: string }> => {
   const endpoint = `/${resourceType}/${namespace ?? '_all'}/${name}/describe`
-  return fetchAPI<{ result: string }>(endpoint)
+  return fetchAPI<{ result: string }>(withCurrentClusterPath(endpoint, cluster))
 }
 
 export const useDescribe = (
@@ -982,7 +995,7 @@ export const useDescribe = (
   const { currentCluster } = useCluster()
   return useQuery({
     queryKey: [resourceType, currentCluster, name, namespace, 'describe'],
-    queryFn: () => fetchDescribe(resourceType, name, namespace),
+    queryFn: () => fetchDescribe(resourceType, name, namespace, currentCluster),
     enabled: (options?.enabled ?? true) && !!name,
     staleTime: options?.staleTime || 0,
     retry: 0,
@@ -1117,10 +1130,14 @@ export function useImageTags(image: string, options?: { enabled?: boolean }) {
 export async function getRelatedResources(
   resource: ResourceType,
   name: string,
-  namespace?: string
+  namespace?: string,
+  cluster?: string | null
 ) {
   const resp = await apiClient.get<RelatedResources[]>(
-    `/${resource}/${namespace ? namespace : '_all'}/${name}/related`
+    withCurrentClusterPath(
+      `/${resource}/${namespace ? namespace : '_all'}/${name}/related`,
+      cluster
+    )
   )
   return resp
 }
@@ -1133,7 +1150,8 @@ export function useRelatedResources(
   const { currentCluster } = useCluster()
   return useQuery({
     queryKey: ['related-resources', currentCluster, resource, name, namespace],
-    queryFn: () => getRelatedResources(resource, name, namespace),
+    queryFn: () =>
+      getRelatedResources(resource, name, namespace, currentCluster),
     staleTime: 60 * 1000, // 1 min
     placeholderData: (prevData, previousQuery) =>
       previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
@@ -1145,10 +1163,13 @@ export const fetchResourceHistory = (
   namespace: string,
   name: string,
   page: number = 1,
-  pageSize: number = 10
+  pageSize: number = 10,
+  cluster?: string | null
 ): Promise<ResourceHistoryResponse> => {
   const endpoint = `/${resourceType}/${namespace}/${name}/history?page=${page}&pageSize=${pageSize}`
-  return fetchAPI<ResourceHistoryResponse>(endpoint)
+  return fetchAPI<ResourceHistoryResponse>(
+    withCurrentClusterPath(endpoint, cluster)
+  )
 }
 
 export const fetchWorkloadRevisions = (
@@ -1219,7 +1240,14 @@ export const useResourceHistory = (
       pageSize,
     ],
     queryFn: () =>
-      fetchResourceHistory(resourceType, namespace, name, page, pageSize),
+      fetchResourceHistory(
+        resourceType,
+        namespace,
+        name,
+        page,
+        pageSize,
+        currentCluster
+      ),
     enabled: options?.enabled ?? true,
     staleTime: options?.staleTime || 30000, // 30 seconds cache
   })
