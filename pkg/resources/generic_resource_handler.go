@@ -100,6 +100,13 @@ func (h *GenericResourceHandler[T, V]) Searchable() bool {
 	return h.enableSearch
 }
 
+func (h *GenericResourceHandler[T, V]) readerForGet(cs *cluster.ClientSet) client.Reader {
+	if h.name == string(common.CRDs) || h.name == string(common.Secrets) {
+		return cs.K8sClient.DirectReader()
+	}
+	return cs.K8sClient
+}
+
 func (h *GenericResourceHandler[T, V]) GetResource(c *gin.Context, namespace, name string) (interface{}, error) {
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
 	object := reflect.New(h.objectType).Interface().(T)
@@ -109,7 +116,7 @@ func (h *GenericResourceHandler[T, V]) GetResource(c *gin.Context, namespace, na
 			namespacedName.Namespace = namespace
 		}
 	}
-	if err := cs.K8sClient.Get(c.Request.Context(), namespacedName, object); err != nil {
+	if err := h.readerForGet(cs).Get(c.Request.Context(), namespacedName, object); err != nil {
 		return nil, err
 	}
 	return object, nil

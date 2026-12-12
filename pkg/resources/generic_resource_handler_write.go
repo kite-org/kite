@@ -73,7 +73,7 @@ func (h *GenericResourceHandler[T, V]) Update(c *gin.Context) {
 	if h.isClusterScoped {
 		namespacedName = types.NamespacedName{Name: name}
 	}
-	if err := cs.K8sClient.Get(c.Request.Context(), namespacedName, oldObj); err != nil {
+	if err := h.readerForGet(cs).Get(c.Request.Context(), namespacedName, oldObj); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -129,7 +129,7 @@ func (h *GenericResourceHandler[T, V]) Patch(c *gin.Context) {
 		}
 	}
 	ctx := c.Request.Context()
-	if err := cs.K8sClient.Get(ctx, namespacedName, oldObj); err != nil {
+	if err := h.readerForGet(cs).Get(ctx, namespacedName, oldObj); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 			return
@@ -171,7 +171,7 @@ func (h *GenericResourceHandler[T, V]) Delete(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	if err := cs.K8sClient.Get(ctx, namespacedName, resource); err != nil {
+	if err := h.readerForGet(cs).Get(ctx, namespacedName, resource); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 			return
