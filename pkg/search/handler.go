@@ -179,16 +179,16 @@ func (h *SearchHandler) GlobalSearch(c *gin.Context) {
 
 	if cachedResults, found := h.searchCachedPrefix(clusterName, user.Key(), query, limit); found {
 		cachedResults = filterSearchResultsByAccess(user, clusterName, cachedResults)
-		klog.V(4).Infof("search: query=%q cache=prefix results=%d", query, len(cachedResults))
 		if len(cachedResults) > 0 {
+			klog.V(4).Infof("search: query=%q cache=prefix results=%d", query, len(cachedResults))
 			h.cache.Add(cacheKey, cachedResults)
+			response := SearchResponse{
+				Results: cachedResults,
+				Total:   len(cachedResults),
+			}
+			c.JSON(http.StatusOK, response)
+			return
 		}
-		response := SearchResponse{
-			Results: cachedResults,
-			Total:   len(cachedResults),
-		}
-		c.JSON(http.StatusOK, response)
-		return
 	}
 
 	allResults, err := h.Search(c, query, limit)
