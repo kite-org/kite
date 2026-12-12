@@ -195,9 +195,12 @@ e2e-setup-ldap: ## Start the OpenLDAP service used by external-auth e2e
 		-e LDAP_TLS="false" \
 		-v "$(CURDIR)/e2e/fixtures/openldap:/container/service/slapd/assets/config/bootstrap/ldif/custom:ro" \
 		osixia/openldap:1.5.0 --copy-service
-	@for i in $$(seq 1 60); do \
+	@ready=0; for i in $$(seq 1 60); do \
 		if docker exec "$(E2E_LDAP_CONTAINER)" ldapsearch -x -H ldap://localhost:389 -b dc=kite,dc=test -D "cn=admin,dc=kite,dc=test" -w admin >/dev/null 2>&1; then \
-			break; \
+			ready=$$((ready + 1)); \
+			if [ $$ready -ge 3 ]; then break; fi; \
+		else \
+			ready=0; \
 		fi; \
 		sleep 1; \
 	done
