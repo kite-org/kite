@@ -7,12 +7,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/cluster"
 	"github.com/zxh326/kite/pkg/common"
+	"github.com/zxh326/kite/pkg/kube"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
 
 const versionDiscoveryCacheTTL = 5 * time.Minute
 
 type cachedVersionResolution struct {
+	client    *kube.K8sClient
+	version   string
 	handler   resourceHandler
 	expiresAt time.Time
 }
@@ -50,11 +53,14 @@ func (h *versionedResourceHandler) resolve(c *gin.Context) resourceHandler {
 	}
 
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
-	cacheKey := cs.Name + "|" + cs.Version
+	cacheKey := cs.Name
 	now := time.Now()
 
 	h.mu.RLock()
-	if entry, ok := h.cache[cacheKey]; ok && now.Before(entry.expiresAt) {
+	if entry, ok := h.cache[cacheKey]; ok &&
+		entry.client == cs.K8sClient &&
+		entry.version == cs.Version &&
+		now.Before(entry.expiresAt) {
 		h.mu.RUnlock()
 		return entry.handler
 	}
@@ -77,6 +83,8 @@ func (h *versionedResourceHandler) resolve(c *gin.Context) resourceHandler {
 						h.cache = make(map[string]cachedVersionResolution)
 					}
 					h.cache[cacheKey] = cachedVersionResolution{
+						client:    cs.K8sClient,
+						version:   cs.Version,
 						handler:   candidate.handler,
 						expiresAt: time.Now().Add(versionDiscoveryCacheTTL),
 					}
