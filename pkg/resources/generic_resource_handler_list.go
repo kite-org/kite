@@ -168,7 +168,13 @@ func (h *GenericResourceHandler[T, V]) Search(c *gin.Context, q string, limit in
 		return nil, err
 	}
 
-	results := make([]common.SearchResult, 0, limit)
+	var exact []common.SearchResult
+	partialCap := int64(0)
+	if limit > 0 {
+		partialCap = limit
+	}
+	partial := make([]common.SearchResult, 0, partialCap)
+	queryLower := strings.ToLower(q)
 
 	for _, item := range items {
 		obj, ok := item.(client.Object)
@@ -176,11 +182,16 @@ func (h *GenericResourceHandler[T, V]) Search(c *gin.Context, q string, limit in
 			klog.Errorf("item is not a client.Object: %v", item)
 			continue
 		}
-		if !isLabelSearch && !strings.Contains(strings.ToLower(obj.GetName()), strings.ToLower(q)) {
+		name := obj.GetName()
+		isExact := !isLabelSearch && strings.EqualFold(name, q)
+		if !isLabelSearch && !isExact && !strings.Contains(strings.ToLower(name), queryLower) {
+			continue
+		}
+		if !isExact && limit > 0 && int64(len(partial)) >= limit {
 			continue
 		}
 		if h.Name() == string(common.Namespaces) {
-			if !rbac.CanAccessNamespace(user, cs.Name, obj.GetName()) {
+			if !rbac.CanAccessNamespace(user, cs.Name, name) {
 				continue
 			}
 		} else {
@@ -194,15 +205,29 @@ func (h *GenericResourceHandler[T, V]) Search(c *gin.Context, q string, limit in
 		}
 		result := common.SearchResult{
 			ID:           string(obj.GetUID()),
-			Name:         obj.GetName(),
+			Name:         name,
 			Namespace:    obj.GetNamespace(),
 			ResourceType: h.name,
 			CreatedAt:    obj.GetCreationTimestamp().String(),
 		}
-		results = append(results, result)
-		if limit > 0 && int64(len(results)) >= limit {
-			break
+		if isExact {
+			exact = append(exact, result)
+			if limit > 0 && int64(len(exact)) >= limit {
+				break
+			}
+		} else {
+			partial = append(partial, result)
+			if isLabelSearch && limit > 0 && int64(len(partial)) >= limit {
+				break
+			}
 		}
+	}
+
+	results := make([]common.SearchResult, 0, len(exact)+len(partial))
+	results = append(results, exact...)
+	results = append(results, partial...)
+	if limit > 0 && int64(len(results)) > limit {
+		results = results[:limit]
 	}
 
 	return results, nil

@@ -1,7 +1,6 @@
 package resources
 
 import (
-	"context"
 	"net/http"
 	"reflect"
 	"time"
@@ -218,12 +217,20 @@ func (h *GenericResourceHandler[T, V]) Delete(c *gin.Context) {
 		}
 		err := kube.WaitForResourceDeletion(ctx, cs.K8sClient, resource, timeout)
 		if err != nil {
-			if forceDelete {
+			if forceDelete && ctx.Err() == nil {
 				klog.Infof("Force deleting resource %s/%s timed out, will attempt to remove finalizers", resource.GetNamespace(), resource.GetName())
 				patch := client.MergeFrom(resource.DeepCopyObject().(T))
 				resource.SetFinalizers([]string{})
-				if err := cs.K8sClient.Patch(context.Background(), resource, patch); err != nil {
-					klog.Errorf("Failed to remove finalizers: %v", err)
+				patchErr := cs.K8sClient.Patch(ctx, resource, patch)
+				if patchErr != nil && client.IgnoreNotFound(patchErr) != nil {
+					klog.Errorf("Failed to remove finalizers: %v", patchErr)
+				} else {
+					err = kube.WaitForResourceDeletion(ctx, cs.K8sClient, resource, 2*time.Second)
+					if err == nil {
+						success = true
+						c.JSON(http.StatusOK, gin.H{"message": "deleted successfully"})
+						return
+					}
 				}
 			}
 			errMsg = err.Error()

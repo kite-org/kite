@@ -70,14 +70,38 @@ interface GlobalSearchProps {
   onOpenChange: (open: boolean) => void
 }
 
+let cachedSearchScope = ''
 let cachedSearchResults: SearchResult[] = []
 const cachedSearchResultsByQuery = new Map<string, SearchResult[]>()
+
+function ensureCacheScope(scopeKey: string) {
+  if (cachedSearchScope !== scopeKey) {
+    cachedSearchScope = scopeKey
+    cachedSearchResults = []
+    cachedSearchResultsByQuery.clear()
+  }
+}
+
+function getCachedSearchResults(scopeKey: string) {
+  ensureCacheScope(scopeKey)
+  return cachedSearchResults
+}
+
+function getCachedQueryResults(scopeKey: string, query: string) {
+  ensureCacheScope(scopeKey)
+  return cachedSearchResultsByQuery.get(normalizeCachedSearchQuery(query))
+}
 
 function normalizeCachedSearchQuery(query: string) {
   return query.trim().toLowerCase()
 }
 
-function cacheSearchResults(query: string, results: SearchResult[]) {
+function cacheSearchResults(
+  scopeKey: string,
+  query: string,
+  results: SearchResult[]
+) {
+  ensureCacheScope(scopeKey)
   const key = normalizeCachedSearchQuery(query)
   if (!key) {
     return
@@ -93,7 +117,8 @@ function cacheSearchResults(query: string, results: SearchResult[]) {
   }
 }
 
-function getCachedPrefixResults(query: string) {
+function getCachedPrefixResults(scopeKey: string, query: string) {
+  ensureCacheScope(scopeKey)
   const key = normalizeCachedSearchQuery(query)
   let bestKey = ''
   let bestResults: SearchResult[] | undefined
@@ -110,16 +135,6 @@ function getCachedPrefixResults(query: string) {
 
 export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
   const { t } = useTranslation()
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<SearchResult[]>(
-    () => cachedSearchResults || []
-  )
-  const [lastSearchResults, setLastSearchResults] = useState<SearchResult[]>(
-    () => cachedSearchResults || []
-  )
-  const [isLoading, setIsLoading] = useState(false)
-  const searchRequestIdRef = useRef(0)
-  const mountedRef = useRef(true)
   const navigate = useNavigate()
   const { user } = useAuth()
   const { config, getIconComponent } = useSidebarConfig()
@@ -131,6 +146,33 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     isSwitching,
     isLoading: isClusterLoading,
   } = useCluster()
+  const scopeKey = `${user?.Key?.() || user?.username || user?.id || ''}\0${currentCluster || ''}`
+  const scopeKeyRef = useRef(scopeKey)
+  scopeKeyRef.current = scopeKey
+  const prevScopeKeyRef = useRef(scopeKey)
+  const [query, setQuery] = useState('')
+  const [resultsState, setResultsState] = useState<{
+    scopeKey: string
+    items: SearchResult[]
+  }>(() => ({ scopeKey, items: getCachedSearchResults(scopeKey) }))
+  const [lastSearchResultsState, setLastSearchResultsState] = useState<{
+    scopeKey: string
+    items: SearchResult[]
+  }>(() => ({ scopeKey, items: getCachedSearchResults(scopeKey) }))
+  const results = useMemo(
+    () => (resultsState.scopeKey === scopeKey ? resultsState.items : []),
+    [resultsState, scopeKey]
+  )
+  const lastSearchResults = useMemo(
+    () =>
+      lastSearchResultsState.scopeKey === scopeKey
+        ? lastSearchResultsState.items
+        : [],
+    [lastSearchResultsState, scopeKey]
+  )
+  const [isLoading, setIsLoading] = useState(false)
+  const searchRequestIdRef = useRef(0)
+  const mountedRef = useRef(true)
 
   useEffect(() => {
     mountedRef.current = true
@@ -139,6 +181,17 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
       searchRequestIdRef.current += 1
     }
   }, [])
+
+  useEffect(() => {
+    ensureCacheScope(scopeKey)
+    if (prevScopeKeyRef.current !== scopeKey) {
+      prevScopeKeyRef.current = scopeKey
+      searchRequestIdRef.current += 1
+      setIsLoading(false)
+      setLastSearchResultsState({ scopeKey, items: [] })
+      setResultsState({ scopeKey, items: [] })
+    }
+  }, [scopeKey])
 
   // Simple theme toggle function
   const toggleTheme = useCallback(() => {
@@ -365,18 +418,20 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     const favoriteResults = favorites || []
     const previousResults = lastSearchResults || []
     const isLabelQuery = searchQuery.includes(':') || searchQuery.includes('=')
-    const prefixResults = getCachedPrefixResults(searchQuery)
+    const prefixResults = getCachedPrefixResults(scopeKey, searchQuery)
     if (!searchQuery) {
-      setResults(favoriteResults.length > 0 ? favoriteResults : previousResults)
+      setResultsState({
+        scopeKey,
+        items: favoriteResults.length > 0 ? favoriteResults : previousResults,
+      })
       return
     }
 
     if (isLabelQuery) {
-      setResults(
-        cachedSearchResultsByQuery.get(
-          normalizeCachedSearchQuery(searchQuery)
-        ) || []
-      )
+      setResultsState({
+        scopeKey,
+        items: getCachedQueryResults(scopeKey, searchQuery) || [],
+      })
       return
     }
 
@@ -388,28 +443,48 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
           ? favoriteResults
           : undefined)
 
-    setResults((currentResults) =>
-      filterResults(cachedResults || currentResults, searchQuery)
-    )
-  }, [favorites, filterResults, lastSearchResults, query])
+    setResultsState((currentState) => {
+      const currentResults =
+        currentState.scopeKey === scopeKey ? currentState.items : []
+      return {
+        scopeKey,
+        items: filterResults(cachedResults || currentResults, searchQuery),
+      }
+    })
+  }, [favorites, filterResults, lastSearchResults, query, scopeKey])
 
   const performSearch = useCallback(
-    async (searchQuery: string, requestId: number) => {
+    async (searchQuery: string, requestId: number, requestScopeKey: string) => {
       try {
         const response = await globalSearch(searchQuery, { limit: 10 })
-        if (!mountedRef.current || searchRequestIdRef.current !== requestId) {
+        if (
+          !mountedRef.current ||
+          searchRequestIdRef.current !== requestId ||
+          scopeKeyRef.current !== requestScopeKey
+        ) {
           return
         }
         const nextResults = response.results || []
-        cacheSearchResults(searchQuery, nextResults)
-        setLastSearchResults(nextResults)
-        setResults(nextResults)
+        cacheSearchResults(requestScopeKey, searchQuery, nextResults)
+        setLastSearchResultsState({
+          scopeKey: requestScopeKey,
+          items: nextResults,
+        })
+        setResultsState({ scopeKey: requestScopeKey, items: nextResults })
       } catch (error) {
-        if (mountedRef.current && searchRequestIdRef.current === requestId) {
+        if (
+          mountedRef.current &&
+          searchRequestIdRef.current === requestId &&
+          scopeKeyRef.current === requestScopeKey
+        ) {
           console.error('Search failed:', error)
         }
       } finally {
-        if (mountedRef.current && searchRequestIdRef.current === requestId) {
+        if (
+          mountedRef.current &&
+          searchRequestIdRef.current === requestId &&
+          scopeKeyRef.current === requestScopeKey
+        ) {
           setIsLoading(false)
         }
       }
@@ -430,11 +505,11 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     setIsLoading(true)
 
     const timeoutId = setTimeout(() => {
-      performSearch(searchQuery, requestId)
+      performSearch(searchQuery, requestId, scopeKey)
     }, 100)
 
     return () => clearTimeout(timeoutId)
-  }, [query, performSearch])
+  }, [query, performSearch, scopeKey])
 
   // Handle item selection
   const handleSelect = useCallback(
@@ -459,9 +534,12 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     if (open && query === '') {
       const favoriteResults = favorites || []
       const previousResults = lastSearchResults || []
-      setResults(favoriteResults.length > 0 ? favoriteResults : previousResults)
+      setResultsState({
+        scopeKey,
+        items: favoriteResults.length > 0 ? favoriteResults : previousResults,
+      })
     }
-  }, [open, query, favorites, lastSearchResults])
+  }, [open, query, favorites, lastSearchResults, scopeKey])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

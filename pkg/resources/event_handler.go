@@ -6,12 +6,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/cluster"
 	"github.com/zxh326/kite/pkg/common"
+	"github.com/zxh326/kite/pkg/kube"
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/rbac"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 )
 
@@ -77,9 +79,20 @@ func (h *EventHandler) ListResourceEvents(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to access object type info: " + err.Error()})
 		return
 	}
+	kind := objType.GetKind()
+	if kind == "" {
+		if rtObj, ok := target.(runtime.Object); ok {
+			if gvks, _, err := kube.GetScheme().ObjectKinds(rtObj); err == nil && len(gvks) > 0 {
+				kind = gvks[0].Kind
+			}
+		}
+		if kind == "" && resourceMeta != nil {
+			kind = resourceMeta.Kind
+		}
+	}
 	obj := target.(metav1.Object)
 	events, err := cs.K8sClient.ClientSet.CoreV1().Events(obj.GetNamespace()).List(c.Request.Context(), metav1.ListOptions{
-		FieldSelector: "involvedObject.kind=" + objType.GetKind() +
+		FieldSelector: "involvedObject.kind=" + kind +
 			",involvedObject.name=" + name +
 			",involvedObject.uid=" + string(obj.GetUID()),
 	})

@@ -1,10 +1,24 @@
 package resources
 
 import (
+	"sync"
+	"time"
+
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/cluster"
 	"github.com/zxh326/kite/pkg/common"
+	"github.com/zxh326/kite/pkg/kube"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
+
+const versionDiscoveryCacheTTL = 5 * time.Minute
+
+type cachedVersionResolution struct {
+	client    *kube.K8sClient
+	version   string
+	handler   resourceHandler
+	expiresAt time.Time
+}
 
 type resourceVersionCandidate struct {
 	groupVersion string
@@ -14,10 +28,15 @@ type resourceVersionCandidate struct {
 
 type versionedResourceHandler struct {
 	candidates []resourceVersionCandidate
+	mu         sync.RWMutex
+	cache      map[string]cachedVersionResolution
 }
 
 func newVersionedResourceHandler(candidates ...resourceVersionCandidate) *versionedResourceHandler {
-	return &versionedResourceHandler{candidates: candidates}
+	return &versionedResourceHandler{
+		candidates: candidates,
+		cache:      make(map[string]cachedVersionResolution),
+	}
 }
 
 func newResourceVersionCandidate(groupVersion, resource string, handler resourceHandler) resourceVersionCandidate {
@@ -34,16 +53,43 @@ func (h *versionedResourceHandler) resolve(c *gin.Context) resourceHandler {
 	}
 
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
+	cacheKey := cs.Name
+	now := time.Now()
+
+	h.mu.RLock()
+	if entry, ok := h.cache[cacheKey]; ok &&
+		entry.client == cs.K8sClient &&
+		entry.version == cs.Version &&
+		now.Before(entry.expiresAt) {
+		h.mu.RUnlock()
+		return entry.handler
+	}
+	h.mu.RUnlock()
+
+	hadTransientError := false
 	for _, candidate := range h.candidates {
 		list, err := cs.K8sClient.ClientSet.Discovery().ServerResourcesForGroupVersion(candidate.groupVersion)
 		if list == nil {
-			if err != nil {
-				continue
+			if err != nil && !apierrors.IsNotFound(err) {
+				hadTransientError = true
 			}
 			continue
 		}
 		for _, resource := range list.APIResources {
 			if resource.Name == candidate.resource {
+				if !hadTransientError {
+					h.mu.Lock()
+					if h.cache == nil {
+						h.cache = make(map[string]cachedVersionResolution)
+					}
+					h.cache[cacheKey] = cachedVersionResolution{
+						client:    cs.K8sClient,
+						version:   cs.Version,
+						handler:   candidate.handler,
+						expiresAt: time.Now().Add(versionDiscoveryCacheTTL),
+					}
+					h.mu.Unlock()
+				}
 				return candidate.handler
 			}
 		}

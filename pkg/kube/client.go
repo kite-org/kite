@@ -3,6 +3,7 @@ package kube
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	goruntime "runtime"
 	"strconv"
@@ -137,7 +138,28 @@ type K8sClient struct {
 	MetricsClient *metricsclient.Clientset
 	CacheEnabled  bool // true when using controller-runtime informer cache
 
-	cancel context.CancelFunc
+	baseTransport http.RoundTripper
+	done          <-chan struct{}
+	cancel        context.CancelFunc
+}
+
+// ProxyHTTPClient returns an http.Client that reuses the client's shared HTTP
+// transport when available, falling back to rest.HTTPClientFor otherwise.
+func (c *K8sClient) ProxyHTTPClient() (*http.Client, error) {
+	if c == nil || c.Configuration == nil {
+		return nil, fmt.Errorf("kubernetes client is not initialized")
+	}
+	if c.baseTransport != nil && isEmptyImpersonationConfig(c.Configuration.Impersonate) {
+		return &http.Client{
+			Transport: c.baseTransport,
+			Timeout:   c.Configuration.Timeout,
+		}, nil
+	}
+	return rest.HTTPClientFor(rest.CopyConfig(c.Configuration))
+}
+
+func isEmptyImpersonationConfig(cfg rest.ImpersonationConfig) bool {
+	return cfg.UserName == "" && cfg.UID == "" && len(cfg.Groups) == 0 && len(cfg.Extra) == 0
 }
 
 // NewClient creates a K8sClient from a rest.Config
@@ -153,6 +175,11 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 	}
 	if config.Burst == 0 {
 		config.Burst = kubeAPIBurst()
+	}
+
+	baseTransport, err := rest.TransportFor(config)
+	if err != nil {
+		return nil, err
 	}
 
 	clientset, err := kubernetes.NewForConfig(config)
@@ -184,8 +211,19 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 			Metrics: metricsserver.Options{
 				BindAddress: "0", // Disable metrics server
 			},
+			Client: client.Options{
+				Cache: &client.CacheOptions{
+					DisableFor: []client.Object{
+						&metricsv1.PodMetrics{},
+						&metricsv1.NodeMetrics{},
+						&corev1.Event{},
+					},
+				},
+			},
 			Cache: cache.Options{
+				DefaultTransform: cache.TransformStripManagedFields(),
 				DefaultWatchErrorHandler: func(ctx context.Context, r *toolscache.Reflector, err error) {
+					klog.V(2).Infof("informer watch error: %v", err)
 				},
 			},
 		})
@@ -227,8 +265,17 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 		Configuration: config,
 		MetricsClient: metricsClient,
 		CacheEnabled:  cacheEnabled,
+		baseTransport: baseTransport,
+		done:          ctx.Done(),
 		cancel:        cancel,
 	}, nil
+}
+
+func (c *K8sClient) Done() <-chan struct{} {
+	if c == nil {
+		return nil
+	}
+	return c.done
 }
 
 func (c *K8sClient) Stop(name string) {

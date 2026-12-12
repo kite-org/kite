@@ -207,7 +207,7 @@ func (c *Client) QueryRange(ctx context.Context, query string, r v1.Range, opts 
 	return result, warnings, err
 }
 
-func (c *Client) queryPodMetricRange(ctx context.Context, queryFormat string, excludePodContainers bool, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
+func (c *Client) queryPodMetricRange(ctx context.Context, queryFormat string, excludePodContainers bool, exactPod bool, namespace, podName, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
 	var conditions []string
 	if excludePodContainers {
 		conditions = append(conditions,
@@ -215,8 +215,12 @@ func (c *Client) queryPodMetricRange(ctx context.Context, queryFormat string, ex
 			`container!=""`,    // Exclude empty containers
 		)
 	}
-	if podNamePrefix != "" {
-		conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podNamePrefix+".*"))
+	if podName != "" {
+		if exactPod {
+			conditions = append(conditions, fmt.Sprintf(`pod=%q`, podName))
+		} else {
+			conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podName+".*"))
+		}
 	}
 	if container != "" {
 		conditions = append(conditions, fmt.Sprintf(`container=%q`, container))
@@ -229,27 +233,27 @@ func (c *Client) queryPodMetricRange(ctx context.Context, queryFormat string, ex
 }
 
 func (c *Client) GetCPUUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_cpu_usage_seconds_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_cpu_usage_seconds_total{%s}[1m]))`, true, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetMemoryUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`, true, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetNetworkInUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_network_receive_bytes_total{%s}[1m]))`, false, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_network_receive_bytes_total{%s}[1m]))`, false, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetNetworkOutUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_network_transmit_bytes_total{%s}[1m]))`, false, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_network_transmit_bytes_total{%s}[1m]))`, false, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetDiskReadUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_reads_bytes_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_reads_bytes_total{%s}[1m]))`, true, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetDiskWriteUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_writes_bytes_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_writes_bytes_total{%s}[1m]))`, true, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func FillMissingDataPoints(startTime time.Time, step time.Duration, existing []UsageDataPoint) []UsageDataPoint {
@@ -274,8 +278,17 @@ func FillMissingDataPoints(startTime time.Time, step time.Duration, existing []U
 	return append(result, existing...)
 }
 
-// GetPodMetrics fetches metrics for a specific pod
+// GetPodMetrics fetches metrics for pods matching a pod name prefix.
 func (c *Client) GetPodMetrics(ctx context.Context, namespace, podName, container string, duration string) (*PodMetrics, error) {
+	return c.getPodMetrics(ctx, namespace, podName, container, duration, false)
+}
+
+// GetExactPodMetrics fetches metrics for a single exact pod name.
+func (c *Client) GetExactPodMetrics(ctx context.Context, namespace, podName, container string, duration string) (*PodMetrics, error) {
+	return c.getPodMetrics(ctx, namespace, podName, container, duration, true)
+}
+
+func (c *Client) getPodMetrics(ctx context.Context, namespace, podName, container string, duration string, exactPod bool) (*PodMetrics, error) {
 	var step time.Duration
 	var timeRange time.Duration
 
@@ -296,32 +309,31 @@ func (c *Client) GetPodMetrics(ctx context.Context, namespace, podName, containe
 	now := time.Now()
 	start := now.Add(-timeRange)
 
-	cpuData, err := c.GetCPUUsage(ctx, namespace, podName, container, start, now, step)
+	cpuData, err := c.queryPodMetricRange(ctx, `sum(rate(container_cpu_usage_seconds_total{%s}[1m]))`, true, exactPod, namespace, podName, container, start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod CPU usage: %w", err)
 	}
-	// Memory usage query for specific pod
-	memoryData, err := c.GetMemoryUsage(ctx, namespace, podName, container, start, now, step)
+	memoryData, err := c.queryPodMetricRange(ctx, `sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`, true, exactPod, namespace, podName, container, start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod Memory usage: %w", err)
 	}
 
-	networkInData, err := c.GetNetworkInUsage(ctx, namespace, podName, container, start, now, step)
+	networkInData, err := c.queryPodMetricRange(ctx, `sum(rate(container_network_receive_bytes_total{%s}[1m]))`, false, exactPod, namespace, podName, container, start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod Network incoming usage: %w", err)
 	}
 
-	networkOutData, err := c.GetNetworkOutUsage(ctx, namespace, podName, container, start, now, step)
+	networkOutData, err := c.queryPodMetricRange(ctx, `sum(rate(container_network_transmit_bytes_total{%s}[1m]))`, false, exactPod, namespace, podName, container, start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod Network outgoing usage: %w", err)
 	}
 
-	diskReadData, err := c.GetDiskReadUsage(ctx, namespace, podName, container, start, now, step)
+	diskReadData, err := c.queryPodMetricRange(ctx, `sum(rate(container_fs_reads_bytes_total{%s}[1m]))`, true, exactPod, namespace, podName, container, start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod Disk read usage: %w", err)
 	}
 
-	diskWriteData, err := c.GetDiskWriteUsage(ctx, namespace, podName, container, start, now, step)
+	diskWriteData, err := c.queryPodMetricRange(ctx, `sum(rate(container_fs_writes_bytes_total{%s}[1m]))`, true, exactPod, namespace, podName, container, start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod Disk write usage: %w", err)
 	}

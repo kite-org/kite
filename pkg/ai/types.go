@@ -320,7 +320,7 @@ func normalizeAgentMessages(messages []AgentMessage) []AgentMessage {
 		message.Content = blocks
 		normalized = append(normalized, message)
 	}
-	for len(normalized) > 0 && normalized[0].Role == messageRoleTool {
+	for len(normalized) > 0 && normalized[0].Role != messageRoleUser {
 		normalized = normalized[1:]
 	}
 	return normalized

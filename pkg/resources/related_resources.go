@@ -22,6 +22,7 @@ import (
 	policyv1beta1 "k8s.io/api/policy/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -468,9 +469,9 @@ func GetRelatedResources(c *gin.Context) { //nolint:gocyclo // resource-specific
 			result = append(result, workloads...)
 		}
 	case *autoscalingv2.HorizontalPodAutoscaler:
-		result = getAutoScalingRelatedResources(res, namespace)
+		result = getScaleTargetRelatedResources(cs.K8sClient, res.Spec.ScaleTargetRef.Kind, res.Spec.ScaleTargetRef.APIVersion, res.Spec.ScaleTargetRef.Name, namespace)
 	case *autoscalingv1.HorizontalPodAutoscaler:
-		result = getScaleTargetRelatedResources(res.Spec.ScaleTargetRef.Kind, res.Spec.ScaleTargetRef.APIVersion, res.Spec.ScaleTargetRef.Name, namespace)
+		result = getScaleTargetRelatedResources(cs.K8sClient, res.Spec.ScaleTargetRef.Kind, res.Spec.ScaleTargetRef.APIVersion, res.Spec.ScaleTargetRef.Name, namespace)
 	case *v1.Ingress:
 		services := discoverIngressServices(namespace, res)
 		result = append(result, services...)
@@ -523,7 +524,7 @@ func GetRelatedResources(c *gin.Context) { //nolint:gocyclo // resource-specific
 				if len(rs.OwnerReferences) > 0 {
 					for _, rsOwner := range rs.OwnerReferences {
 						result = append(result, common.RelatedResource{
-							Type:       strings.ToLower(rsOwner.Kind) + "s",
+							Type:       resolveResourcePlural(cs.K8sClient, rsOwner.APIVersion, rsOwner.Kind),
 							Name:       rsOwner.Name,
 							Namespace:  v.GetNamespace(),
 							APIVersion: rsOwner.APIVersion,
@@ -532,7 +533,7 @@ func GetRelatedResources(c *gin.Context) { //nolint:gocyclo // resource-specific
 				}
 			}
 			result = append(result, common.RelatedResource{
-				Type:       strings.ToLower(owner.Kind) + "s",
+				Type:       resolveResourcePlural(cs.K8sClient, owner.APIVersion, owner.Kind),
 				Name:       owner.Name,
 				Namespace:  v.GetNamespace(),
 				APIVersion: owner.APIVersion,
@@ -559,15 +560,29 @@ func GetRelatedResources(c *gin.Context) { //nolint:gocyclo // resource-specific
 	c.JSON(http.StatusOK, filtered)
 }
 
-func getAutoScalingRelatedResources(res *autoscalingv2.HorizontalPodAutoscaler, namespace string) []common.RelatedResource {
-	scaleTarget := res.Spec.ScaleTargetRef
-	return getScaleTargetRelatedResources(scaleTarget.Kind, scaleTarget.APIVersion, scaleTarget.Name, namespace)
+func resolveResourcePlural(k8sClient *kube.K8sClient, apiVersion, kind string) string {
+	if k8sClient != nil && k8sClient.Client != nil && k8sClient.RESTMapper() != nil {
+		if gv, err := schema.ParseGroupVersion(apiVersion); err == nil {
+			if mapping, err := k8sClient.RESTMapper().RESTMapping(schema.GroupKind{Group: gv.Group, Kind: kind}, gv.Version); err == nil && mapping.Resource.Resource != "" {
+				return mapping.Resource.Resource
+			}
+		}
+	}
+	if resourceMeta := common.LookupResource(kind); resourceMeta != nil {
+		return string(resourceMeta.Plural)
+	}
+	return strings.ToLower(kind) + "s"
 }
 
-func getScaleTargetRelatedResources(kind, apiVersion, name, namespace string) []common.RelatedResource {
+func getAutoScalingRelatedResources(res *autoscalingv2.HorizontalPodAutoscaler, namespace string) []common.RelatedResource {
+	scaleTarget := res.Spec.ScaleTargetRef
+	return getScaleTargetRelatedResources(nil, scaleTarget.Kind, scaleTarget.APIVersion, scaleTarget.Name, namespace)
+}
+
+func getScaleTargetRelatedResources(k8sClient *kube.K8sClient, kind, apiVersion, name, namespace string) []common.RelatedResource {
 	var result []common.RelatedResource
 	result = append(result, common.RelatedResource{
-		Type:       strings.ToLower(kind) + "s",
+		Type:       resolveResourcePlural(k8sClient, apiVersion, kind),
 		APIVersion: apiVersion,
 		Name:       name,
 		Namespace:  namespace,

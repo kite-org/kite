@@ -18,12 +18,13 @@ const (
 	githubLatestReleaseAPI = "https://api.github.com/repos/kite-org/kite/releases/latest"
 	versionCheckTimeout    = 3 * time.Second
 	versionCacheTTL        = time.Hour
+	versionErrorRetryTTL   = 10 * time.Minute
 )
 
 var (
 	updateInfoMu       sync.Mutex
 	cachedUpdateResult = updateCheckResult{}
-	lastUpdateFetch    time.Time
+	nextUpdateFetch    time.Time
 )
 
 type githubRelease struct {
@@ -45,7 +46,7 @@ func checkForUpdate(ctx context.Context, currentVersion string) updateCheckResul
 	}
 
 	updateInfoMu.Lock()
-	if time.Since(lastUpdateFetch) < versionCacheTTL {
+	if time.Now().Before(nextUpdateFetch) {
 		cached := cachedUpdateResult
 		updateInfoMu.Unlock()
 		return cached
@@ -58,7 +59,7 @@ func checkForUpdate(ctx context.Context, currentVersion string) updateCheckResul
 	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, githubLatestReleaseAPI, nil)
 	if err != nil {
 		klog.Warningf("version check request creation failed: %v", err)
-		return result
+		return backoffUpdateCheck()
 	}
 
 	req.Header.Set("User-Agent", "kite-version-checker/"+currentVersion)
@@ -66,32 +67,38 @@ func checkForUpdate(ctx context.Context, currentVersion string) updateCheckResul
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			updateInfoMu.Lock()
+			cached := cachedUpdateResult
+			updateInfoMu.Unlock()
+			return cached
+		}
 		klog.Warningf("version check request failed: %v", err)
-		return result
+		return backoffUpdateCheck()
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		klog.Warningf("version check unexpected status: %s", resp.Status)
-		return result
+		return backoffUpdateCheck()
 	}
 
 	var release githubRelease
 	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
 		klog.Warningf("version check decode failed: %v", err)
-		return result
+		return backoffUpdateCheck()
 	}
 
 	latestVersion, err := parseSemver(release.TagName)
 	if err != nil {
 		klog.Warningf("latest version parse failed: %v", err)
-		return result
+		return backoffUpdateCheck()
 	}
 
 	currentSemver, err := parseSemver(sanitized)
 	if err != nil {
 		klog.Warningf("current version parse failed: %v", err)
-		return result
+		return backoffUpdateCheck()
 	}
 
 	if latestVersion.GT(currentSemver) {
@@ -106,8 +113,16 @@ func checkForUpdate(ctx context.Context, currentVersion string) updateCheckResul
 func cacheUpdateResult(result updateCheckResult) {
 	updateInfoMu.Lock()
 	cachedUpdateResult = result
-	lastUpdateFetch = time.Now()
+	nextUpdateFetch = time.Now().Add(versionCacheTTL)
 	updateInfoMu.Unlock()
+}
+
+func backoffUpdateCheck() updateCheckResult {
+	updateInfoMu.Lock()
+	nextUpdateFetch = time.Now().Add(versionErrorRetryTTL)
+	cached := cachedUpdateResult
+	updateInfoMu.Unlock()
+	return cached
 }
 
 func parseSemver(version string) (semver.Version, error) {

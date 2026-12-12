@@ -187,8 +187,11 @@ func newResourceHandlers() map[string]resourceHandler {
 }
 
 func SearchFuncs() map[string]SearchFunc {
+	if len(handlers) == 0 {
+		handlers = newResourceHandlers()
+	}
 	searchFuncs := map[string]SearchFunc{}
-	for name, handler := range newResourceHandlers() {
+	for name, handler := range handlers {
 		if handler.Searchable() {
 			searchFuncs[name] = handler.Search
 		}
@@ -197,7 +200,9 @@ func SearchFuncs() map[string]SearchFunc {
 }
 
 func RegisterRoutes(group *gin.RouterGroup) {
-	handlers = newResourceHandlers()
+	if len(handlers) == 0 {
+		handlers = newResourceHandlers()
+	}
 
 	for name, handler := range handlers {
 		g := group.Group("/" + name)
@@ -293,13 +298,8 @@ func GetResource(c *gin.Context, resource, namespace, name string) (interface{},
 		}
 
 		gvr := schema.GroupVersionResource{
-			Group: crd.Spec.Group,
-		}
-		for _, v := range crd.Spec.Versions {
-			if v.Served {
-				gvr.Version = v.Name
-				break
-			}
+			Group:   crd.Spec.Group,
+			Version: selectCRDVersion(&crd),
 		}
 
 		cr := &unstructured.Unstructured{}
