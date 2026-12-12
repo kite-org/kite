@@ -24,9 +24,11 @@ import (
 	"github.com/zxh326/kite/pkg/rbac"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
 	"k8s.io/apimachinery/pkg/watch"
+	toolscache "k8s.io/client-go/tools/cache"
 	utilexec "k8s.io/client-go/util/exec"
 	"k8s.io/klog/v2"
 	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
@@ -202,31 +204,43 @@ func (h *PodHandler) List(c *gin.Context) {
 	}
 
 	for i := range objlist.Items {
-		item := &PodWithMetrics{
-			Pod: &objlist.Items[i],
-		}
-		item.Metrics = GetPodMetrics(metricsMap, &objlist.Items[i])
+		pod := &objlist.Items[i]
+		metrics := GetPodMetrics(metricsMap, pod)
 		if reduce {
-			// remove unnecessary fields to reduce response size
-			item.ObjectMeta = metav1.ObjectMeta{
-				Name:              item.Name,
-				Namespace:         item.Namespace,
-				CreationTimestamp: item.CreationTimestamp,
-				DeletionTimestamp: item.DeletionTimestamp,
-			}
-			item.Spec = corev1.PodSpec{
-				NodeName: objlist.Items[i].Spec.NodeName,
-				InitContainers: lo.Map(objlist.Items[i].Spec.InitContainers, func(c corev1.Container, _ int) corev1.Container {
-					return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
-				}),
-				Containers: lo.Map(objlist.Items[i].Spec.Containers, func(c corev1.Container, _ int) corev1.Container {
-					return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
-				}),
-			}
+			pod = reducePod(pod)
 		}
-		result.Items[i] = item
+		result.Items[i] = &PodWithMetrics{
+			Pod:     pod,
+			Metrics: metrics,
+		}
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+func reducePod(pod *corev1.Pod) *corev1.Pod {
+	if pod == nil {
+		return nil
+	}
+	return &corev1.Pod{
+		TypeMeta: pod.TypeMeta,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              pod.Name,
+			Namespace:         pod.Namespace,
+			CreationTimestamp: pod.CreationTimestamp,
+			DeletionTimestamp: pod.DeletionTimestamp,
+			GenerateName:      pod.GenerateName,
+		},
+		Spec: corev1.PodSpec{
+			NodeName: pod.Spec.NodeName,
+			InitContainers: lo.Map(pod.Spec.InitContainers, func(c corev1.Container, _ int) corev1.Container {
+				return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
+			}),
+			Containers: lo.Map(pod.Spec.Containers, func(c corev1.Container, _ int) corev1.Container {
+				return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
+			}),
+		},
+		Status: pod.Status,
+	}
 }
 
 func (h *PodHandler) Resize(c *gin.Context) {
@@ -730,8 +744,15 @@ func (h *PodHandler) Watch(c *gin.Context) {
 	// namespaces after the middleware's resource-level entry check.
 	user := c.MustGet("user").(model.User)
 
+	parsedLabelSelector := labels.Everything()
 	listOpts := metav1.ListOptions{}
 	if labelSelector != "" {
+		sel, err := labels.Parse(labelSelector)
+		if err != nil {
+			_ = writeSSE(c, "error", gin.H{"error": fmt.Sprintf("invalid labelSelector: %v", err)})
+			return
+		}
+		parsedLabelSelector = sel
 		listOpts.LabelSelector = labelSelector
 	}
 	if fieldSelector != "" {
@@ -747,14 +768,14 @@ func (h *PodHandler) Watch(c *gin.Context) {
 		klog.Warningf("Failed to list pod metrics: %v", err)
 	}
 
-	watchInterface, err := cs.K8sClient.ClientSet.CoreV1().Pods(ns).Watch(c.Request.Context(), listOpts)
+	eventCh, stopWatch, err := openPodWatchStream(c.Request.Context(), cs, ns, listOpts, parsedLabelSelector, fieldSelector)
 	if err != nil {
-		_ = writeSSE(c, "error", gin.H{"error": fmt.Sprintf("failed to start watch: %v", err)})
+		_ = writeSSE(c, "error", gin.H{"error": err.Error()})
 		return
 	}
-	defer watchInterface.Stop()
+	defer stopWatch()
 
-	// Keep-alive pings
+	// Keep-alive pings & lightweight metrics updates
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 
@@ -767,22 +788,15 @@ func (h *PodHandler) Watch(c *gin.Context) {
 			return
 		case <-ticker.C:
 			metricsMap, _ = h.ListMetrics(c)
-			for _, metrics := range metricsMap {
-				if !rbac.CanAccessCurrent(user, string(common.Pods), string(common.VerbGet), cs.Name, metrics.Namespace) {
-					continue
+			if len(metricsMap) > 0 {
+				metricsPayload := h.collectWatchMetricsSnapshot(c, cs, user, ns, listOpts, parsedLabelSelector, fieldSelector, metricsMap)
+				if len(metricsPayload) > 0 {
+					_ = writeSSE(c, "metrics", metricsPayload)
 				}
-				pod, err := h.GetResource(c, metrics.Namespace, metrics.Name)
-				if err != nil {
-					klog.Warningf("Failed to get pod: %v", err)
-					continue
-				}
-				p := pod.(*corev1.Pod)
-				obj := &PodWithMetrics{Pod: p, Metrics: GetPodMetrics(metricsMap, p)}
-				_ = writeSSE(c, "modified", obj)
 			}
 			_, _ = fmt.Fprintf(c.Writer, ": ping\n\n") // comment line per SSE
 			flusher.Flush()
-		case event, ok := <-watchInterface.ResultChan():
+		case event, ok := <-eventCh:
 			if !ok {
 				_ = writeSSE(c, "close", gin.H{"message": "watch channel closed"})
 				return
@@ -796,27 +810,12 @@ func (h *PodHandler) Watch(c *gin.Context) {
 				continue
 			}
 
-			obj := &PodWithMetrics{Pod: pod}
+			metrics := GetPodMetrics(metricsMap, pod)
+			outPod := pod
 			if reduce {
-				obj.Pod = pod.DeepCopy()
-				obj.ObjectMeta = metav1.ObjectMeta{
-					Name:              pod.Name,
-					Namespace:         pod.Namespace,
-					CreationTimestamp: pod.CreationTimestamp,
-					DeletionTimestamp: pod.DeletionTimestamp,
-					GenerateName:      pod.GenerateName,
-				}
-				obj.Spec = corev1.PodSpec{
-					NodeName: pod.Spec.NodeName,
-					InitContainers: lo.Map(pod.Spec.InitContainers, func(c corev1.Container, _ int) corev1.Container {
-						return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
-					}),
-					Containers: lo.Map(pod.Spec.Containers, func(c corev1.Container, _ int) corev1.Container {
-						return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
-					}),
-				}
+				outPod = reducePod(pod)
 			}
-			obj.Metrics = GetPodMetrics(metricsMap, pod)
+			obj := &PodWithMetrics{Pod: outPod, Metrics: metrics}
 			switch event.Type {
 			case watch.Added:
 				_ = writeSSE(c, "added", obj)
@@ -831,4 +830,112 @@ func (h *PodHandler) Watch(c *gin.Context) {
 			}
 		}
 	}
+}
+
+func openPodWatchStream(
+	ctx context.Context,
+	cs *cluster.ClientSet,
+	ns string,
+	listOpts metav1.ListOptions,
+	parsedLabelSelector labels.Selector,
+	fieldSelector string,
+) (<-chan watch.Event, func(), error) {
+	if cs.K8sClient.CacheEnabled && cs.K8sClient.Cache != nil && fieldSelector == "" {
+		informer, err := cs.K8sClient.Cache.GetInformer(ctx, &corev1.Pod{})
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to start watch: %w", err)
+		}
+		ch := make(chan watch.Event, 512)
+		done := ctx.Done()
+		enqueue := func(evType watch.EventType, raw any) {
+			if tombstone, ok := raw.(toolscache.DeletedFinalStateUnknown); ok {
+				raw = tombstone.Obj
+			}
+			pod, ok := raw.(*corev1.Pod)
+			if !ok || pod == nil {
+				return
+			}
+			if ns != "" && pod.Namespace != ns {
+				return
+			}
+			if !parsedLabelSelector.Matches(labels.Set(pod.Labels)) {
+				return
+			}
+			select {
+			case ch <- watch.Event{Type: evType, Object: pod}:
+			case <-done:
+			}
+		}
+		reg, err := informer.AddEventHandlerWithResyncPeriod(toolscache.ResourceEventHandlerFuncs{
+			AddFunc:    func(obj any) { enqueue(watch.Added, obj) },
+			UpdateFunc: func(_, newObj any) { enqueue(watch.Modified, newObj) },
+			DeleteFunc: func(obj any) { enqueue(watch.Deleted, obj) },
+		}, 0)
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to register watch handler: %w", err)
+		}
+		return ch, func() { _ = informer.RemoveEventHandler(reg) }, nil
+	}
+
+	watchInterface, err := cs.K8sClient.ClientSet.CoreV1().Pods(ns).Watch(ctx, listOpts)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to start watch: %w", err)
+	}
+	return watchInterface.ResultChan(), watchInterface.Stop, nil
+}
+
+func (h *PodHandler) collectWatchMetricsSnapshot(
+	c *gin.Context,
+	cs *cluster.ClientSet,
+	user model.User,
+	ns string,
+	listOpts metav1.ListOptions,
+	parsedLabelSelector labels.Selector,
+	fieldSelector string,
+	metricsMap map[string]metricsv1.PodMetrics,
+) map[string]*PodMetrics {
+	snapshot := make(map[string]*PodMetrics, len(metricsMap))
+	if cs.K8sClient.CacheEnabled && fieldSelector == "" {
+		for key, metrics := range metricsMap {
+			if ns != "" && metrics.Namespace != ns {
+				continue
+			}
+			if !rbac.CanAccessCurrent(user, string(common.Pods), string(common.VerbGet), cs.Name, metrics.Namespace) {
+				continue
+			}
+			var pod corev1.Pod
+			if err := cs.K8sClient.Get(c.Request.Context(), types.NamespacedName{
+				Namespace: metrics.Namespace,
+				Name:      metrics.Name,
+			}, &pod); err != nil {
+				continue
+			}
+			if !parsedLabelSelector.Matches(labels.Set(pod.Labels)) {
+				continue
+			}
+			if pm := GetPodMetrics(metricsMap, &pod); pm != nil {
+				snapshot[key] = pm
+			}
+		}
+		return snapshot
+	}
+
+	if cs.K8sClient.ClientSet == nil {
+		return snapshot
+	}
+	podList, err := cs.K8sClient.ClientSet.CoreV1().Pods(ns).List(c.Request.Context(), listOpts)
+	if err != nil {
+		klog.V(1).Infof("Failed to list pods for metrics refresh: %v", err)
+		return snapshot
+	}
+	for i := range podList.Items {
+		pod := &podList.Items[i]
+		if !rbac.CanAccessCurrent(user, string(common.Pods), string(common.VerbGet), cs.Name, pod.Namespace) {
+			continue
+		}
+		if pm := GetPodMetrics(metricsMap, pod); pm != nil {
+			snapshot[pod.Namespace+"/"+pod.Name] = pm
+		}
+	}
+	return snapshot
 }

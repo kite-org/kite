@@ -16,6 +16,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
@@ -145,6 +146,7 @@ type K8sClient struct {
 	ClientSet     kubernetes.Interface
 	Configuration *rest.Config
 	MetricsClient *metricsclient.Clientset
+	Cache         cache.Cache
 	CacheEnabled  bool // true when using controller-runtime informer cache
 
 	baseTransport http.RoundTripper
@@ -249,6 +251,7 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 	cacheEnabled := !opts.DisableCache && os.Getenv("DISABLE_CACHE") != "true"
 
 	var c client.Client
+	var k8sCache cache.Cache
 	if !cacheEnabled {
 		c, err = client.New(config, client.Options{
 			Scheme: runtimeScheme,
@@ -264,8 +267,28 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 			Metrics: metricsserver.Options{
 				BindAddress: "0", // Disable metrics server
 			},
+			Client: client.Options{
+				Cache: &client.CacheOptions{
+					DisableFor: []client.Object{
+						&metricsv1.PodMetrics{},
+						&metricsv1.NodeMetrics{},
+						&corev1.Event{},
+					},
+				},
+			},
 			Cache: cache.Options{
-				DefaultTransform: cache.TransformStripManagedFields(),
+				DefaultTransform: func(obj any) (any, error) {
+					obj, err := cache.TransformStripManagedFields()(obj)
+					if err != nil {
+						return obj, err
+					}
+					if accessor, err := meta.Accessor(obj); err == nil {
+						if ann := accessor.GetAnnotations(); len(ann) > 0 {
+							delete(ann, corev1.LastAppliedConfigAnnotation)
+						}
+					}
+					return obj, nil
+				},
 				DefaultWatchErrorHandler: func(ctx context.Context, r *toolscache.Reflector, err error) {
 					klog.V(2).Infof("informer watch error: %v", err)
 				},
@@ -301,6 +324,7 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 				"Consider increasing KITE_CACHE_SYNC_TIMEOUT or setting DISABLE_CACHE=true", cacheSyncTimeout())
 		}
 		c = mgr.GetClient()
+		k8sCache = mgr.GetCache()
 	}
 
 	return &K8sClient{
@@ -308,6 +332,7 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 		ClientSet:     clientset,
 		Configuration: config,
 		MetricsClient: metricsClient,
+		Cache:         k8sCache,
 		CacheEnabled:  cacheEnabled,
 		baseTransport: baseTransport,
 		cancel:        cancel,

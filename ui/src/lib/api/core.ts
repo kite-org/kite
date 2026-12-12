@@ -873,6 +873,21 @@ export function useResourcesWatch<T extends ResourceType>(
       es.addEventListener('deleted', (e: MessageEvent<string>) => {
         remove(e.data)
       })
+      es.addEventListener('metrics', (e: MessageEvent<string>) => {
+        const metricsByPod = JSON.parse(e.data) as Record<string, unknown>
+        setData((prev) => {
+          if (!prev) return prev
+          let changed = false
+          const next = prev.map((item) => {
+            const pod = item as ResourceTypeMap[T] & { metrics?: unknown }
+            const key = getKey(pod)
+            if (!(key in metricsByPod)) return item
+            changed = true
+            return { ...pod, metrics: metricsByPod[key] }
+          })
+          return changed ? (next as ResourcesItems<T>) : prev
+        })
+      })
 
       es.addEventListener('error', (e: MessageEvent) => {
         try {
