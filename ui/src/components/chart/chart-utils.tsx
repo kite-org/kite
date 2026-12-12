@@ -89,11 +89,14 @@ export function toChartData(
 ) {
   if (!data) return []
   return data
-    .map((point) => ({
-      timestamp: point.timestamp,
-      time: new Date(point.timestamp).getTime(),
-      [metricKey]: transform ? transform(point.value) : point.value,
-    }))
+    .map((point) => {
+      const time = new Date(point.timestamp).getTime()
+      return {
+        timestamp: new Date(time).toISOString(),
+        time,
+        [metricKey]: transform ? transform(point.value) : point.value,
+      }
+    })
     .sort((a, b) => a.time - b.time)
 }
 
@@ -112,7 +115,7 @@ export function mergeDualSeries(
   series1.forEach((point) => {
     const time = new Date(point.timestamp).getTime()
     combined.set(time, {
-      timestamp: point.timestamp,
+      timestamp: new Date(time).toISOString(),
       time,
       [key1]: point.value,
     })
@@ -121,7 +124,7 @@ export function mergeDualSeries(
   series2.forEach((point) => {
     const time = new Date(point.timestamp).getTime()
     const existing = combined.get(time) || {
-      timestamp: point.timestamp,
+      timestamp: new Date(time).toISOString(),
       time,
     }
     ;(existing as Record<string, unknown>)[key2] = point.value
@@ -144,7 +147,7 @@ export function mergeMultiSeries(
     for (const point of points) {
       const time = new Date(point.timestamp).getTime()
       const existing = combined.get(time) || {
-        timestamp: point.timestamp,
+        timestamp: new Date(time).toISOString(),
         time,
       }
       ;(existing as Record<string, unknown>)[key] = point.value
@@ -169,7 +172,7 @@ export function mergeNamedSeries(
     for (const point of series.data) {
       const time = new Date(point.timestamp).getTime()
       const existing = combined.get(time) || {
-        timestamp: point.timestamp,
+        timestamp: new Date(time).toISOString(),
         time,
       }
       ;(existing as Record<string, unknown>)[key] = transform
