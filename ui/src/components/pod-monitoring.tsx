@@ -66,7 +66,7 @@ export function PodMonitoring({
     {
       container: selectedContainer,
       refreshInterval: refreshInterval,
-      labelSelector: labelSelector,
+      labelSelector: selectedPod || podName ? undefined : labelSelector,
     }
   )
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -128,7 +129,11 @@ func (h *Handler) GetPodMetrics(c *gin.Context) {
 	var promMetrics *prometheus.PodMetrics
 	var err error
 	if cs.PromClient != nil {
-		promMetrics, err = cs.PromClient.GetPodMetrics(ctx, namespace, podName, container, duration)
+		if labelSelector == "" && !strings.HasSuffix(podName, "-") {
+			promMetrics, err = cs.PromClient.GetExactPodMetrics(ctx, namespace, podName, container, duration)
+		} else {
+			promMetrics, err = cs.PromClient.GetPodMetrics(ctx, namespace, podName, container, duration)
+		}
 		if err == nil && promMetrics != nil && hasPodMetricsData(promMetrics) {
 			promMetrics.Fallback = false
 			c.JSON(http.StatusOK, promMetrics)
