@@ -237,18 +237,13 @@ func (g *GenericProvider) GetUserInfo(accessToken string) (*model.User, error) {
 
 	klog.V(1).Infof("User info from %s: %v", g.Name, userInfo)
 
-	oidcGroups, err := g.extractOIDCGroups(userInfo, accessToken)
-	if err != nil {
-		return nil, err
-	}
-
 	user := &model.User{
 		Provider:   g.Name,
 		Sub:        extractSub(userInfo),
 		Username:   extractUsername(userInfo, g.UsernameClaim),
 		Name:       extractName(userInfo),
 		AvatarURL:  extractAvatarURL(userInfo),
-		OIDCGroups: oidcGroups,
+		OIDCGroups: g.extractOIDCGroups(userInfo, accessToken),
 	}
 	if user.Username == "" {
 		user.Username = user.Key()
@@ -370,7 +365,7 @@ func firstClaimValue(userInfo map[string]interface{}, claims ...string) string {
 	return ""
 }
 
-func (g *GenericProvider) extractOIDCGroups(userInfo map[string]interface{}, accessToken string) ([]string, error) {
+func (g *GenericProvider) extractOIDCGroups(userInfo map[string]interface{}, accessToken string) []string {
 	groups := extractClaimGroups(userInfo, g.GroupsClaim)
 	if len(groups) == 0 {
 		groups = extractClaimGroups(userInfo, "groups", "roles")
@@ -381,14 +376,14 @@ func (g *GenericProvider) extractOIDCGroups(userInfo map[string]interface{}, acc
 		memberOfGroups, err := g.fetchAzureADGroups(accessToken)
 		if err != nil {
 			klog.Warningf("Failed to fetch groups from /me/memberOf: %v", err)
-			return nil, err
+		} else {
+			groups = memberOfGroups
 		}
-		groups = memberOfGroups
 	}
 
 	if len(groups) == 0 {
 		klog.V(1).Infof("No groups/roles found in user info from %s", g.Name)
-		return nil, nil
+		return nil
 	}
 
 	oidcGroups := make([]string, len(groups))
@@ -396,7 +391,7 @@ func (g *GenericProvider) extractOIDCGroups(userInfo map[string]interface{}, acc
 		oidcGroups[i] = fmt.Sprintf("%v", value)
 	}
 	klog.V(1).Infof("Extracted %d groups/roles from %s", len(oidcGroups), g.Name)
-	return oidcGroups, nil
+	return oidcGroups
 }
 
 func extractClaimGroups(userInfo map[string]interface{}, claims ...string) []interface{} {
