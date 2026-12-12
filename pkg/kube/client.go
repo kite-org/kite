@@ -16,7 +16,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
@@ -277,18 +276,7 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 				},
 			},
 			Cache: cache.Options{
-				DefaultTransform: func(obj any) (any, error) {
-					obj, err := cache.TransformStripManagedFields()(obj)
-					if err != nil {
-						return obj, err
-					}
-					if accessor, err := meta.Accessor(obj); err == nil {
-						if ann := accessor.GetAnnotations(); len(ann) > 0 {
-							delete(ann, corev1.LastAppliedConfigAnnotation)
-						}
-					}
-					return obj, nil
-				},
+				DefaultTransform: cache.TransformStripManagedFields(),
 				DefaultWatchErrorHandler: func(ctx context.Context, r *toolscache.Reflector, err error) {
 					klog.V(2).Infof("informer watch error: %v", err)
 				},
