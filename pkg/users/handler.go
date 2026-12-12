@@ -261,6 +261,9 @@ func DisableCurrentUserMFA(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "mfa is only available for password users"})
 		return
 	}
+	if !user.MFAEnabled && !ensureMFAEnabled(c) {
+		return
+	}
 
 	var req struct {
 		Code string `json:"code" binding:"required"`
