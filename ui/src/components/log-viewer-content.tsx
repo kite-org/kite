@@ -21,8 +21,6 @@ import { NetworkSpeedIndicator } from './network-speed-indicator'
 import { ContainerSelector } from './selector/container-selector'
 import { PodSelector } from './selector/pod-selector'
 
-const MAX_LOG_ENTRIES = 20000
-
 export interface LogViewerProps {
   namespace: string
   podName?: string
@@ -149,15 +147,7 @@ export function LogViewer({
       if (!pending.current.length) return
       const batch = pending.current
       pending.current = []
-      setEntries((current) => {
-        if (batch.length >= MAX_LOG_ENTRIES) {
-          return batch.slice(-MAX_LOG_ENTRIES)
-        }
-        const overflow = current.length + batch.length - MAX_LOG_ENTRIES
-        return overflow > 0
-          ? [...current.slice(overflow), ...batch]
-          : [...current, ...batch]
-      })
+      setEntries((current) => [...current, ...batch])
     }, 100)
     return () => clearInterval(timer)
   }, [])
