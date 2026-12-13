@@ -67,8 +67,9 @@ func NewMCPServerHandler(cm MCPClusterProvider) gin.HandlerFunc {
 	httpHandler := mcp.NewStreamableHTTPHandler(
 		func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{
-			Stateless:    true,
-			JSONResponse: true,
+			Stateless:                    true,
+			PropagateRequestCancellation: true,
+			JSONResponse:                 true,
 		},
 	)
 
@@ -185,8 +186,14 @@ func registerMCPBuiltinTool(server *mcp.Server, cm MCPClusterProvider, def agent
 		}
 
 		clusterName := reqCtx.defaultCluster
-		if rawCluster, ok := args["cluster"].(string); ok && strings.TrimSpace(rawCluster) != "" {
-			clusterName = strings.TrimSpace(rawCluster)
+		if rawCluster, exists := args["cluster"]; exists && rawCluster != nil {
+			clusterStr, ok := rawCluster.(string)
+			if !ok {
+				return mcpToolTextResult("Error: cluster must be a string", true), nil
+			}
+			if trimmed := strings.TrimSpace(clusterStr); trimmed != "" {
+				clusterName = trimmed
+			}
 		}
 
 		cs, err := cm.GetClientSet(clusterName)

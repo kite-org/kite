@@ -78,9 +78,18 @@ export function APIKeyManagement() {
   }, [])
 
   const copyToClipboard = useCallback(
-    (text: string) => {
-      navigator.clipboard.writeText(text)
-      toast.success(t('common.messages.copied', 'Copied to clipboard'))
+    async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text)
+        toast.success(t('common.messages.copied', 'Copied to clipboard'))
+      } catch {
+        toast.error(
+          t(
+            'apikeyManagement.messages.copyError',
+            'Failed to copy to clipboard'
+          )
+        )
+      }
     },
     [t]
   )

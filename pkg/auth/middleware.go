@@ -80,11 +80,12 @@ func (h *AuthHandler) RequireAPIKeyOnly() gin.HandlerFunc {
 			c.Abort()
 			return
 		}
+		c.Header("WWW-Authenticate", `Bearer realm="kite-mcp"`)
 		h.RequireAPIKeyAuth(c, token)
 		if c.IsAborted() {
-			c.Header("WWW-Authenticate", `Bearer realm="kite-mcp"`)
 			return
 		}
+		c.Writer.Header().Del("WWW-Authenticate")
 		c.Next()
 	}
 }
