@@ -59,7 +59,7 @@ func buildEngine(cm *cluster.ClusterManager) *gin.Engine {
 	r.Use(middleware.Metrics())
 	if !common.DisableGZIP {
 		klog.Info("GZIP compression is enabled")
-		r.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedPaths([]string{"/metrics"})))
+		r.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedPaths([]string{"/metrics", common.Base + "/mcp"})))
 	}
 	r.Use(gin.Recovery())
 	r.Use(middleware.Logger())

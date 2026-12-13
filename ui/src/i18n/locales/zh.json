@@ -1157,7 +1157,13 @@
     "title": "API 密钥管理",
     "description": "管理用于程序化访问的 API 密钥",
     "actions": {
-      "add": "添加 API 密钥"
+      "add": "添加 API 密钥",
+      "mcpConfig": "MCP 配置"
+    },
+    "mcp": {
+      "title": "MCP 服务器配置",
+      "description": "将以下配置添加到你的 MCP 客户端（如 Claude Code、Cursor），即可使用该 API 密钥连接 Kite。访问权限由该密钥绑定的角色控制。",
+      "endpoint": "接入地址"
     },
     "empty": {
       "title": "暂无 API 密钥",

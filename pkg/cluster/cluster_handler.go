@@ -38,10 +38,9 @@ func clusterAgentServerURL(c *gin.Context) string {
 	return fmt.Sprintf("%s%s", strings.TrimRight(host, "/"), common.Base)
 }
 
-func (cm *ClusterManager) GetClusters(c *gin.Context) {
+func (cm *ClusterManager) ListClustersForUser(user model.User) []common.ClusterInfo {
 	clusters, errors, defaultContext := cm.snapshotState()
 	result := make([]common.ClusterInfo, 0, len(clusters))
-	user := c.MustGet("user").(model.User)
 	for name, cluster := range clusters {
 		if !rbac.CanAccessCluster(user, name) {
 			continue
@@ -67,7 +66,12 @@ func (cm *ClusterManager) GetClusters(c *gin.Context) {
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].Name < result[j].Name
 	})
-	c.JSON(http.StatusOK, result)
+	return result
+}
+
+func (cm *ClusterManager) GetClusters(c *gin.Context) {
+	user := c.MustGet("user").(model.User)
+	c.JSON(http.StatusOK, cm.ListClustersForUser(user))
 }
 
 func (cm *ClusterManager) GetClusterList(c *gin.Context) {

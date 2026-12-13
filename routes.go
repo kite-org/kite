@@ -45,6 +45,9 @@ func setupAPIRouter(r *gin.RouterGroup, cm *cluster.ClusterManager) {
 	registerUserRoutes(r, authHandler)
 	registerAdminRoutes(r, authHandler, cm, helmChartsHandler)
 	registerProtectedRoutes(r, authHandler, cm, helmChartsHandler)
+
+	mcpHandler := ai.NewMCPServerHandler(cm)
+	r.Match([]string{http.MethodGet, http.MethodPost, http.MethodDelete}, "/mcp", authHandler.RequireAPIKeyOnly(), mcpHandler)
 }
 
 func registerBaseRoutes(r *gin.RouterGroup) {
