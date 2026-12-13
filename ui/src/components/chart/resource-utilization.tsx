@@ -104,24 +104,24 @@ const ResourceUtilizationChart = React.memo(
                 <stop
                   offset="5%"
                   stopColor="var(--color-cpu)"
-                  stopOpacity={0.35}
+                  stopOpacity={0.4}
                 />
                 <stop
                   offset="95%"
                   stopColor="var(--color-cpu)"
-                  stopOpacity={0.02}
+                  stopOpacity={0.08}
                 />
               </linearGradient>
               <linearGradient id="fillMemoryUtil" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="5%"
                   stopColor="var(--color-memory)"
-                  stopOpacity={0.35}
+                  stopOpacity={0.4}
                 />
                 <stop
                   offset="95%"
                   stopColor="var(--color-memory)"
-                  stopOpacity={0.02}
+                  stopOpacity={0.08}
                 />
               </linearGradient>
             </defs>
@@ -129,7 +129,7 @@ const ResourceUtilizationChart = React.memo(
             <XAxis
               dataKey="timestamp"
               tickLine={false}
-              axisLine={false}
+              axisLine={{ stroke: 'var(--border)' }}
               tickMargin={8}
               minTickGap={32}
               allowDataOverflow={true}
@@ -142,7 +142,13 @@ const ResourceUtilizationChart = React.memo(
               width={56}
               domain={[
                 0,
-                (dataMax: number) => Math.max(100, Math.ceil(dataMax)),
+                (dataMax: number) =>
+                  dataMax > 100
+                    ? Math.ceil(dataMax / 10) * 10
+                    : Math.min(
+                        100,
+                        Math.max(10, Math.ceil((dataMax * 1.2) / 10) * 10)
+                      ),
               ]}
               tickFormatter={(value) => `${Number(value).toFixed(0)}%`}
             />
