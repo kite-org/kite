@@ -51,6 +51,45 @@ func (h *AuthHandler) RequireAPIKeyAuth(c *gin.Context, token string) {
 	c.Set("user", *apikey)
 }
 
+func extractAPIKeyToken(c *gin.Context) (string, bool) {
+	authHeader := strings.TrimSpace(c.GetHeader("Authorization"))
+	if authHeader != "" {
+		if len(authHeader) > 7 && strings.EqualFold(authHeader[:7], "Bearer ") {
+			authHeader = strings.TrimSpace(authHeader[7:])
+		}
+		if after, ok := strings.CutPrefix(authHeader, "kite"); ok {
+			return after, true
+		}
+	}
+	if apiKeyHeader := strings.TrimSpace(c.GetHeader("X-API-Key")); apiKeyHeader != "" {
+		if after, ok := strings.CutPrefix(apiKeyHeader, "kite"); ok {
+			return after, true
+		}
+	}
+	return "", false
+}
+
+func (h *AuthHandler) RequireAPIKeyOnly() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		token, ok := extractAPIKeyToken(c)
+		if !ok {
+			c.Header("WWW-Authenticate", `Bearer realm="kite-mcp"`)
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "API key required",
+			})
+			c.Abort()
+			return
+		}
+		c.Header("WWW-Authenticate", `Bearer realm="kite-mcp"`)
+		h.RequireAPIKeyAuth(c, token)
+		if c.IsAborted() {
+			return
+		}
+		c.Writer.Header().Del("WWW-Authenticate")
+		c.Next()
+	}
+}
+
 func (h *AuthHandler) RequireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if common.AnonymousUserEnabled {

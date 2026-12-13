@@ -494,26 +494,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 
 	// Only add Prometheus tool if Prometheus client is available
 	if cs != nil && cs.PromClient != nil {
-		tools = append(tools, agentToolDefinition{
-			Name:        "query_prometheus",
-			Description: "Execute a PromQL query against Prometheus to retrieve metrics data. Use this to get monitoring information like CPU usage, memory usage, network traffic, custom application metrics, etc. Returns time series data or instant values. Note: Requires cluster-wide read access as metrics can span multiple namespaces.",
-			Properties: map[string]any{
-				"query": map[string]any{
-					"type":        "string",
-					"description": "The PromQL query expression. Examples: 'up', 'rate(container_cpu_usage_seconds_total[5m])', 'node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100'",
-				},
-				"query_type": map[string]any{
-					"type":        "string",
-					"description": "Type of query: 'instant' for current values or 'range' for time series data over a period. Defaults to 'instant'.",
-					"enum":        []string{"instant", "range"},
-				},
-				"duration": map[string]any{
-					"type":        "string",
-					"description": "Positive Prometheus duration for range queries, such as '30m', '6h', '24h', or '7d'. Defaults to '1h'.",
-				},
-			},
-			Required: []string{"query"},
-		})
+		tools = append(tools, queryPrometheusToolDefinition())
 	}
 
 	if readOnly {
@@ -528,6 +509,29 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 	}
 
 	return tools
+}
+
+func queryPrometheusToolDefinition() agentToolDefinition {
+	return agentToolDefinition{
+		Name:        "query_prometheus",
+		Description: "Execute a PromQL query against Prometheus to retrieve metrics data. Use this to get monitoring information like CPU usage, memory usage, network traffic, custom application metrics, etc. Returns time series data or instant values. Note: Requires cluster-wide read access as metrics can span multiple namespaces.",
+		Properties: map[string]any{
+			"query": map[string]any{
+				"type":        "string",
+				"description": "The PromQL query expression. Examples: 'up', 'rate(container_cpu_usage_seconds_total[5m])', 'node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100'",
+			},
+			"query_type": map[string]any{
+				"type":        "string",
+				"description": "Type of query: 'instant' for current values or 'range' for time series data over a period. Defaults to 'instant'.",
+				"enum":        []string{"instant", "range"},
+			},
+			"duration": map[string]any{
+				"type":        "string",
+				"description": "Positive Prometheus duration for range queries, such as '30m', '6h', '24h', or '7d'. Defaults to '1h'.",
+			},
+		},
+		Required: []string{"query"},
+	}
 }
 
 func interactionOptionsSchema(description string) map[string]any {

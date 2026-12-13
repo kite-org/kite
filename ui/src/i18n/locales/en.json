@@ -1413,7 +1413,16 @@
   },
   "apikeyManagement": {
     "actions": {
-      "add": "Add API Key"
+      "add": "Add API Key",
+      "mcpConfig": "MCP Config"
+    },
+    "mcp": {
+      "title": "MCP Server Configuration",
+      "description": "Add this configuration to your MCP client (e.g. Claude Code, Cursor) to connect to Kite using this API key. Access is governed by the roles assigned to this key.",
+      "endpoint": "Endpoint"
+    },
+    "messages": {
+      "copyError": "Failed to copy to clipboard"
     }
   },
   "deleteConfirmation": {
