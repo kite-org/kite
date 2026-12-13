@@ -25,6 +25,7 @@ import {
 import {
   ChartStateWrapper,
   formatBytes,
+  getSeriesStats,
   isSameDay,
   mergeDualSeries,
 } from './chart-utils'
@@ -40,16 +41,20 @@ interface NetworkUsageChartProps {
 const NetworkUsageChart = React.memo((prop: NetworkUsageChartProps) => {
   const { t } = useTranslation()
   const { networkIn, networkOut, isLoading, error, syncId } = prop
-  const chartConfig = {
-    networkIn: {
-      label: t('monitoring.incoming'),
-      color: 'oklch(0.55 0.20 145)',
-    },
-    networkOut: {
-      label: t('monitoring.outgoing'),
-      color: 'oklch(0.55 0.22 235)',
-    },
-  } satisfies ChartConfig
+  const chartConfig = React.useMemo(
+    () =>
+      ({
+        networkIn: {
+          label: t('monitoring.incoming'),
+          color: 'oklch(0.55 0.20 145)',
+        },
+        networkOut: {
+          label: t('monitoring.outgoing'),
+          color: 'oklch(0.55 0.22 235)',
+        },
+      }) satisfies ChartConfig,
+    [t]
+  )
 
   const chartData = React.useMemo(() => {
     const outbound = networkOut.map((point) => ({
@@ -58,11 +63,46 @@ const NetworkUsageChart = React.memo((prop: NetworkUsageChartProps) => {
     }))
     return mergeDualSeries(networkIn, outbound, 'networkIn', 'networkOut')
   }, [networkIn, networkOut])
+
   const sameDay = React.useMemo(() => isSameDay(chartData), [chartData])
+  const inStats = React.useMemo(() => getSeriesStats(networkIn), [networkIn])
+  const outStats = React.useMemo(() => getSeriesStats(networkOut), [networkOut])
+
+  const isAllZero = React.useMemo(
+    () =>
+      chartData.length > 0 &&
+      chartData.every(
+        (d) => Number(d.networkIn || 0) === 0 && Number(d.networkOut || 0) === 0
+      ),
+    [chartData]
+  )
+
+  const headerRight =
+    inStats || outStats ? (
+      <>
+        {inStats && (
+          <span>
+            {t('monitoring.incoming')}:{' '}
+            <strong className="text-foreground">
+              {formatBytes(inStats.current)}
+            </strong>
+          </span>
+        )}
+        {outStats && (
+          <span>
+            {t('monitoring.outgoing')}:{' '}
+            <strong className="text-foreground">
+              {formatBytes(outStats.current)}
+            </strong>
+          </span>
+        )}
+      </>
+    ) : null
 
   return (
     <ChartStateWrapper
       title={t('monitoring.networkUsage')}
+      headerRight={headerRight}
       isLoading={isLoading}
       error={error}
       isEmpty={
@@ -70,42 +110,41 @@ const NetworkUsageChart = React.memo((prop: NetworkUsageChartProps) => {
         !networkOut ||
         (networkIn.length === 0 && networkOut.length === 0)
       }
-      contentClassName="px-2 sm:px-6"
       emptyMessage={t('monitoring.noNetworkUsageData')}
     >
       <ChartContainer
         config={chartConfig}
         className="aspect-auto h-[250px] w-full"
       >
-        <AreaChart data={chartData} syncId={syncId}>
+        <AreaChart data={chartData} syncId={syncId} syncMethod="value">
           <defs>
             <linearGradient id="fillNetworkIn" x1="0" y1="0" x2="0" y2="1">
               <stop
                 offset="5%"
                 stopColor="var(--color-networkIn)"
-                stopOpacity={0.8}
+                stopOpacity={0.35}
               />
               <stop
                 offset="95%"
                 stopColor="var(--color-networkIn)"
-                stopOpacity={0.1}
+                stopOpacity={0.02}
               />
             </linearGradient>
             <linearGradient id="fillNetworkOut" x1="0" y1="0" x2="0" y2="1">
               <stop
                 offset="5%"
                 stopColor="var(--color-networkOut)"
-                stopOpacity={0.8}
+                stopOpacity={0.02}
               />
               <stop
                 offset="95%"
                 stopColor="var(--color-networkOut)"
-                stopOpacity={0.1}
+                stopOpacity={0.35}
               />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" />
-          <ReferenceLine y={0} stroke="#666" strokeDasharray="2 2" />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+          <ReferenceLine y={0} stroke="#888" strokeDasharray="2 2" />
           <XAxis
             dataKey="timestamp"
             tickLine={false}
@@ -119,29 +158,37 @@ const NetworkUsageChart = React.memo((prop: NetworkUsageChartProps) => {
             tickLine={false}
             axisLine={false}
             tickMargin={8}
-            tickFormatter={(value) => formatBytes(Math.abs(value))}
+            width={72}
+            domain={isAllZero ? [-1024, 1024] : undefined}
+            ticks={isAllZero ? [0] : undefined}
+            tickFormatter={(value) => formatBytes(Math.abs(Number(value)))}
           />
           <ChartTooltip
-            cursor={false}
+            cursor={{ strokeDasharray: '3 3' }}
             content={
               <ChartTooltipContent
                 labelFormatter={(value) => formatDate(value)}
                 formatter={(value, name) => [
                   <div key="indicator" className="flex items-center gap-2">
                     <div
-                      className="shrink-0 rounded-[2px] w-1 h-3"
+                      className="shrink-0 rounded-[2px] w-2 h-2"
                       style={{
                         backgroundColor:
                           chartConfig[name as keyof typeof chartConfig]
                             ?.color || '#666',
                       }}
                     />
-                    <span>
+                    <span className="text-muted-foreground">
                       {chartConfig[name as keyof typeof chartConfig]?.label ||
                         name}
                     </span>
                   </div>,
-                  formatBytes(Math.abs(Number(value))),
+                  <span
+                    key="val"
+                    className="font-mono font-medium tabular-nums ml-auto pl-3"
+                  >
+                    {formatBytes(Math.abs(Number(value)))}
+                  </span>,
                 ]}
               />
             }

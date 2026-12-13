@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
-import { OverviewData, PodMetrics, ResourceUsageHistory } from '@/types/api'
+import {
+  OverviewData,
+  PodMetrics,
+  PVCMetrics,
+  ResourceUsageHistory,
+} from '@/types/api'
 import { useCluster } from '@/hooks/use-cluster'
 
 import {
@@ -28,21 +33,29 @@ export const useOverview = (options?: { staleTime?: number }) => {
   })
 }
 
+export interface CustomTimeRange {
+  start: string
+  end: string
+}
+
+function appendCustomRange(endpoint: string, customRange?: CustomTimeRange) {
+  if (!customRange?.start || !customRange?.end) return endpoint
+  const sep = endpoint.includes('?') ? '&' : '?'
+  return `${endpoint}${sep}start=${encodeURIComponent(customRange.start)}&end=${encodeURIComponent(customRange.end)}`
+}
+
 // Resource Usage History API
 export const fetchResourceUsageHistory = (
   duration: string,
   instance?: string,
-  cluster?: string | null
+  cluster?: string | null,
+  customRange?: CustomTimeRange
 ): Promise<ResourceUsageHistory> => {
-  const endpoint = `/prometheus/resource-usage-history?duration=${duration}`
+  let endpoint = `/prometheus/resource-usage-history?duration=${duration}`
   if (instance) {
-    return fetchAPI<ResourceUsageHistory>(
-      withCurrentClusterPath(
-        `${endpoint}&instance=${encodeURIComponent(instance)}`,
-        cluster
-      )
-    )
+    endpoint += `&instance=${encodeURIComponent(instance)}`
   }
+  endpoint = appendCustomRange(endpoint, customRange)
   return fetchAPI<ResourceUsageHistory>(
     withCurrentClusterPath(endpoint, cluster)
   )
@@ -50,7 +63,13 @@ export const fetchResourceUsageHistory = (
 
 export const useResourceUsageHistory = (
   duration: string,
-  options?: { staleTime?: number; instance?: string; enabled?: boolean }
+  options?: {
+    staleTime?: number
+    instance?: string
+    enabled?: boolean
+    refreshInterval?: number
+    customRange?: CustomTimeRange
+  }
 ) => {
   const { currentCluster } = useCluster()
   return useQuery({
@@ -59,12 +78,22 @@ export const useResourceUsageHistory = (
       currentCluster,
       duration,
       options?.instance,
+      options?.customRange?.start,
+      options?.customRange?.end,
     ],
     queryFn: () =>
-      fetchResourceUsageHistory(duration, options?.instance, currentCluster),
+      fetchResourceUsageHistory(
+        duration,
+        options?.instance,
+        currentCluster,
+        options?.customRange
+      ),
     enabled: !!currentCluster && options?.enabled !== false,
     staleTime: options?.staleTime || 10000, // 10 seconds cache
-    refetchInterval: 30000, // Auto refresh every 30 seconds for historical data
+    refetchInterval:
+      options?.customRange || options?.refreshInterval === 0
+        ? false
+        : (options?.refreshInterval ?? 30000),
     retry: 0,
     placeholderData: (prevData, previousQuery) =>
       previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
@@ -78,7 +107,9 @@ export const fetchPodMetrics = (
   duration: string,
   container?: string,
   labelSelector?: string,
-  cluster?: string | null
+  perPod?: boolean,
+  cluster?: string | null,
+  customRange?: CustomTimeRange
 ): Promise<PodMetrics> => {
   let endpoint = `/prometheus/pods/${namespace}/${podName}/metrics?duration=${duration}`
   if (container) {
@@ -87,6 +118,10 @@ export const fetchPodMetrics = (
   if (labelSelector) {
     endpoint += `&labelSelector=${encodeURIComponent(labelSelector)}`
   }
+  if (perPod) {
+    endpoint += '&perPod=true'
+  }
+  endpoint = appendCustomRange(endpoint, customRange)
   return fetchAPI<PodMetrics>(withCurrentClusterPath(endpoint, cluster))
 }
 
@@ -99,6 +134,8 @@ export const usePodMetrics = (
     container?: string
     refreshInterval?: number
     labelSelector?: string
+    perPod?: boolean
+    customRange?: CustomTimeRange
   }
 ) => {
   const { currentCluster } = useCluster()
@@ -111,6 +148,9 @@ export const usePodMetrics = (
       duration,
       options?.container,
       options?.labelSelector,
+      options?.perPod,
+      options?.customRange?.start,
+      options?.customRange?.end,
     ],
     queryFn: () =>
       fetchPodMetrics(
@@ -119,11 +159,63 @@ export const usePodMetrics = (
         duration,
         options?.container,
         options?.labelSelector,
-        currentCluster
+        options?.perPod,
+        currentCluster,
+        options?.customRange
       ),
     enabled: !!currentCluster && !!namespace && !!podName,
     staleTime: options?.staleTime || 10000, // 10 seconds cache
-    refetchInterval: options?.refreshInterval || 30 * 1000, // 1 second
+    refetchInterval:
+      options?.customRange || options?.refreshInterval === 0
+        ? false
+        : (options?.refreshInterval ?? 30 * 1000),
+    retry: 0,
+    placeholderData: (prevData, previousQuery) =>
+      previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
+  })
+}
+
+export const usePVCMetrics = (
+  namespace: string,
+  pvcName: string,
+  duration: string,
+  options?: {
+    refreshInterval?: number
+    enabled?: boolean
+    customRange?: CustomTimeRange
+  }
+) => {
+  const { currentCluster } = useCluster()
+  return useQuery({
+    queryKey: [
+      'pvc-metrics',
+      currentCluster,
+      namespace,
+      pvcName,
+      duration,
+      options?.customRange?.start,
+      options?.customRange?.end,
+    ],
+    queryFn: () =>
+      fetchAPI<PVCMetrics>(
+        withCurrentClusterPath(
+          appendCustomRange(
+            `/prometheus/pvcs/${namespace}/${pvcName}/metrics?duration=${duration}`,
+            options?.customRange
+          ),
+          currentCluster
+        )
+      ),
+    enabled:
+      !!currentCluster &&
+      !!namespace &&
+      !!pvcName &&
+      options?.enabled !== false,
+    staleTime: 10000,
+    refetchInterval:
+      options?.customRange || options?.refreshInterval === 0
+        ? false
+        : (options?.refreshInterval ?? 30 * 1000),
     retry: 0,
     placeholderData: (prevData, previousQuery) =>
       previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,

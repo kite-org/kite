@@ -1,15 +1,12 @@
 'use client'
 
 import React from 'react'
-import { AlertTriangle, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { UsageDataPoint } from '@/types/api'
-import { formatChartXTicks } from '@/lib/utils'
+import { formatChartXTicks, formatDate } from '@/lib/utils'
 
-import { Alert, AlertDescription } from '../ui/alert'
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
 import {
   ChartConfig,
   ChartContainer,
@@ -18,206 +15,193 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from '../ui/chart'
-import { Skeleton } from '../ui/skeleton'
+import {
+  ChartStateWrapper,
+  getSeriesStats,
+  isSameDay,
+  mergeMultiSeries,
+} from './chart-utils'
 
 interface ResourceUtilizationChartProps {
   cpu: UsageDataPoint[]
   memory: UsageDataPoint[]
   isLoading?: boolean
   error?: Error | null
+  syncId?: string
 }
 
 const ResourceUtilizationChart = React.memo(
   (prop: ResourceUtilizationChartProps) => {
     const { t } = useTranslation()
-    const { cpu, memory, isLoading, error } = prop
-    const chartConfig = {
-      usage: {
-        label: t('monitoring.usage'),
-      },
-      cpu: {
-        label: t('common.fields.cpu'),
-        color: 'hsl(220, 70%, 50%)',
-      },
-      memory: {
-        label: t('common.fields.memory'),
-        color: 'hsl(142, 70%, 50%)',
-      },
-    } satisfies ChartConfig
-    const chartData = React.useMemo(() => {
-      if (!cpu || !memory) return []
+    const { cpu, memory, isLoading, error, syncId } = prop
 
-      // Combine CPU and Memory data by timestamp
-      const combinedData = new Map()
+    const chartConfig = React.useMemo(
+      () =>
+        ({
+          cpu: {
+            label: t('common.fields.cpu'),
+            color: 'hsl(220, 70%, 50%)',
+          },
+          memory: {
+            label: t('common.fields.memory'),
+            color: 'hsl(142, 65%, 45%)',
+          },
+        }) satisfies ChartConfig,
+      [t]
+    )
 
-      // Add CPU data
-      cpu.forEach((point) => {
-        const timestamp = new Date(point.timestamp).getTime()
-        combinedData.set(timestamp, {
-          timestamp: point.timestamp,
-          time: timestamp,
-          cpu: point.value,
-        })
-      })
+    const chartData = React.useMemo(
+      () =>
+        mergeMultiSeries({
+          cpu: cpu.map((p) => ({ ...p, value: Math.max(0, p.value) })),
+          memory: memory.map((p) => ({ ...p, value: Math.max(0, p.value) })),
+        }),
+      [cpu, memory]
+    )
 
-      // Add Memory data
-      memory.forEach((point) => {
-        const timestamp = new Date(point.timestamp).getTime()
-        const existing = combinedData.get(timestamp) || {
-          timestamp: point.timestamp,
-          time: timestamp,
-        }
-        existing.memory = point.value
-        combinedData.set(timestamp, existing)
-      })
+    const sameDay = React.useMemo(() => isSameDay(chartData), [chartData])
+    const cpuStats = React.useMemo(() => getSeriesStats(cpu), [cpu])
+    const memStats = React.useMemo(() => getSeriesStats(memory), [memory])
 
-      // Convert to array and sort by timestamp
-      return Array.from(combinedData.values()).sort((a, b) => a.time - b.time)
-    }, [cpu, memory])
-
-    // Show loading skeleton
-    if (isLoading) {
-      return (
-        <Card className="@container/card">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t('monitoring.resourceUtilization')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-2 sm:px-6">
-            <div className="space-y-3">
-              <Skeleton className="h-[250px] w-full" />
-            </div>
-          </CardContent>
-        </Card>
-      )
-    }
-
-    // Show error state
-    if (error) {
-      return (
-        <Card className="@container/card">
-          <CardHeader>
-            <CardTitle>{t('monitoring.resourceUtilization')}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-2 sm:px-6">
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>{error.message}</AlertDescription>
-            </Alert>
-          </CardContent>
-        </Card>
-      )
-    }
-
-    // Show empty state
-    if (!cpu || !memory || (cpu.length === 0 && memory.length === 0)) {
-      return (
-        <Card className="@container/card">
-          <CardHeader>
-            <CardTitle>{t('monitoring.resourceUtilization')}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-2 sm:px-6">
-            <div className="flex h-[250px] w-full items-center justify-center text-muted-foreground">
-              <p>{t('monitoring.noResourceUtilizationData')}</p>
-            </div>
-          </CardContent>
-        </Card>
-      )
-    }
+    const headerRight =
+      cpuStats || memStats ? (
+        <>
+          {cpuStats && (
+            <span>
+              {t('common.fields.cpu')}:{' '}
+              <strong className="text-foreground">
+                {cpuStats.current.toFixed(1)}%
+              </strong>
+            </span>
+          )}
+          {memStats && (
+            <span>
+              {t('common.fields.memory')}:{' '}
+              <strong className="text-foreground">
+                {memStats.current.toFixed(1)}%
+              </strong>
+            </span>
+          )}
+        </>
+      ) : null
 
     return (
-      <Card className="@container/card">
-        <CardHeader>
-          <CardTitle>{t('monitoring.resourceUtilization')}</CardTitle>
-        </CardHeader>
-        <CardContent className="px-2 sm:px-6">
-          <ChartContainer
-            config={chartConfig}
-            className="aspect-auto h-[250px] w-full"
-          >
-            <AreaChart data={chartData}>
-              <defs>
-                <linearGradient id="fillCpu" x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="5%"
-                    stopColor="var(--color-cpu)"
-                    stopOpacity={0.8}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor="var(--color-cpu)"
-                    stopOpacity={0.1}
-                  />
-                </linearGradient>
-                <linearGradient id="fillMemory" x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="5%"
-                    stopColor="var(--color-memory)"
-                    stopOpacity={0.8}
-                  />
-                  <stop
-                    offset="95%"
-                    stopColor="var(--color-memory)"
-                    stopOpacity={0.1}
-                  />
-                </linearGradient>
-              </defs>
-              <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="timestamp"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                minTickGap={32}
-                tickFormatter={(value) => {
-                  const date = new Date(value)
-                  return date.toLocaleTimeString('en-US', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false,
-                  })
-                }}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                domain={[
-                  (dataMin: number) => Math.min(0, dataMin),
-                  (dataMax: number) => Math.max(100, dataMax),
-                ]}
-                tickFormatter={(value) => `${value}%`}
-              />
-              <ChartTooltip
-                cursor={false}
-                content={
-                  <ChartTooltipContent
-                    indicator="line"
-                    labelFormatter={(value) => formatChartXTicks(value, false)}
-                  />
-                }
-              />
-              <Area
-                dataKey="cpu"
-                type="monotone"
-                fill="url(#fillCpu)"
-                stroke="var(--color-cpu)"
-                strokeWidth={2}
-              />
-              <Area
-                dataKey="memory"
-                type="monotone"
-                fill="url(#fillMemory)"
-                stroke="var(--color-memory)"
-                strokeWidth={2}
-              />
-              <ChartLegend content={<ChartLegendContent />} />
-            </AreaChart>
-          </ChartContainer>
-        </CardContent>
-      </Card>
+      <ChartStateWrapper
+        title={t('monitoring.resourceUtilization')}
+        headerRight={headerRight}
+        isLoading={isLoading}
+        error={error}
+        isEmpty={!cpu || !memory || (cpu.length === 0 && memory.length === 0)}
+        emptyMessage={t('monitoring.noResourceUtilizationData')}
+      >
+        <ChartContainer
+          config={chartConfig}
+          className="aspect-auto h-[250px] w-full"
+        >
+          <AreaChart data={chartData} syncId={syncId} syncMethod="value">
+            <defs>
+              <linearGradient id="fillCpuUtil" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-cpu)"
+                  stopOpacity={0.4}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-cpu)"
+                  stopOpacity={0.08}
+                />
+              </linearGradient>
+              <linearGradient id="fillMemoryUtil" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-memory)"
+                  stopOpacity={0.4}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-memory)"
+                  stopOpacity={0.08}
+                />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis
+              dataKey="timestamp"
+              tickLine={false}
+              axisLine={{ stroke: 'var(--border)' }}
+              tickMargin={8}
+              minTickGap={32}
+              allowDataOverflow={true}
+              tickFormatter={(value) => formatChartXTicks(value, sameDay)}
+            />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              width={56}
+              domain={[
+                0,
+                (dataMax: number) =>
+                  dataMax > 100
+                    ? Math.ceil(dataMax / 10) * 10
+                    : Math.min(
+                        100,
+                        Math.max(10, Math.ceil((dataMax * 1.2) / 10) * 10)
+                      ),
+              ]}
+              tickFormatter={(value) => `${Number(value).toFixed(0)}%`}
+            />
+            <ChartTooltip
+              cursor={{ strokeDasharray: '3 3' }}
+              content={
+                <ChartTooltipContent
+                  labelFormatter={(value) => formatDate(value)}
+                  formatter={(value, name) => {
+                    const cfg = chartConfig[name as keyof typeof chartConfig]
+                    return [
+                      <div key="indicator" className="flex items-center gap-2">
+                        <div
+                          className="shrink-0 rounded-[2px] w-2 h-2"
+                          style={{ backgroundColor: cfg?.color || '#666' }}
+                        />
+                        <span className="text-muted-foreground">
+                          {cfg?.label || name}
+                        </span>
+                      </div>,
+                      <span
+                        key="val"
+                        className="font-mono font-medium tabular-nums ml-auto pl-3"
+                      >
+                        {Number(value).toFixed(1)}%
+                      </span>,
+                    ]
+                  }}
+                />
+              }
+            />
+            <Area
+              isAnimationActive={false}
+              dataKey="cpu"
+              type="monotone"
+              fill="url(#fillCpuUtil)"
+              stroke="var(--color-cpu)"
+              strokeWidth={2}
+              dot={false}
+            />
+            <Area
+              isAnimationActive={false}
+              dataKey="memory"
+              type="monotone"
+              fill="url(#fillMemoryUtil)"
+              stroke="var(--color-memory)"
+              strokeWidth={2}
+              dot={false}
+            />
+            <ChartLegend content={<ChartLegendContent />} />
+          </AreaChart>
+        </ChartContainer>
+      </ChartStateWrapper>
     )
   }
 )
