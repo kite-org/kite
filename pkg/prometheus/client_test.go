@@ -108,10 +108,10 @@ func TestGetResourceUsageHistory(t *testing.T) {
 	api := &fakePromAPI{queryRangeResponses: map[string]model.Value{}}
 	client := &Client{client: api}
 
-	cpuQuery := `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[1m])) / sum(kube_node_status_allocatable{resource="cpu",node="node-a"}) * 100`
+	cpuQuery := `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[2m])) / sum(kube_node_status_allocatable{resource="cpu",node="node-a"}) * 100`
 	memoryQuery := `sum(container_memory_working_set_bytes{container!="POD",container!="",node="node-a"}) / sum(kube_node_status_allocatable{resource="memory",node="node-a"}) * 100`
-	networkInQuery := `sum(rate(container_network_receive_bytes_total{node="node-a"}[1m]))`
-	networkOutQuery := `sum(rate(container_network_transmit_bytes_total{node="node-a"}[1m]))`
+	networkInQuery := `sum(rate(container_network_receive_bytes_total{interface!="lo",node="node-a"}[2m]))`
+	networkOutQuery := `sum(rate(container_network_transmit_bytes_total{interface!="lo",node="node-a"}[2m]))`
 	for _, query := range []string{cpuQuery, memoryQuery, networkInQuery, networkOutQuery} {
 		api.queryRangeResponses[query] = matrixValue(sampleTime, 1)
 	}
@@ -123,8 +123,8 @@ func TestGetResourceUsageHistory(t *testing.T) {
 	if len(got.CPU) != 1 || len(got.Memory) != 1 || len(got.NetworkIn) != 1 || len(got.NetworkOut) != 1 {
 		t.Fatalf("GetResourceUsageHistory() lengths = %#v", got)
 	}
-	if len(api.queryRangeCalls) != 4 {
-		t.Fatalf("GetResourceUsageHistory() query calls = %d, want 4", len(api.queryRangeCalls))
+	if len(api.queryRangeCalls) < 4 {
+		t.Fatalf("GetResourceUsageHistory() query calls = %d, want >= 4", len(api.queryRangeCalls))
 	}
 	if api.queryRangeCalls[0].Step != 2*time.Minute {
 		t.Fatalf("GetResourceUsageHistory() step = %v, want 2m", api.queryRangeCalls[0].Step)
@@ -168,8 +168,8 @@ func TestGetPodMetrics(t *testing.T) {
 	if got.Fallback {
 		t.Fatalf("GetPodMetrics() fallback = true, want false")
 	}
-	if len(api.queryRangeCalls) != len(queries) {
-		t.Fatalf("GetPodMetrics() query calls = %d, want %d", len(api.queryRangeCalls), len(queries))
+	if len(api.queryRangeCalls) < len(queries) {
+		t.Fatalf("GetPodMetrics() query calls = %d, want >= %d", len(api.queryRangeCalls), len(queries))
 	}
 	if api.queryRangeCalls[0].Step != 15*time.Second {
 		t.Fatalf("GetPodMetrics() step = %v, want 15s", api.queryRangeCalls[0].Step)

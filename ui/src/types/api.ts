@@ -540,6 +540,11 @@ export interface UsageDataPoint {
   value: number
 }
 
+export interface NamedSeries {
+  name: string
+  data: UsageDataPoint[]
+}
+
 export interface ResourceUsageHistory {
   cpu: UsageDataPoint[]
   memory: UsageDataPoint[]
@@ -547,6 +552,11 @@ export interface ResourceUsageHistory {
   networkOut: UsageDataPoint[]
   diskRead: UsageDataPoint[]
   diskWrite: UsageDataPoint[]
+  diskUsage?: UsageDataPoint[]
+  load1?: UsageDataPoint[]
+  load5?: UsageDataPoint[]
+  load15?: UsageDataPoint[]
+  podCount?: UsageDataPoint[]
 }
 
 // Pod monitoring types
@@ -557,7 +567,26 @@ export interface PodMetrics {
   networkOut?: UsageDataPoint[]
   diskRead?: UsageDataPoint[]
   diskWrite?: UsageDataPoint[]
+  cpuThrottling?: UsageDataPoint[]
+  memoryRss?: UsageDataPoint[]
+  memoryCache?: UsageDataPoint[]
+  networkDropsIn?: UsageDataPoint[]
+  networkDropsOut?: UsageDataPoint[]
+  networkErrorsIn?: UsageDataPoint[]
+  networkErrorsOut?: UsageDataPoint[]
+  restarts?: UsageDataPoint[]
+  filesystemUsage?: UsageDataPoint[]
+  cpuByPod?: NamedSeries[]
+  memoryByPod?: NamedSeries[]
   fallback?: boolean
+}
+
+export interface PVCMetrics {
+  usedBytes: UsageDataPoint[]
+  capacityBytes: UsageDataPoint[]
+  availableBytes: UsageDataPoint[]
+  inodesUsed?: UsageDataPoint[]
+  inodesTotal?: UsageDataPoint[]
 }
 
 export interface OverviewData {
