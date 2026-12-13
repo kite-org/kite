@@ -61,6 +61,7 @@ export function NodeMonitoring({ name }: NodeMonitoringProps) {
           memory={resourceUsage?.memory || []}
           isLoading={isLoadingResourceUsage}
           error={errorResourceUsage}
+          syncId="node-usage"
         />
 
         <NetworkUsageChart

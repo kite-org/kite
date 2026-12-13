@@ -241,7 +241,9 @@ func (c *Client) GetResourceUsageHistoryWithRange(ctx context.Context, instance 
 		return nil, fmt.Errorf("error querying Memory usage: %w", err)
 	}
 
-	netConditions := []string{}
+	netConditions := []string{
+		`interface!="lo"`,
+	}
 	if instance != "" {
 		netConditions = append(netConditions, fmt.Sprintf(`%s=%q`, nodeLabel, instance))
 	}

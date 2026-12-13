@@ -110,8 +110,8 @@ func TestGetResourceUsageHistory(t *testing.T) {
 
 	cpuQuery := `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[2m])) / sum(kube_node_status_allocatable{resource="cpu",node="node-a"}) * 100`
 	memoryQuery := `sum(container_memory_working_set_bytes{container!="POD",container!="",node="node-a"}) / sum(kube_node_status_allocatable{resource="memory",node="node-a"}) * 100`
-	networkInQuery := `sum(rate(container_network_receive_bytes_total{node="node-a"}[2m]))`
-	networkOutQuery := `sum(rate(container_network_transmit_bytes_total{node="node-a"}[2m]))`
+	networkInQuery := `sum(rate(container_network_receive_bytes_total{interface!="lo",node="node-a"}[2m]))`
+	networkOutQuery := `sum(rate(container_network_transmit_bytes_total{interface!="lo",node="node-a"}[2m]))`
 	for _, query := range []string{cpuQuery, memoryQuery, networkInQuery, networkOutQuery} {
 		api.queryRangeResponses[query] = matrixValue(sampleTime, 1)
 	}
