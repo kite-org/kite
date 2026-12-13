@@ -313,9 +313,21 @@ test.describe("helm kite lifecycle", () => {
         timeout: 60_000,
       });
       await page.getByRole("tab", { name: "Versions" }).click();
-      await expect(
-        page.getByRole("link", { name: specifiedUpgradeVersion }),
-      ).toBeVisible();
+      await expect(page.getByRole("table")).toBeVisible();
+      const upgradeVersionLink = page.getByRole("link", {
+        name: specifiedUpgradeVersion,
+      });
+      const nextPageButton = page.getByRole("button", { name: "Next" });
+      while (!(await upgradeVersionLink.isVisible())) {
+        if (
+          !(await nextPageButton.isVisible()) ||
+          (await nextPageButton.isDisabled())
+        ) {
+          break;
+        }
+        await nextPageButton.click();
+      }
+      await expect(upgradeVersionLink).toBeVisible();
 
       await page.getByRole("button", { name: "Install" }).click();
       const installDialog = page.getByRole("dialog", { name: "Install" });
