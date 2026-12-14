@@ -123,30 +123,30 @@ func (h *AuthHandler) RequireAuth() gin.HandlerFunc {
 		if err != nil {
 			refreshedToken, refreshErr := h.manager.RefreshJWT(c, tokenString)
 			if refreshErr != nil {
+				setCookieSecure(c, "auth_token", "", -1)
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"error": "Invalid or expired token",
 				})
-				setCookieSecure(c, "auth_token", "", -1)
 				c.Abort()
 				return
 			}
 			setCookieSecure(c, "auth_token", refreshedToken, common.CookieExpirationSeconds)
 			claims, err = h.manager.ValidateJWT(refreshedToken)
 			if err != nil {
+				setCookieSecure(c, "auth_token", "", -1)
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"error": "Failed to validate refreshed token",
 				})
-				setCookieSecure(c, "auth_token", "", -1)
 				c.Abort()
 				return
 			}
 		}
 		user, err := model.GetUserByIDCached(uint64(claims.UserID))
 		if err != nil || !user.Enabled {
+			setCookieSecure(c, "auth_token", "", -1)
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"error": "user not found",
 			})
-			setCookieSecure(c, "auth_token", "", -1)
 			c.Abort()
 			return
 		}
