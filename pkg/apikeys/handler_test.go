@@ -39,7 +39,9 @@ func TestAPIKeyLifecycleControlsAuthentication(t *testing.T) {
 	if err := json.Unmarshal(createResponse.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decoding create response: %v", err)
 	}
-	if created.APIKey.ID == 0 || created.APIKey.Provider != common.APIKeyProvider || len(created.APIKey.APIKey) != 32 {
+	wantPrefix := fmt.Sprintf("kite%d-", created.APIKey.ID)
+	createdKey := string(created.APIKey.APIKey)
+	if created.APIKey.ID == 0 || created.APIKey.Provider != common.APIKeyProvider || !strings.HasPrefix(createdKey, wantPrefix) || len(strings.TrimPrefix(createdKey, wantPrefix)) != 32 {
 		t.Fatalf("created API key = %#v", created.APIKey)
 	}
 
@@ -57,9 +59,8 @@ func TestAPIKeyLifecycleControlsAuthentication(t *testing.T) {
 		t.Fatalf("listed API keys = %#v", listed.APIKeys)
 	}
 	fullKey := string(listed.APIKeys[0].APIKey)
-	wantPrefix := fmt.Sprintf("kite%d-", created.APIKey.ID)
-	if !strings.HasPrefix(fullKey, wantPrefix) || !strings.HasSuffix(fullKey, string(created.APIKey.APIKey)) {
-		t.Fatalf("listed API key = %q, want prefix %q and created secret", fullKey, wantPrefix)
+	if fullKey != createdKey {
+		t.Fatalf("listed API key = %q, want %q", fullKey, createdKey)
 	}
 
 	authHandler := auth.NewAuthHandler()

@@ -195,6 +195,17 @@ function HelmReleaseResourceLink({
   )
 }
 
+function pluralizeKind(kind: string) {
+  const lower = kind.toLowerCase()
+  if (/[^aeiou]y$/.test(lower)) {
+    return `${lower.slice(0, -1)}ies`
+  }
+  if (/(?:s|x|z|ch|sh)$/.test(lower)) {
+    return `${lower}es`
+  }
+  return `${lower}s`
+}
+
 function getHelmReleaseResourcePath(resource: HelmReleaseResource) {
   const metadata = getHelmReleaseResourceMetadata(resource)
 
@@ -210,7 +221,7 @@ function getHelmReleaseResourcePath(resource: HelmReleaseResource) {
     return undefined
   }
   return getCRDResourcePath(
-    `${resource.kind.toLowerCase()}s`,
+    pluralizeKind(resource.kind),
     resource.apiVersion,
     resource.namespace,
     resource.name
@@ -230,7 +241,7 @@ function toHelmRelatedResource(
   const metadata = getHelmReleaseResourceMetadata(resource)
   return {
     type: (metadata?.type ||
-      `${resource.kind.toLowerCase()}s`) as RelatedResources['type'],
+      pluralizeKind(resource.kind)) as RelatedResources['type'],
     apiVersion: resource.apiVersion,
     name: resource.name,
     namespace: resource.namespace,
@@ -880,7 +891,7 @@ function HelmReleaseSummaryGrid({ release }: { release: HelmRelease }) {
   const status = release.status?.status || '-'
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 @4xl/helmrelease-overview:grid-cols-6">
+    <div className="grid gap-3 md:grid-cols-2 @4xl/helmrelease-overview:grid-cols-4">
       <WorkloadSummaryCard
         label={t('common.fields.status')}
         value={
@@ -891,6 +902,12 @@ function HelmReleaseSummaryGrid({ release }: { release: HelmRelease }) {
             />
             <span className="truncate">{status}</span>
           </span>
+        }
+        detail={
+          <>
+            {t('common.fields.revision')}{' '}
+            <span className="font-mono">{release.spec?.revision || '-'}</span>
+          </>
         }
       />
       <WorkloadSummaryCard
@@ -906,39 +923,30 @@ function HelmReleaseSummaryGrid({ release }: { release: HelmRelease }) {
       <WorkloadSummaryCard
         label={t('helm.fields.appVersion')}
         value={release.spec?.appVersion || '-'}
-      />
-      <WorkloadSummaryCard
-        label={t('common.fields.revision')}
-        value={release.spec?.revision || '-'}
+        mono
       />
       <WorkloadSummaryCard
         label={t('helm.fields.lastDeployed')}
         value={
-          release.status?.lastDeployed
-            ? t('common.messages.timeAgo', {
+          release.status?.lastDeployed ? (
+            <span title={formatDate(release.status.lastDeployed)}>
+              {t('common.messages.timeAgo', {
                 time: getAge(release.status.lastDeployed),
-              })
-            : '-'
+              })}
+            </span>
+          ) : (
+            '-'
+          )
         }
         detail={
-          release.status?.lastDeployed
-            ? formatDate(release.status.lastDeployed)
-            : '-'
-        }
-      />
-      <WorkloadSummaryCard
-        label={t('helm.fields.firstDeployed')}
-        value={
-          release.status?.firstDeployed
-            ? t('common.messages.timeAgo', {
-                time: getAge(release.status.firstDeployed),
-              })
-            : '-'
-        }
-        detail={
-          release.status?.firstDeployed
-            ? formatDate(release.status.firstDeployed)
-            : '-'
+          <>
+            {t('helm.fields.firstDeployed')}{' '}
+            <span className="font-mono">
+              {release.status?.firstDeployed
+                ? formatDate(release.status.firstDeployed)
+                : '-'}
+            </span>
+          </>
         }
       />
     </div>

@@ -38,7 +38,7 @@ export function ContainerSelector({
   const { t } = useTranslation()
 
   const allOption: SimpleContainer[number] = {
-    name: 'All Containers',
+    name: t('monitoring.allContainers'),
     image: '',
     init: false,
   }

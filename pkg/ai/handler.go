@@ -81,8 +81,8 @@ func HandleContinue(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sessionId is required"})
 		return
 	}
-	if req.Action != continuationConfirm && req.Action != continuationSubmit && req.Action != continuationDeny {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "action must be confirm, submit, or deny"})
+	if req.Action != continuationConfirm && req.Action != continuationConfirmAll && req.Action != continuationSubmit && req.Action != continuationDeny {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "action must be confirm, confirm_all, submit, or deny"})
 		return
 	}
 

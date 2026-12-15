@@ -1,7 +1,6 @@
 package resources
 
 import (
-	"context"
 	"net/http"
 	"reflect"
 	"time"
@@ -74,7 +73,7 @@ func (h *GenericResourceHandler[T, V]) Update(c *gin.Context) {
 	if h.isClusterScoped {
 		namespacedName = types.NamespacedName{Name: name}
 	}
-	if err := cs.K8sClient.Get(c.Request.Context(), namespacedName, oldObj); err != nil {
+	if err := h.readerForGet(cs).Get(c.Request.Context(), namespacedName, oldObj); err != nil {
 		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
@@ -130,7 +129,7 @@ func (h *GenericResourceHandler[T, V]) Patch(c *gin.Context) {
 		}
 	}
 	ctx := c.Request.Context()
-	if err := cs.K8sClient.Get(ctx, namespacedName, oldObj); err != nil {
+	if err := h.readerForGet(cs).Get(ctx, namespacedName, oldObj); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 			return
@@ -172,7 +171,7 @@ func (h *GenericResourceHandler[T, V]) Delete(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	if err := cs.K8sClient.Get(ctx, namespacedName, resource); err != nil {
+	if err := h.readerForGet(cs).Get(ctx, namespacedName, resource); err != nil {
 		if client.IgnoreNotFound(err) == nil {
 			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 			return
@@ -218,12 +217,20 @@ func (h *GenericResourceHandler[T, V]) Delete(c *gin.Context) {
 		}
 		err := kube.WaitForResourceDeletion(ctx, cs.K8sClient, resource, timeout)
 		if err != nil {
-			if forceDelete {
+			if forceDelete && ctx.Err() == nil {
 				klog.Infof("Force deleting resource %s/%s timed out, will attempt to remove finalizers", resource.GetNamespace(), resource.GetName())
 				patch := client.MergeFrom(resource.DeepCopyObject().(T))
 				resource.SetFinalizers([]string{})
-				if err := cs.K8sClient.Patch(context.Background(), resource, patch); err != nil {
-					klog.Errorf("Failed to remove finalizers: %v", err)
+				patchErr := cs.K8sClient.Patch(ctx, resource, patch)
+				if patchErr != nil && client.IgnoreNotFound(patchErr) != nil {
+					klog.Errorf("Failed to remove finalizers: %v", patchErr)
+				} else {
+					err = kube.WaitForResourceDeletion(ctx, cs.K8sClient, resource, 2*time.Second)
+					if err == nil {
+						success = true
+						c.JSON(http.StatusOK, gin.H{"message": "deleted successfully"})
+						return
+					}
 				}
 			}
 			errMsg = err.Error()

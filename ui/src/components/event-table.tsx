@@ -46,10 +46,7 @@ export function EventTable(props: EventTableProps) {
           const type = value as string
           return (
             <span
-              className={cn(
-                'font-mono text-sm font-medium',
-                getEventTypeClassName(type)
-              )}
+              className={cn('text-sm font-medium', getEventTypeClassName(type))}
             >
               {type || '-'}
             </span>
@@ -61,9 +58,7 @@ export function EventTable(props: EventTableProps) {
         header: t('common.fields.reason'),
         accessor: (event: Event) => event.reason || '',
         cell: (value: unknown) => (
-          <div className="font-mono text-sm font-medium">
-            {(value as string) || '-'}
-          </div>
+          <div className="text-sm font-medium">{(value as string) || '-'}</div>
         ),
         align: 'left',
       },
@@ -71,7 +66,7 @@ export function EventTable(props: EventTableProps) {
         header: t('common.fields.age'),
         accessor: (event: Event) => formatEventAge(event),
         cell: (value: unknown) => (
-          <span className="font-mono text-sm tabular-nums text-muted-foreground">
+          <span className="text-sm tabular-nums text-muted-foreground">
             {value as string}
           </span>
         ),
@@ -94,7 +89,7 @@ export function EventTable(props: EventTableProps) {
         accessor: (event: Event) => event.message || '',
         cell: (value: unknown) => {
           return (
-            <div className="max-w-2xl whitespace-pre-wrap break-words font-mono text-sm text-pretty">
+            <div className="max-w-2xl whitespace-pre-wrap break-words text-sm text-pretty">
               {(value as string) || '-'}
             </div>
           )

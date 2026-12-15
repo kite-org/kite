@@ -35,6 +35,14 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -60,7 +68,6 @@ import { PodTable } from '@/components/pod-table'
 import { ResourceYaml } from '@/components/resource-yaml'
 import { Terminal } from '@/components/terminal'
 import {
-  WorkloadInfoBlock,
   WorkloadInfoRow,
   WorkloadSummaryCard,
 } from '@/components/workload-overview-parts'
@@ -257,28 +264,34 @@ export function NodeDetail(props: { name: string }) {
           ),
         },
       ]}
+      menuActions={
+        <>
+          <DropdownMenuItem onSelect={() => setIsDrainPopoverOpen(true)}>
+            <IconDroplet />
+            {t('common.actions.drain')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setIsTaintPopoverOpen(true)}>
+            <IconLock />
+            {t('common.actions.taint')}
+          </DropdownMenuItem>
+        </>
+      }
       headerActions={
         <>
-          <Popover
+          <Dialog
             open={isDrainPopoverOpen}
             onOpenChange={setIsDrainPopoverOpen}
           >
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm">
-                <IconDroplet className="w-4 h-4" />
-                {t('common.actions.drain')}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80">
+            <DialogContent className="sm:max-w-md">
               <div className="space-y-4">
-                <div>
-                  <h4 className="font-medium">
+                <DialogHeader>
+                  <DialogTitle>
                     {t('detail.dialogs.drainNode.title')}
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
+                  </DialogTitle>
+                  <DialogDescription>
                     {t('detail.dialogs.drainNode.description')}
-                  </p>
-                </div>
+                  </DialogDescription>
+                </DialogHeader>
                 <div className="space-y-3">
                   <div className="flex items-center space-x-2">
                     <input
@@ -346,7 +359,7 @@ export function NodeDetail(props: { name: string }) {
                     />
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex justify-end gap-2">
                   <Button onClick={handleDrain} size="sm" variant="destructive">
                     {t('detail.dialogs.drainNode.drainButton')}
                   </Button>
@@ -359,8 +372,8 @@ export function NodeDetail(props: { name: string }) {
                   </Button>
                 </div>
               </div>
-            </PopoverContent>
-          </Popover>
+            </DialogContent>
+          </Dialog>
 
           {data?.spec?.unschedulable ? (
             <Button onClick={handleUncordon} variant="outline" size="sm">
@@ -409,26 +422,20 @@ export function NodeDetail(props: { name: string }) {
             </Popover>
           )}
 
-          <Popover
+          <Dialog
             open={isTaintPopoverOpen}
             onOpenChange={setIsTaintPopoverOpen}
           >
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm">
-                <IconLock className="w-4 h-4" />
-                {t('common.actions.taint')}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80">
+            <DialogContent className="sm:max-w-md">
               <div className="space-y-4">
-                <div>
-                  <h4 className="font-medium">
+                <DialogHeader>
+                  <DialogTitle>
                     {t('detail.dialogs.taintNode.title')}
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
+                  </DialogTitle>
+                  <DialogDescription>
                     {t('detail.dialogs.taintNode.description')}
-                  </p>
-                </div>
+                  </DialogDescription>
+                </DialogHeader>
                 <div className="space-y-3">
                   <div className="space-y-2">
                     <Label htmlFor="taintKey" className="text-sm">
@@ -481,7 +488,7 @@ export function NodeDetail(props: { name: string }) {
                     </Select>
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex justify-end gap-2">
                   <Button onClick={handleTaint} size="sm" variant="destructive">
                     {t('detail.dialogs.taintNode.addTaintButton')}
                   </Button>
@@ -494,8 +501,8 @@ export function NodeDetail(props: { name: string }) {
                   </Button>
                 </div>
               </div>
-            </PopoverContent>
-          </Popover>
+            </DialogContent>
+          </Dialog>
         </>
       }
     />
@@ -557,7 +564,7 @@ function NodeOverview({
 
   return (
     <div className="@container/node-overview space-y-3">
-      <div className="grid gap-3 md:grid-cols-2 @4xl/node-overview:grid-cols-6">
+      <div className="grid gap-3 md:grid-cols-2 @4xl/node-overview:grid-cols-4">
         <WorkloadSummaryCard
           label={t('common.fields.status')}
           value={
@@ -574,13 +581,15 @@ function NodeOverview({
               </span>
             </span>
           }
-          detail={
+          detail={[
+            `${t('common.fields.role')} ${role}`,
             node.spec?.unschedulable
               ? t('detail.fields.schedulingDisabled')
-              : undefined
-          }
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         />
-        <WorkloadSummaryCard label={t('common.fields.role')} value={role} />
         <WorkloadSummaryCard
           label={t('common.fields.internalIP')}
           value={internalIP}
@@ -592,30 +601,27 @@ function NodeOverview({
           detail={`${t('common.messages.assigned')} / ${t('common.fields.allocatable')}`}
         />
         <WorkloadSummaryCard
-          label={t('common.fields.cpu')}
+          label={`${t('common.fields.cpu')} / ${t('common.fields.memory')}`}
           value={
-            node.status?.allocatable?.cpu
-              ? formatCPU(node.status.allocatable.cpu)
-              : '-'
+            <span>
+              {node.status?.allocatable?.cpu
+                ? formatCPU(node.status.allocatable.cpu)
+                : '-'}{' '}
+              /{' '}
+              {node.status?.allocatable?.memory
+                ? formatMemory(node.status.allocatable.memory)
+                : '-'}
+            </span>
           }
-          detail={
+          detail={`${t('common.fields.capacity')} ${
             node.status?.capacity?.cpu
-              ? `${t('common.fields.capacity')} ${formatCPU(node.status.capacity.cpu)}`
-              : undefined
-          }
-        />
-        <WorkloadSummaryCard
-          label={t('common.fields.memory')}
-          value={
-            node.status?.allocatable?.memory
-              ? formatMemory(node.status.allocatable.memory)
+              ? formatCPU(node.status.capacity.cpu)
               : '-'
-          }
-          detail={
+          } / ${
             node.status?.capacity?.memory
-              ? `${t('common.fields.capacity')} ${formatMemory(node.status.capacity.memory)}`
-              : undefined
-          }
+              ? formatMemory(node.status.capacity.memory)
+              : '-'
+          }`}
         />
       </div>
 
@@ -629,15 +635,15 @@ function NodeOverview({
             </CardHeader>
             <CardContent className="px-3 pb-3 pt-1">
               <div className="space-y-3">
-                <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-                  <WorkloadInfoBlock label={t('common.fields.created')}>
+                <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+                  <WorkloadInfoRow label={t('common.fields.created')}>
                     {node.metadata?.creationTimestamp
                       ? formatDate(node.metadata.creationTimestamp)
                       : '-'}
-                  </WorkloadInfoBlock>
-                  <WorkloadInfoBlock label={t('common.fields.hostname')} mono>
+                  </WorkloadInfoRow>
+                  <WorkloadInfoRow label={t('common.fields.hostname')} mono>
                     {hostname}
-                  </WorkloadInfoBlock>
+                  </WorkloadInfoRow>
                 </div>
 
                 <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
@@ -692,7 +698,6 @@ function NodeOverview({
                     label={t('common.fields.uid')}
                     mono
                     truncate={false}
-                    compact
                   >
                     <span className="break-all">
                       {node.metadata?.uid || '-'}
@@ -766,7 +771,7 @@ function NodeOverview({
                           condition.health === 'False' && 'bg-destructive',
                           condition.health !== 'True' &&
                             condition.health !== 'False' &&
-                            'bg-yellow-500'
+                            'bg-amber-500'
                         )}
                       />
                       <span className="truncate font-medium">

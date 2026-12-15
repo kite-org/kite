@@ -153,6 +153,7 @@ export default defineConfig({
             { text: "Monitor", link: "/guide/monitoring" },
             { text: "Helm Management", link: "/guide/helm-management" },
             { text: "AI Assistant", link: "/guide/ai-assistant" },
+            { text: "MCP Server", link: "/guide/mcp-server" },
             { text: "Web Terminal", link: "/guide/web-terminal" },
             { text: "Kite Cluster Agent", link: "/guide/kite-cluster-agent" },
             { text: "Resource History", link: "/guide/resource-history" },
@@ -219,6 +220,7 @@ export default defineConfig({
             { text: "监控", link: "/zh/guide/monitoring" },
             { text: "Helm 管理", link: "/zh/guide/helm-management" },
             { text: "AI 助手", link: "/zh/guide/ai-assistant" },
+            { text: "MCP Server", link: "/zh/guide/mcp-server" },
             { text: "Web 终端", link: "/zh/guide/web-terminal" },
             {
               text: "Kite Cluster Agent",

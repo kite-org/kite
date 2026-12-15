@@ -4,7 +4,7 @@ import { authFile } from '../env'
 
 const baseURL =
   process.env.KITE_E2E_BASE_URL ||
-  `http://127.0.0.1:${process.env.KITE_E2E_PORT || '38080'}`
+  `http://127.0.0.1:${process.env.KITE_E2E_PORT || '18080'}`
 const ldapURL = process.env.KITE_E2E_LDAP_URL
 const oauthIssuer = process.env.KITE_E2E_OAUTH_ISSUER
 
@@ -48,6 +48,37 @@ async function openAnonymousPage(browser: Browser) {
   })
   const page = await context.newPage()
   return { context, page }
+}
+
+async function deleteUserByUsername(browser: Browser, username: string) {
+  const adminContext = await browser.newContext({
+    baseURL,
+    storageState: authFile,
+  })
+  try {
+    const listResponse = await adminContext.request.get(
+      `/api/v1/admin/users?size=100&search=${encodeURIComponent(username)}`
+    )
+    if (!listResponse.ok()) {
+      throw new Error(`Failed to list users: ${listResponse.status()}`)
+    }
+    const data = (await listResponse.json()) as {
+      users?: Array<{ id: number; username: string }>
+    }
+    const existing = data.users?.find((u) => u.username === username)
+    if (existing) {
+      const deleteResponse = await adminContext.request.delete(
+        `/api/v1/admin/users/${existing.id}`
+      )
+      if (!deleteResponse.ok()) {
+        throw new Error(
+          `Failed to delete user ${username}: ${deleteResponse.status()}`
+        )
+      }
+    }
+  } finally {
+    await adminContext.close()
+  }
 }
 
 async function openUserMenu(page: Page) {
@@ -378,6 +409,7 @@ test.describe('external auth', () => {
   })
 
   test('signs in through Dex OAuth', async ({ browser }) => {
+    await deleteUserByUsername(browser, oauthUser.username)
     const { context, page } = await openAnonymousPage(browser)
 
     try {
@@ -499,6 +531,7 @@ test.describe('external auth', () => {
   test('signs in through Dex OAuth when the user is in an allowed group', async ({
     browser,
   }) => {
+    await deleteUserByUsername(browser, oauthUser.username)
     const { context, page } = await openAnonymousPage(browser)
 
     try {
@@ -531,6 +564,7 @@ test.describe('external auth', () => {
   test('signs in through Dex OAuth with groupsClaim override', async ({
     browser,
   }) => {
+    await deleteUserByUsername(browser, oauthUser.username)
     const { context, page } = await openAnonymousPage(browser)
 
     try {

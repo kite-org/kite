@@ -363,6 +363,8 @@ export interface APIKeyCreateRequest {
 export interface GeneralSetting {
   aiManaged: boolean
   aiAgentEnabled: boolean
+  aiFloatingEnabled: boolean
+  aiAutoApproveEnabled: boolean
   aiProvider: 'openai' | 'anthropic'
   aiModel: string
   aiApiKey: string
@@ -386,6 +388,8 @@ export interface GeneralSetting {
 
 export interface GeneralSettingUpdateRequest {
   aiAgentEnabled?: boolean
+  aiFloatingEnabled?: boolean
+  aiAutoApproveEnabled?: boolean
   aiProvider?: 'openai' | 'anthropic'
   aiModel?: string
   aiApiKey?: string
@@ -519,4 +523,111 @@ export const deleteAPIKey = async (
   id: number
 ): Promise<{ message: string }> => {
   return await apiClient.delete<{ message: string }>(`/admin/apikeys/${id}`)
+}
+
+export type MCPTransport = 'streamable_http' | 'sse'
+export type MCPConfirmationPolicy = 'non_read_only' | 'always' | 'never'
+
+export interface MCPServer {
+  id: number
+  name: string
+  url: string
+  transport: MCPTransport
+  headerKeys: string[]
+  enabled: boolean
+  timeoutSeconds: number
+  confirmationPolicy: MCPConfirmationPolicy
+  disabledTools: string[]
+  description: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MCPToolSummary {
+  name: string
+  fullName: string
+  title?: string
+  description?: string
+  readOnly: boolean
+  destructive: boolean
+  disabled: boolean
+}
+
+export interface MCPServerUpsertRequest {
+  name?: string
+  url?: string
+  transport?: MCPTransport
+  headers?: Record<string, string>
+  clearHeaders?: boolean
+  enabled?: boolean
+  timeoutSeconds?: number
+  confirmationPolicy?: MCPConfirmationPolicy
+  disabledTools?: string[]
+  description?: string
+}
+
+export interface MCPServerTestRequest {
+  id?: number
+  name?: string
+  url: string
+  transport: MCPTransport
+  headers?: Record<string, string>
+  clearHeaders?: boolean
+  timeoutSeconds?: number
+  disabledTools?: string[]
+}
+
+export const fetchMCPServers = async (): Promise<MCPServer[]> => {
+  return fetchAPI<{ servers: MCPServer[] }>('/admin/mcp-servers/').then(
+    (response) => response.servers || []
+  )
+}
+
+export const useMCPServers = (options?: {
+  staleTime?: number
+  enabled?: boolean
+}) => {
+  return useQuery({
+    queryKey: ['mcp-servers'],
+    queryFn: fetchMCPServers,
+    enabled: options?.enabled ?? true,
+    staleTime: options?.staleTime || 30000,
+  })
+}
+
+export const createMCPServer = async (
+  data: MCPServerUpsertRequest
+): Promise<MCPServer> => {
+  return await apiClient.post<MCPServer>('/admin/mcp-servers/', data)
+}
+
+export const updateMCPServer = async (
+  id: number,
+  data: MCPServerUpsertRequest
+): Promise<MCPServer> => {
+  return await apiClient.put<MCPServer>(`/admin/mcp-servers/${id}`, data)
+}
+
+export const deleteMCPServer = async (
+  id: number
+): Promise<{ message: string }> => {
+  return await apiClient.delete<{ message: string }>(`/admin/mcp-servers/${id}`)
+}
+
+export const testMCPServerById = async (
+  id: number
+): Promise<{ tools: MCPToolSummary[] }> => {
+  return await apiClient.post<{ tools: MCPToolSummary[] }>(
+    `/admin/mcp-servers/${id}/test`,
+    {}
+  )
+}
+
+export const testMCPServerConfig = async (
+  data: MCPServerTestRequest
+): Promise<{ tools: MCPToolSummary[] }> => {
+  return await apiClient.post<{ tools: MCPToolSummary[] }>(
+    '/admin/mcp-servers/test',
+    data
+  )
 }

@@ -1,6 +1,6 @@
 ---
 title: Kite Desktop (Beta)
-description: Download Kite Desktop for macOS and Windows, connect your kubeconfig, and manage Kubernetes from your computer.
+description: Download Kite Desktop for macOS, Windows, and Linux, connect your kubeconfig, and manage Kubernetes from your computer.
 ---
 
 # Kite Desktop (Beta)
@@ -13,19 +13,21 @@ Kite Desktop brings the Kubernetes workspace to your computer. Browse resources,
 
 Download the latest desktop package for your platform:
 
-| Platform         | Requirements                           | Package                                                                                                    |
-| ---------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| macOS            | Apple Silicon (M1 or later), macOS 13+ | [kite-darwin-arm64.dmg](https://github.com/kite-org/kite/releases/latest/download/kite-darwin-arm64.dmg)   |
-| Windows          | x64                                    | [kite-windows-amd64.exe](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.exe) |
-| Windows portable | x64                                    | [kite-windows-amd64.zip](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.zip) |
+| Platform               | Requirements                           | Package                                                                                                    |
+| ---------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| macOS                  | Apple Silicon (M1 or later), macOS 13+ | [kite-darwin-arm64.dmg](https://github.com/kite-org/kite/releases/latest/download/kite-darwin-arm64.dmg)   |
+| Windows                | x64                                    | [kite-windows-amd64.exe](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.exe) |
+| Windows portable       | x64                                    | [kite-windows-amd64.zip](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.zip) |
+| Linux (Debian, Ubuntu) | x64                                    | [kite-linux-amd64.deb](https://github.com/kite-org/kite/releases/latest/download/kite-linux-amd64.deb)     |
+| Linux (other)          | x64                                    | [kite-linux-install.sh](https://github.com/kite-org/kite/releases/latest/download/kite-linux-install.sh)   |
 
 Desktop packages are published alongside Kite releases. If these files are not yet listed, the desktop packages have not been published for that release. The other command-line archives are not desktop installers.
 
-Intel Mac and Linux desktop packages are not currently provided. You can still [self-host Kite](./installation) and use it in a browser.
+Intel Mac desktop packages are not currently provided. You can still [self-host Kite](./installation) and use it in a browser.
 
 ## Install and connect
 
-1. **macOS:** open the DMG and drag Kite into Applications. **Windows:** run the installer, or extract the portable ZIP and open `Kite.exe`, keeping the included DLL alongside it.
+1. **macOS:** open the DMG and drag Kite into Applications. **Windows:** run the installer, or extract the portable ZIP and open `Kite.exe`, keeping the included DLL alongside it. **Linux:** install the DEB with `sudo apt install ./kite-linux-amd64.deb`, or run `sh kite-linux-install.sh` to install Kite for your user in `~/.local` without root. On Arch Linux, the community-maintained [`kite-desktop-bin`](https://aur.archlinux.org/packages/kite-desktop-bin) AUR package is also available.
 2. Open Kite. It reads your default `~/.kube/config`, or the files in `KUBECONFIG` when that environment variable is available to the app.
 3. To connect another configuration, choose or drop a kubeconfig file in the import dialog. Select a cluster to start working.
 

@@ -275,6 +275,7 @@ export function ResourceHistoryTable<T extends ResourceType>({
               showPageInfo: true,
               currentPage,
               onPageChange: setCurrentPage,
+              totalItems: historyResponse?.pagination?.total,
             }}
           />
         </CardContent>

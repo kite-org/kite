@@ -1,6 +1,6 @@
 ---
 title: Kite 桌面版（Beta）
-description: 下载适用于 macOS 和 Windows 的 Kite 桌面版，连接本地 kubeconfig，在电脑上管理 Kubernetes。
+description: 下载适用于 macOS、Windows 和 Linux 的 Kite 桌面版，连接本地 kubeconfig，在电脑上管理 Kubernetes。
 ---
 
 # Kite 桌面版（Beta）
@@ -13,19 +13,21 @@ Kite 桌面版将 Kubernetes 工作空间带到你的电脑上。无需部署 Ki
 
 直接下载适合你电脑的最新桌面安装包：
 
-| 平台           | 系统要求                                  | 安装包                                                                                                     |
-| -------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| macOS          | Apple Silicon（M1 及更新芯片），macOS 13+ | [kite-darwin-arm64.dmg](https://github.com/kite-org/kite/releases/latest/download/kite-darwin-arm64.dmg)   |
-| Windows        | x64                                       | [kite-windows-amd64.exe](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.exe) |
-| Windows 便携版 | x64                                       | [kite-windows-amd64.zip](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.zip) |
+| 平台                    | 系统要求                                  | 安装包                                                                                                     |
+| ----------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| macOS                   | Apple Silicon（M1 及更新芯片），macOS 13+ | [kite-darwin-arm64.dmg](https://github.com/kite-org/kite/releases/latest/download/kite-darwin-arm64.dmg)   |
+| Windows                 | x64                                       | [kite-windows-amd64.exe](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.exe) |
+| Windows 便携版          | x64                                       | [kite-windows-amd64.zip](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.zip) |
+| Linux（Debian、Ubuntu） | x64                                       | [kite-linux-amd64.deb](https://github.com/kite-org/kite/releases/latest/download/kite-linux-amd64.deb)     |
+| Linux（其他发行版）     | x64                                       | [kite-linux-install.sh](https://github.com/kite-org/kite/releases/latest/download/kite-linux-install.sh)   |
 
 桌面安装包随 Kite Release 发布。如果列表中尚未出现这些文件，说明该版本的桌面安装包还未发布。其他命令行程序压缩包不是桌面安装包。
 
-目前未提供 Intel Mac 和 Linux 的桌面安装包，你仍可[自行部署 Kite](./installation)，通过浏览器使用。
+目前未提供 Intel Mac 的桌面安装包，你仍可[自行部署 Kite](./installation)，通过浏览器使用。
 
 ## 安装与连接
 
-1. **macOS：**打开 DMG，将 Kite 拖入「应用程序」。**Windows：**运行安装程序；或解压便携 ZIP 后打开 `Kite.exe`，并将附带的 DLL 保留在同一目录。
+1. **macOS：**打开 DMG，将 Kite 拖入「应用程序」。**Windows：**运行安装程序；或解压便携 ZIP 后打开 `Kite.exe`，并将附带的 DLL 保留在同一目录。**Linux：**使用 `sudo apt install ./kite-linux-amd64.deb` 安装 DEB；或运行 `sh kite-linux-install.sh`，无需 root 即可为当前用户安装到 `~/.local`。Arch Linux 用户也可以使用社区维护的 AUR 软件包 [`kite-desktop-bin`](https://aur.archlinux.org/packages/kite-desktop-bin)。
 2. 打开 Kite。应用会读取默认的 `~/.kube/config`；如果应用能获取到 `KUBECONFIG` 环境变量，则读取其中指定的文件。
 3. 如需连接其他配置，可在导入对话框中选择或拖入 kubeconfig 文件，然后选择集群开始使用。
 

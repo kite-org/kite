@@ -46,7 +46,9 @@ export function Overview() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">{t('overview.title')}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t('overview.title')}
+        </h1>
       </div>
 
       <ClusterStatsCards stats={overview} isLoading={isLoading} />
@@ -71,6 +73,7 @@ export function Overview() {
             memory={resourceUsage?.memory || []}
             isLoading={isLoadingResourceUsage}
             error={errorResourceUsage}
+            syncId="overview-usage"
           />
 
           <NetworkUsageChart
@@ -78,6 +81,7 @@ export function Overview() {
             networkOut={resourceUsage?.networkOut || []}
             isLoading={isLoadingResourceUsage}
             error={errorResourceUsage}
+            syncId="overview-usage"
           />
         </div>
       )}

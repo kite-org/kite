@@ -26,6 +26,7 @@ import { formatDate, getAge, translateError } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { ContainerInfoCard } from '@/components/container-info-card'
 import { CronJobJobLink, CronJobOverview } from '@/components/cronjob-overview'
 import { EventTable } from '@/components/event-table'
@@ -454,20 +455,16 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
             <IconPlayerPlayFilled className="w-4 h-4" />
             Run Now
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleToggleSuspend}
-            disabled={isTogglingSuspend}
-          >
-            {cronjob?.spec?.suspend ? (
-              <IconPlayerPlay className="w-4 h-4" />
-            ) : (
-              <IconPlayerPause className="w-4 h-4" />
-            )}
-            {cronjob?.spec?.suspend ? 'Resume' : 'Suspend'}
-          </Button>
         </>
+      }
+      menuActions={
+        <DropdownMenuItem
+          onSelect={handleToggleSuspend}
+          disabled={isTogglingSuspend}
+        >
+          {cronjob?.spec?.suspend ? <IconPlayerPlay /> : <IconPlayerPause />}
+          {cronjob?.spec?.suspend ? 'Resume' : 'Suspend'}
+        </DropdownMenuItem>
       }
     />
   )
