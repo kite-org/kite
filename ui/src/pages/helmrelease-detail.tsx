@@ -632,10 +632,13 @@ function HelmReleaseHistoryTable({
   const selectedRevisions = pickedRevisions.filter((r) => itemByRevision.has(r))
   // Toggle a revision in the compare selection, capped at 2 — picking a third drops the oldest.
   const toggleRevision = (revision: number) => {
-    setPickedRevisions((prev) =>
-      prev.includes(revision)
-        ? prev.filter((r) => r !== revision)
-        : [...prev, revision].slice(-2)
+    // A comparison hidden because its revision was dropped is still marked open;
+    // close it so completing a new pair doesn't reopen the dialog.
+    setCompareOpen(false)
+    setPickedRevisions(
+      selectedRevisions.includes(revision)
+        ? selectedRevisions.filter((r) => r !== revision)
+        : [...selectedRevisions, revision].slice(-2)
     )
   }
 
@@ -1302,6 +1305,10 @@ function UpgradeHelmReleaseDialog({
         edited = yaml.load(valuesYaml) ?? {}
       } catch {
         // Retried once the YAML parses again: valuesYaml is a dependency.
+        return
+      }
+      if (!isRecord(edited)) {
+        // Submit rejects a list or scalar; keep the draft so it can be fixed.
         return
       }
       const cleared = isDeepEqual(edited, {})
