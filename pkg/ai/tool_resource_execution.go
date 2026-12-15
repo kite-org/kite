@@ -687,7 +687,7 @@ func executeGetPodLogs(ctx context.Context, cs *cluster.ClientSet, args map[stri
 		// State the clamp explicitly. The schema's maximum is advisory and
 		// providers do not reliably enforce it, so without this the model can
 		// conclude an error is absent from a window it never actually received.
-		notice += fmt.Sprintf("\n[tail_lines was clamped to %d, the maximum this tool serves.]", tailLines)
+		notice += fmt.Sprintf("\n[tail_lines was clamped to %d; this tool serves 1 to %d lines.]", tailLines, maxPodLogTailLines)
 	}
 	return fmt.Sprintf("Logs for pod %s/%s:\n\n```\n%s\n```%s", namespace, name, logBytes, notice), false
 }
