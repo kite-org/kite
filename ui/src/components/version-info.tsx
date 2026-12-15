@@ -14,16 +14,29 @@ export function VersionInfo() {
     window.open(commitUrl, '_blank')
   }
 
+  const version = `v${versionInfo.version.replace(/^v/, '')}`
+  const shortCommit = versionInfo.commitId.slice(0, 7)
+  // Dev builds already embed the commit in the version string.
+  const versionHasCommit = !!shortCommit && version.includes(shortCommit)
+  const commitButton = (
+    <button
+      onClick={handleCommitClick}
+      className="hover:text-primary/80 hover:underline transition-colors cursor-pointer"
+      title={`View commit ${versionInfo.commitId} on GitHub`}
+    >
+      {versionHasCommit ? version : shortCommit}
+    </button>
+  )
+
   return (
-    <div className="text-[10px] text-muted-foreground/60 font-mono leading-none">
-      v{versionInfo.version.replace(/^v/, '')} •{' '}
-      <button
-        onClick={handleCommitClick}
-        className="hover:text-primary/80 hover:underline transition-colors cursor-pointer"
-        title={`View commit ${versionInfo.commitId} on GitHub`}
-      >
-        {versionInfo.commitId.slice(0, 7)}
-      </button>
+    <div className="truncate text-[11px] text-muted-foreground/60 font-mono leading-none">
+      {versionHasCommit ? (
+        commitButton
+      ) : (
+        <>
+          {version} • {commitButton}
+        </>
+      )}
     </div>
   )
 }

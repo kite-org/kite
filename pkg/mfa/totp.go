@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/subtle"
 	"encoding/base32"
 	"encoding/base64"
 	"encoding/binary"
@@ -63,7 +64,7 @@ func Verify(secret string, code string) bool {
 
 	counter := time.Now().Unix() / step
 	for offset := int64(-1); offset <= 1; offset++ {
-		if generateCode(secret, uint64(counter+offset)) == code {
+		if subtle.ConstantTimeCompare([]byte(generateCode(secret, uint64(counter+offset))), []byte(code)) == 1 {
 			return true
 		}
 	}

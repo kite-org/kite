@@ -15,24 +15,82 @@ import { ResourceYaml } from '@/components/resource-yaml'
 
 import { ResourceDetailShell } from './resource-detail-shell'
 
-function getSecretYamlValue(secret: Secret, showDecodedYaml: boolean) {
-  const showSecret = { ...secret } as Secret
-  if (showDecodedYaml) {
-    if (showSecret.data) {
-      const decodedData: Record<string, string> = {}
-      Object.entries(showSecret.data).forEach(([key, value]) => {
-        decodedData[key] = atob(value)
-      })
-      showSecret.stringData = decodedData
-      showSecret.data = undefined
-    }
-  } else if (showSecret.stringData) {
-    const data: Record<string, string> = {}
-    Object.entries(showSecret.stringData).forEach(([key, value]) => {
-      data[key] = btoa(value)
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true })
+const utf8Encoder = new TextEncoder()
+
+function decodeBase64Utf8(base64: string): string | null {
+  try {
+    const binary = atob(base64)
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+    return utf8Decoder.decode(bytes)
+  } catch {
+    return null
+  }
+}
+
+function encodeBase64Utf8(value: string): string {
+  const bytes = utf8Encoder.encode(value)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary)
+}
+
+function normalizeSecretToBase64Data(secret: Secret): Secret {
+  const normalized: Secret = { ...secret }
+  const data: Record<string, string> = { ...(normalized.data || {}) }
+  if (normalized.stringData) {
+    Object.entries(normalized.stringData).forEach(([key, value]) => {
+      data[key] = encodeBase64Utf8(value == null ? '' : String(value))
     })
-    showSecret.data = data
-    showSecret.stringData = undefined
+  }
+  if (
+    Object.keys(data).length > 0 ||
+    normalized.data !== undefined ||
+    normalized.stringData !== undefined
+  ) {
+    normalized.data = data
+  } else {
+    delete normalized.data
+  }
+  delete normalized.stringData
+  return normalized
+}
+
+function getSecretYamlValue(secret: Secret, showDecodedYaml: boolean) {
+  if (!showDecodedYaml) {
+    return normalizeSecretToBase64Data(secret)
+  }
+
+  const showSecret: Secret = { ...secret }
+  if (showSecret.data) {
+    const decodedData: Record<string, string> = {}
+    const binaryData: Record<string, string> = {}
+    Object.entries(showSecret.data).forEach(([key, value]) => {
+      const decoded = decodeBase64Utf8(value)
+      if (decoded !== null) {
+        decodedData[key] = decoded
+      } else {
+        binaryData[key] = value
+      }
+    })
+    if (showSecret.stringData) {
+      Object.entries(showSecret.stringData).forEach(([key, value]) => {
+        decodedData[key] = value
+        delete binaryData[key]
+      })
+    }
+    if (Object.keys(decodedData).length > 0) {
+      showSecret.stringData = decodedData
+    } else {
+      delete showSecret.stringData
+    }
+    if (Object.keys(binaryData).length > 0) {
+      showSecret.data = binaryData
+    } else {
+      delete showSecret.data
+    }
   }
 
   return showSecret
@@ -57,7 +115,18 @@ export function SecretDetail(props: { namespace: string; name: string }) {
     : 0
 
   const handleSaveYaml = async (content: Secret, original: Secret) => {
-    await updateResourceFromYaml('secrets', name, namespace, original, content)
+    const normalizedOriginal = normalizeSecretToBase64Data(original)
+    const normalizedContent = normalizeSecretToBase64Data(content)
+    if (normalizedOriginal.data && !normalizedContent.data) {
+      normalizedContent.data = {}
+    }
+    await updateResourceFromYaml(
+      'secrets',
+      name,
+      namespace,
+      normalizedOriginal,
+      normalizedContent
+    )
     toast.success('YAML saved successfully')
     await refetch()
   }

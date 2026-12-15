@@ -432,9 +432,10 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 					"type":        "string",
 					"description": "Optional YAML string of only the Helm values to change; omitted keys keep their previous values. Set a key to null to remove a previously set value and fall back to the chart default.",
 				},
-				"reuse_values": map[string]any{
-					"type":        "boolean",
-					"description": "Reuse the last release's values and merge overrides. Defaults to merging values over the last release's user-supplied values on the new chart's defaults. Set false only to replace all previous values.",
+				"values_strategy": map[string]any{
+					"type":        "string",
+					"enum":        []string{"reset_then_reuse", "reset", "reuse"},
+					"description": "How to combine values during upgrade. 'reset_then_reuse' (default): apply the target chart's defaults, keep the last release's user-supplied values, and merge overrides from values (--reset-then-reuse-values). 'reset': apply the target chart's defaults and discard all previous user-supplied values (--reset-values). 'reuse': reuse the last release's coalesced values instead of the new chart's defaults and merge overrides from values (--reuse-values).",
 				},
 				"description": map[string]any{
 					"type":        "string",
@@ -497,26 +498,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 
 	// Only add Prometheus tool if Prometheus client is available
 	if cs != nil && cs.PromClient != nil {
-		tools = append(tools, agentToolDefinition{
-			Name:        "query_prometheus",
-			Description: "Execute a PromQL query against Prometheus to retrieve metrics data. Use this to get monitoring information like CPU usage, memory usage, network traffic, custom application metrics, etc. Returns time series data or instant values. Note: Requires cluster-wide read access as metrics can span multiple namespaces.",
-			Properties: map[string]any{
-				"query": map[string]any{
-					"type":        "string",
-					"description": "The PromQL query expression. Examples: 'up', 'rate(container_cpu_usage_seconds_total[5m])', 'node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100'",
-				},
-				"query_type": map[string]any{
-					"type":        "string",
-					"description": "Type of query: 'instant' for current values or 'range' for time series data over a period. Defaults to 'instant'.",
-					"enum":        []string{"instant", "range"},
-				},
-				"duration": map[string]any{
-					"type":        "string",
-					"description": "Positive Prometheus duration for range queries, such as '30m', '6h', '24h', or '7d'. Defaults to '1h'.",
-				},
-			},
-			Required: []string{"query"},
-		})
+		tools = append(tools, queryPrometheusToolDefinition())
 	}
 
 	if readOnly {
@@ -531,6 +513,29 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 	}
 
 	return tools
+}
+
+func queryPrometheusToolDefinition() agentToolDefinition {
+	return agentToolDefinition{
+		Name:        "query_prometheus",
+		Description: "Execute a PromQL query against Prometheus to retrieve metrics data. Use this to get monitoring information like CPU usage, memory usage, network traffic, custom application metrics, etc. Returns time series data or instant values. Note: Requires cluster-wide read access as metrics can span multiple namespaces.",
+		Properties: map[string]any{
+			"query": map[string]any{
+				"type":        "string",
+				"description": "The PromQL query expression. Examples: 'up', 'rate(container_cpu_usage_seconds_total[5m])', 'node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100'",
+			},
+			"query_type": map[string]any{
+				"type":        "string",
+				"description": "Type of query: 'instant' for current values or 'range' for time series data over a period. Defaults to 'instant'.",
+				"enum":        []string{"instant", "range"},
+			},
+			"duration": map[string]any{
+				"type":        "string",
+				"description": "Positive Prometheus duration for range queries, such as '30m', '6h', '24h', or '7d'. Defaults to '1h'.",
+			},
+		},
+		Required: []string{"query"},
+	}
 }
 
 func interactionOptionsSchema(description string) map[string]any {

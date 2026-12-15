@@ -12,13 +12,14 @@ import (
 )
 
 type RuntimeConfig struct {
-	Enabled   bool
-	Provider  string
-	Model     string
-	APIKey    string
-	BaseURL   string
-	MaxTokens int
-	Effort    string
+	Enabled          bool
+	AllowAutoApprove bool
+	Provider         string
+	Model            string
+	APIKey           string
+	BaseURL          string
+	MaxTokens        int
+	Effort           string
 }
 
 func normalizeProvider(provider string) string {
@@ -49,13 +50,14 @@ func LoadRuntimeConfig() (*RuntimeConfig, error) {
 	}
 
 	cfg := &RuntimeConfig{
-		Enabled:   setting.AIAgentEnabled,
-		Provider:  normalizeProvider(setting.AIProvider),
-		Model:     strings.TrimSpace(setting.AIModel),
-		APIKey:    strings.TrimSpace(string(setting.AIAPIKey)),
-		BaseURL:   strings.TrimSpace(setting.AIBaseURL),
-		MaxTokens: setting.AIMaxTokens,
-		Effort:    model.NormalizeGeneralAIEffort(setting.AIEffort),
+		Enabled:          setting.AIAgentEnabled,
+		AllowAutoApprove: setting.AIAutoApproveEnabled,
+		Provider:         normalizeProvider(setting.AIProvider),
+		Model:            strings.TrimSpace(setting.AIModel),
+		APIKey:           strings.TrimSpace(string(setting.AIAPIKey)),
+		BaseURL:          strings.TrimSpace(setting.AIBaseURL),
+		MaxTokens:        setting.AIMaxTokens,
+		Effort:           model.NormalizeGeneralAIEffort(setting.AIEffort),
 	}
 	if cfg.Model == "" {
 		cfg.Model = defaultModelForProvider(cfg.Provider)

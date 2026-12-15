@@ -189,6 +189,9 @@ func toAnthropicMessages(messages []AgentMessage) []anthropic.BetaMessageParam {
 		if len(blocks) == 0 {
 			continue
 		}
+		if len(params) == 0 && message.Role != messageRoleUser {
+			continue
+		}
 		// Anthropic requires strictly alternating user/assistant roles, and a
 		// tool-result turn counts as a user turn, so consecutive same-role
 		// messages have to coalesce into one instead of being sent as two.

@@ -1,6 +1,7 @@
 package apikeys
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/rbac"
+	"gorm.io/gorm"
 )
 
 type CreateAPIKeyRequest struct {
@@ -39,6 +41,7 @@ func CreateAPIKey(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to create API key: %v", err)})
 		return
 	}
+	apiKey.APIKey = model.SecretString(apiKey.GetAPIKey())
 	c.JSON(http.StatusCreated, gin.H{"apiKey": apiKey})
 }
 
@@ -50,7 +53,11 @@ func DeleteAPIKey(c *gin.Context) {
 		return
 	}
 
-	if err := model.DeleteUserByID(uint(id)); err != nil {
+	if err := model.DeleteAPIKeyUserByID(uint(id)); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "API key not found"})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to delete API key"})
 		return
 	}

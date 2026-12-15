@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PORT="${KITE_E2E_PORT:-38080}"
+PORT="${KITE_E2E_PORT:-18080}"
 if [ -n "${KITE_E2E_DB_PATH:-}" ]; then
   DB_PATH="${KITE_E2E_DB_PATH}"
 else

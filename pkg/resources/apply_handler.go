@@ -84,19 +84,12 @@ func (h *ResourceApplyHandler) ApplyResource(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		authorizationNamespace := obj.GetNamespace()
-		if mapping.Scope.Name() == meta.RESTScopeNameRoot {
-			authorizationNamespace = common.AllNamespaces
-			obj.SetNamespace("")
-		} else if req.Namespace != "" {
-			authorizationNamespace = req.Namespace
-			obj.SetNamespace(req.Namespace)
-		}
+		authorizationNamespace := resolveApplyNamespace(obj, mapping.Scope.Name(), req.Namespace)
 		resource := common.HistoryResourceType(mapping.Resource.Resource, mapping.Resource.Group)
-		canCreate := rbac.CanAccess(user, resource, string(common.VerbCreate), cs.Name, authorizationNamespace)
+		canCreate := canAccessApplyResource(user, resource, string(common.VerbCreate), cs.Name, authorizationNamespace)
 		canUpdate := false
 		if !canCreate {
-			canUpdate = rbac.CanAccess(user, resource, string(common.VerbUpdate), cs.Name, authorizationNamespace)
+			canUpdate = canAccessApplyResource(user, resource, string(common.VerbUpdate), cs.Name, authorizationNamespace)
 		}
 		if !canCreate && !canUpdate {
 			c.JSON(http.StatusForbidden, gin.H{
@@ -131,7 +124,7 @@ func (h *ResourceApplyHandler) ApplyResource(c *gin.Context) {
 		case err == nil:
 			operation = "update"
 			if !canUpdate {
-				canUpdate = rbac.CanAccess(user, resource, string(common.VerbUpdate), cs.Name, authorizationNamespace)
+				canUpdate = canAccessApplyResource(user, resource, string(common.VerbUpdate), cs.Name, authorizationNamespace)
 			}
 			if !canUpdate {
 				c.JSON(http.StatusForbidden, gin.H{
@@ -209,4 +202,26 @@ func (h *ResourceApplyHandler) ApplyResource(c *gin.Context) {
 		"count":     len(appliedResources),
 		"resources": appliedResources,
 	})
+}
+
+func resolveApplyNamespace(obj *unstructured.Unstructured, scopeName meta.RESTScopeName, reqNamespace string) string {
+	if scopeName == meta.RESTScopeNameRoot {
+		obj.SetNamespace("")
+		return common.AllNamespaces
+	}
+	if reqNamespace != "" && reqNamespace != common.AllNamespaces {
+		obj.SetNamespace(reqNamespace)
+		return reqNamespace
+	}
+	return obj.GetNamespace()
+}
+
+func canAccessApplyResource(user model.User, resource, verb, clusterName, namespace string) bool {
+	if rbac.CanAccess(user, resource, verb, clusterName, namespace) {
+		return true
+	}
+	if resource == "customresourcedefinitions" {
+		return rbac.CanAccess(user, string(common.CRDs), verb, clusterName, namespace)
+	}
+	return false
 }

@@ -47,11 +47,9 @@ func NewTerminalSession(client *K8sClient, conn *wsutil.Conn, namespace, podName
 }
 
 func (session *TerminalSession) Start(ctx context.Context, subResource, userKey string) error {
+	ctx, session.cancel = context.WithCancel(ctx)
+	defer session.cancel()
 	attach := subResource == "attach"
-	if attach {
-		ctx, session.cancel = context.WithCancel(ctx)
-		defer session.cancel()
-	}
 	req := session.k8sClient.ClientSet.CoreV1().RESTClient().Post().
 		Resource(string(common.Pods)).
 		Name(session.podName).

@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/src/assets/icon.svg" />
     <title>Kite</title>
+    <script>
+      // Apply the saved display scale before first paint; keep in sync with display-scale-provider.tsx.
+      try {
+        var scale = Number(localStorage.getItem('kite-display-scale'))
+        if (scale) {
+          scale = Math.min(115, Math.max(85, Math.round(scale / 5) * 5))
+          document.documentElement.style.setProperty(
+            '--app-display-scale',
+            scale + '%'
+          )
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

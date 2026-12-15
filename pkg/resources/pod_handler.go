@@ -24,6 +24,7 @@ import (
 	"github.com/zxh326/kite/pkg/rbac"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
 	"k8s.io/apimachinery/pkg/watch"
@@ -202,31 +203,43 @@ func (h *PodHandler) List(c *gin.Context) {
 	}
 
 	for i := range objlist.Items {
-		item := &PodWithMetrics{
-			Pod: &objlist.Items[i],
-		}
-		item.Metrics = GetPodMetrics(metricsMap, &objlist.Items[i])
+		pod := &objlist.Items[i]
+		metrics := GetPodMetrics(metricsMap, pod)
 		if reduce {
-			// remove unnecessary fields to reduce response size
-			item.ObjectMeta = metav1.ObjectMeta{
-				Name:              item.Name,
-				Namespace:         item.Namespace,
-				CreationTimestamp: item.CreationTimestamp,
-				DeletionTimestamp: item.DeletionTimestamp,
-			}
-			item.Spec = corev1.PodSpec{
-				NodeName: objlist.Items[i].Spec.NodeName,
-				InitContainers: lo.Map(objlist.Items[i].Spec.InitContainers, func(c corev1.Container, _ int) corev1.Container {
-					return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
-				}),
-				Containers: lo.Map(objlist.Items[i].Spec.Containers, func(c corev1.Container, _ int) corev1.Container {
-					return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
-				}),
-			}
+			pod = reducePod(pod)
 		}
-		result.Items[i] = item
+		result.Items[i] = &PodWithMetrics{
+			Pod:     pod,
+			Metrics: metrics,
+		}
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+func reducePod(pod *corev1.Pod) *corev1.Pod {
+	if pod == nil {
+		return nil
+	}
+	return &corev1.Pod{
+		TypeMeta: pod.TypeMeta,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              pod.Name,
+			Namespace:         pod.Namespace,
+			CreationTimestamp: pod.CreationTimestamp,
+			DeletionTimestamp: pod.DeletionTimestamp,
+			GenerateName:      pod.GenerateName,
+		},
+		Spec: corev1.PodSpec{
+			NodeName: pod.Spec.NodeName,
+			InitContainers: lo.Map(pod.Spec.InitContainers, func(c corev1.Container, _ int) corev1.Container {
+				return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
+			}),
+			Containers: lo.Map(pod.Spec.Containers, func(c corev1.Container, _ int) corev1.Container {
+				return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
+			}),
+		},
+		Status: pod.Status,
+	}
 }
 
 func (h *PodHandler) Resize(c *gin.Context) {
@@ -300,6 +313,9 @@ func isPodResizeSupported(version string) bool {
 func parseKubeSemver(version string) (semver.Version, error) {
 	trimmed := strings.TrimSpace(version)
 	trimmed = strings.TrimPrefix(trimmed, "v")
+	if idx := strings.IndexAny(trimmed, "-+"); idx >= 0 {
+		trimmed = trimmed[:idx]
+	}
 	if trimmed == "" {
 		return semver.Version{}, errors.New("empty version")
 	}
@@ -433,6 +449,13 @@ type FileInfo struct {
 	GID     string `json:"gid,omitempty"`
 }
 
+func sanitizeContainerPath(p string) string {
+	if strings.HasPrefix(p, "-") {
+		return "./" + p
+	}
+	return p
+}
+
 func (h *PodHandler) ListFiles(c *gin.Context) {
 	namespace := c.Param("namespace")
 	podName := c.Param("name")
@@ -441,10 +464,14 @@ func (h *PodHandler) ListFiles(c *gin.Context) {
 	if path == "" {
 		path = "/"
 	}
+	cleanPath := sanitizeContainerPath(path)
 	cs := c.MustGet("cluster").(*cluster.ClientSet)
 	user := c.MustGet("user").(model.User)
-	cmd := []string{"ls", "-lah", "--full-time", path}
+	cmd := []string{"ls", "-lah", "--full-time", cleanPath}
 	stdout, stderr, err := cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), cmd)
+	if err != nil && (strings.Contains(stderr, "full-time") || strings.Contains(stderr, "unrecognized option") || strings.Contains(stderr, "illegal option")) {
+		stdout, stderr, err = cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), []string{"ls", "-lah", cleanPath})
+	}
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") || strings.Contains(stderr, "not found") {
 			c.JSON(http.StatusBadRequest, gin.H{
@@ -480,10 +507,24 @@ func parseLsOutput(output string) []FileInfo {
 		uid := parts[2]
 		gid := parts[3]
 		size := parts[4]
+		dateStart := 5
+		nameStart := 8
+		if (strings.HasPrefix(mode, "c") || strings.HasPrefix(mode, "b")) && strings.HasSuffix(size, ",") && len(parts) >= 10 {
+			size = parts[4] + " " + parts[5]
+			dateStart = 6
+			nameStart = 9
+		}
 
-		rawDate := strings.Join(parts[5:7], " ")
-		modTime := rawDate
-		name := strings.Join(parts[8:], " ")
+		modTime := strings.Join(parts[dateStart:dateStart+2], " ")
+		if third := parts[dateStart+2]; !strings.HasPrefix(third, "+") && !strings.HasPrefix(third, "-") {
+			modTime = strings.Join(parts[dateStart:dateStart+3], " ")
+		}
+		name := strings.Join(parts[nameStart:], " ")
+		if strings.HasPrefix(mode, "l") {
+			if idx := strings.Index(name, " -> "); idx >= 0 {
+				name = name[:idx]
+			}
+		}
 		// Skip . and ..
 		if name == "." || name == ".." {
 			continue
@@ -522,18 +563,18 @@ func (h *PodHandler) PreviewFile(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "path is required"})
 		return
 	}
-	if strings.Contains(path, "->") {
-		path = strings.TrimSpace(strings.SplitN(path, "->", 2)[0])
-	}
 
-	cmd := []string{"cat", path}
+	cleanPath := sanitizeContainerPath(path)
+	cmd := []string{"cat", cleanPath}
 
 	contentType := mime.TypeByExtension(filepath.Ext(path))
 	if contentType == "" {
 		contentType = "text/plain; charset=utf-8"
 	}
 	c.Header("Content-Type", contentType)
-	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=\"%s\"", filepath.Base(path)))
+	c.Header("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": filepath.Base(path)}))
+	c.Header("Content-Security-Policy", "sandbox")
+	c.Header("X-Content-Type-Options", "nosniff")
 
 	err := cs.K8sClient.ExecCommand(c.Request.Context(), kube.ExecOptions{
 		Namespace:     namespace,
@@ -548,6 +589,12 @@ func (h *PodHandler) PreviewFile(c *gin.Context) {
 
 	if err != nil {
 		klog.Errorf("Failed to preview file: %v", err)
+		if !c.Writer.Written() {
+			c.Writer.Header().Del("Content-Type")
+			c.Writer.Header().Del("Content-Disposition")
+			c.Writer.Header().Del("Content-Security-Policy")
+			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to preview file: %v", err)})
+		}
 	}
 }
 
@@ -564,21 +611,20 @@ func (h *PodHandler) DownloadFile(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "path is required"})
 		return
 	}
-	if strings.Contains(path, "->") {
-		path = strings.TrimSpace(strings.SplitN(path, "->", 2)[0])
-	}
-	_, _, err := cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), []string{"test", "-d", path})
+	cleanPath := sanitizeContainerPath(path)
+	_, _, err := cs.K8sClient.ExecCommandBuffered(c.Request.Context(), namespace, podName, container, user.Key(), []string{"test", "-d", cleanPath})
 	isDir := err == nil
 
 	var cmd []string
+	c.Header("X-Content-Type-Options", "nosniff")
 	if isDir {
-		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s.tar\"", filepath.Base(path)))
+		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(path) + ".tar"}))
 		c.Header("Content-Type", "application/x-tar")
-		cmd = []string{"tar", "cf", "-", path}
+		cmd = []string{"tar", "cf", "-", cleanPath}
 	} else {
-		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filepath.Base(path)))
+		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(path)}))
 		c.Header("Content-Type", "application/octet-stream")
-		cmd = []string{"cat", path}
+		cmd = []string{"cat", cleanPath}
 	}
 
 	err = cs.K8sClient.ExecCommand(c.Request.Context(), kube.ExecOptions{
@@ -594,6 +640,11 @@ func (h *PodHandler) DownloadFile(c *gin.Context) {
 
 	if err != nil {
 		klog.Errorf("Failed to download file: %v", err)
+		if !c.Writer.Written() {
+			c.Writer.Header().Del("Content-Type")
+			c.Writer.Header().Del("Content-Disposition")
+			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to download file: %v", err)})
+		}
 	}
 }
 
@@ -626,7 +677,7 @@ func (h *PodHandler) UploadFile(c *gin.Context) {
 		return
 	}
 
-	destPath := filepath.Join(path, header.Filename)
+	destPath := sanitizeContainerPath(filepath.Join(path, filename))
 	cmd := []string{"tee", destPath}
 
 	err = cs.K8sClient.ExecCommand(c.Request.Context(), kube.ExecOptions{
@@ -695,8 +746,15 @@ func (h *PodHandler) Watch(c *gin.Context) {
 	// namespaces after the middleware's resource-level entry check.
 	user := c.MustGet("user").(model.User)
 
+	parsedLabelSelector := labels.Everything()
 	listOpts := metav1.ListOptions{}
 	if labelSelector != "" {
+		sel, err := labels.Parse(labelSelector)
+		if err != nil {
+			_ = writeSSE(c, "error", gin.H{"error": fmt.Sprintf("invalid labelSelector: %v", err)})
+			return
+		}
+		parsedLabelSelector = sel
 		listOpts.LabelSelector = labelSelector
 	}
 	if fieldSelector != "" {
@@ -719,7 +777,7 @@ func (h *PodHandler) Watch(c *gin.Context) {
 	}
 	defer watchInterface.Stop()
 
-	// Keep-alive pings
+	// Keep-alive pings & lightweight metrics updates
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 
@@ -730,20 +788,16 @@ func (h *PodHandler) Watch(c *gin.Context) {
 		case <-c.Request.Context().Done():
 			_ = writeSSE(c, "close", gin.H{"message": "connection closed"})
 			return
+		case <-cs.K8sClient.Done():
+			_ = writeSSE(c, "close", gin.H{"message": "cluster client stopped"})
+			return
 		case <-ticker.C:
 			metricsMap, _ = h.ListMetrics(c)
-			for _, metrics := range metricsMap {
-				if !rbac.CanAccessCurrent(user, string(common.Pods), string(common.VerbGet), cs.Name, metrics.Namespace) {
-					continue
+			if len(metricsMap) > 0 {
+				metricsPayload := h.collectWatchMetricsSnapshot(c, cs, user, ns, listOpts, parsedLabelSelector, fieldSelector, metricsMap)
+				if len(metricsPayload) > 0 {
+					_ = writeSSE(c, "metrics", metricsPayload)
 				}
-				pod, err := h.GetResource(c, metrics.Namespace, metrics.Name)
-				if err != nil {
-					klog.Warningf("Failed to get pod: %v", err)
-					continue
-				}
-				p := pod.(*corev1.Pod)
-				obj := &PodWithMetrics{Pod: p, Metrics: GetPodMetrics(metricsMap, p)}
-				_ = writeSSE(c, "modified", obj)
 			}
 			_, _ = fmt.Fprintf(c.Writer, ": ping\n\n") // comment line per SSE
 			flusher.Flush()
@@ -761,27 +815,12 @@ func (h *PodHandler) Watch(c *gin.Context) {
 				continue
 			}
 
-			obj := &PodWithMetrics{Pod: pod}
+			metrics := GetPodMetrics(metricsMap, pod)
+			outPod := pod
 			if reduce {
-				obj.Pod = pod.DeepCopy()
-				obj.ObjectMeta = metav1.ObjectMeta{
-					Name:              pod.Name,
-					Namespace:         pod.Namespace,
-					CreationTimestamp: pod.CreationTimestamp,
-					DeletionTimestamp: pod.DeletionTimestamp,
-					GenerateName:      pod.GenerateName,
-				}
-				obj.Spec = corev1.PodSpec{
-					NodeName: pod.Spec.NodeName,
-					InitContainers: lo.Map(pod.Spec.InitContainers, func(c corev1.Container, _ int) corev1.Container {
-						return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
-					}),
-					Containers: lo.Map(pod.Spec.Containers, func(c corev1.Container, _ int) corev1.Container {
-						return corev1.Container{Name: c.Name, Image: c.Image, RestartPolicy: c.RestartPolicy}
-					}),
-				}
+				outPod = reducePod(pod)
 			}
-			obj.Metrics = GetPodMetrics(metricsMap, pod)
+			obj := &PodWithMetrics{Pod: outPod, Metrics: metrics}
 			switch event.Type {
 			case watch.Added:
 				_ = writeSSE(c, "added", obj)
@@ -796,4 +835,60 @@ func (h *PodHandler) Watch(c *gin.Context) {
 			}
 		}
 	}
+}
+
+func (h *PodHandler) collectWatchMetricsSnapshot(
+	c *gin.Context,
+	cs *cluster.ClientSet,
+	user model.User,
+	ns string,
+	listOpts metav1.ListOptions,
+	parsedLabelSelector labels.Selector,
+	fieldSelector string,
+	metricsMap map[string]metricsv1.PodMetrics,
+) map[string]*PodMetrics {
+	snapshot := make(map[string]*PodMetrics, len(metricsMap))
+	if cs.K8sClient.CacheEnabled && fieldSelector == "" {
+		for key, metrics := range metricsMap {
+			if ns != "" && metrics.Namespace != ns {
+				continue
+			}
+			if !rbac.CanAccessCurrent(user, string(common.Pods), string(common.VerbGet), cs.Name, metrics.Namespace) {
+				continue
+			}
+			var pod corev1.Pod
+			if err := cs.K8sClient.Get(c.Request.Context(), types.NamespacedName{
+				Namespace: metrics.Namespace,
+				Name:      metrics.Name,
+			}, &pod); err != nil {
+				continue
+			}
+			if !parsedLabelSelector.Matches(labels.Set(pod.Labels)) {
+				continue
+			}
+			if pm := GetPodMetrics(metricsMap, &pod); pm != nil {
+				snapshot[key] = pm
+			}
+		}
+		return snapshot
+	}
+
+	if cs.K8sClient.ClientSet == nil {
+		return snapshot
+	}
+	podList, err := cs.K8sClient.ClientSet.CoreV1().Pods(ns).List(c.Request.Context(), listOpts)
+	if err != nil {
+		klog.V(1).Infof("Failed to list pods for metrics refresh: %v", err)
+		return snapshot
+	}
+	for i := range podList.Items {
+		pod := &podList.Items[i]
+		if !rbac.CanAccessCurrent(user, string(common.Pods), string(common.VerbGet), cs.Name, pod.Namespace) {
+			continue
+		}
+		if pm := GetPodMetrics(metricsMap, pod); pm != nil {
+			snapshot[pod.Namespace+"/"+pod.Name] = pm
+		}
+	}
+	return snapshot
 }

@@ -327,7 +327,7 @@ export function CompactEventsCard({
             {t('events.loading')}
           </div>
         ) : sortedEvents.length > 0 ? (
-          <div className="max-h-56 overflow-y-auto font-mono text-xs">
+          <div className="max-h-56 overflow-y-auto text-xs">
             <div className="sticky top-0 grid grid-cols-[3.75rem_4.25rem_2.25rem_5rem_minmax(0,1fr)] gap-x-0.5 border-b border-border/70 bg-card px-2 py-1.5 font-medium text-muted-foreground">
               <span>{t('common.fields.type')}</span>
               <span>{t('common.fields.reason')}</span>

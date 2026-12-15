@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react'
 
+import { cn } from '@/lib/utils'
+
 import { Button } from './ui/button'
 import {
   Table,
@@ -15,6 +17,7 @@ interface Column<T> {
   accessor: (item: T) => unknown
   cell: (value: unknown) => React.ReactNode
   align?: 'left' | 'center' | 'right'
+  className?: string
 }
 
 interface SimpleTableProps<T> {
@@ -27,6 +30,7 @@ interface SimpleTableProps<T> {
     showPageInfo?: boolean
     currentPage?: number
     onPageChange?: (page: number) => void
+    totalItems?: number
   }
 }
 
@@ -51,33 +55,55 @@ export function SimpleTable<T>({
       enabled: pagination?.enabled ?? false,
       pageSize: pagination?.pageSize ?? 10,
       showPageInfo: pagination?.showPageInfo ?? true,
+      totalItems: pagination?.totalItems,
     }),
     [pagination]
   )
 
-  const { paginatedData, totalPages, startIndex, endIndex } = useMemo(() => {
-    if (!paginationConfig.enabled) {
-      return {
-        paginatedData: data,
-        totalPages: 1,
-        startIndex: 1,
-        endIndex: data.length,
+  const { paginatedData, totalPages, startIndex, endIndex, totalCount } =
+    useMemo(() => {
+      const totalCount = paginationConfig.totalItems ?? data.length
+      if (!paginationConfig.enabled) {
+        return {
+          paginatedData: data,
+          totalPages: 1,
+          startIndex: 1,
+          endIndex: data.length,
+          totalCount,
+        }
       }
-    }
 
-    const { pageSize } = paginationConfig
-    const totalPages = Math.ceil(data.length / pageSize)
-    const startIndex = (currentPage - 1) * pageSize
-    const endIndex = Math.min(startIndex + pageSize, data.length)
-    const paginatedData = data.slice(startIndex, endIndex)
+      const { pageSize, totalItems } = paginationConfig
+      if (totalItems !== undefined) {
+        const totalPages = Math.max(1, Math.ceil(totalItems / pageSize))
+        const startIndex =
+          data.length === 0 ? 0 : (currentPage - 1) * pageSize + 1
+        const endIndex =
+          data.length === 0
+            ? 0
+            : Math.min(startIndex - 1 + data.length, totalItems)
+        return {
+          paginatedData: data,
+          totalPages,
+          startIndex,
+          endIndex,
+          totalCount: totalItems,
+        }
+      }
 
-    return {
-      paginatedData,
-      totalPages,
-      startIndex: startIndex + 1,
-      endIndex,
-    }
-  }, [data, currentPage, paginationConfig])
+      const totalPages = Math.max(1, Math.ceil(data.length / pageSize))
+      const startIndex = (currentPage - 1) * pageSize
+      const endIndex = Math.min(startIndex + pageSize, data.length)
+      const paginatedData = data.slice(startIndex, endIndex)
+
+      return {
+        paginatedData,
+        totalPages,
+        startIndex: startIndex + 1,
+        endIndex,
+        totalCount: data.length,
+      }
+    }, [data, currentPage, paginationConfig])
 
   const handlePreviousPage = () => {
     if (isControlled) {
@@ -106,13 +132,14 @@ export function SimpleTable<T>({
             {columns.map((column, index) => (
               <TableHead
                 key={index}
-                className={
+                className={cn(
                   column.align === 'left'
                     ? 'text-left'
                     : column.align === 'right'
                       ? 'text-right'
-                      : 'text-center'
-                }
+                      : 'text-center',
+                  column.className
+                )}
               >
                 {column.header}
               </TableHead>
@@ -135,13 +162,14 @@ export function SimpleTable<T>({
                 {columns.map((column, colIndex) => (
                   <TableCell
                     key={colIndex}
-                    className={
+                    className={cn(
                       column.align === 'left'
                         ? 'text-left'
                         : column.align === 'right'
                           ? 'text-right'
-                          : 'text-center'
-                    }
+                          : 'text-center',
+                      column.className
+                    )}
                   >
                     {column.cell(column.accessor(item))}
                   </TableCell>
@@ -152,11 +180,11 @@ export function SimpleTable<T>({
         </TableBody>
       </Table>
 
-      {paginationConfig.enabled && data.length > 0 && (
+      {paginationConfig.enabled && totalCount > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {paginationConfig.showPageInfo && (
             <div className="text-sm text-muted-foreground">
-              Showing {startIndex} - {endIndex} of {data.length} entries
+              Showing {startIndex} - {endIndex} of {totalCount} entries
             </div>
           )}
 
@@ -165,7 +193,7 @@ export function SimpleTable<T>({
               variant="outline"
               size="sm"
               onClick={handlePreviousPage}
-              disabled={currentPage === 1}
+              disabled={currentPage <= 1}
             >
               Previous
             </Button>
@@ -206,7 +234,7 @@ export function SimpleTable<T>({
               variant="outline"
               size="sm"
               onClick={handleNextPage}
-              disabled={currentPage === totalPages}
+              disabled={currentPage >= totalPages}
             >
               Next
             </Button>

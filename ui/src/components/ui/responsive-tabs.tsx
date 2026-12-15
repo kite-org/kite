@@ -8,13 +8,19 @@ import {
   type DragEvent,
   type PointerEvent,
 } from 'react'
-import { Eye, EyeOff, GripVertical } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, GripVertical } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Select,
   SelectContent,
@@ -38,6 +44,7 @@ interface ResponsiveTabsProps {
   contentClassName?: string
   tabsListClassName?: string
   customizationKey?: string
+  overflowTabValues?: string[]
 }
 
 const LONG_PRESS_MS = 1400
@@ -55,6 +62,7 @@ export function ResponsiveTabs({
   contentClassName,
   tabsListClassName,
   customizationKey,
+  overflowTabValues,
 }: ResponsiveTabsProps) {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
@@ -244,6 +252,16 @@ export function ResponsiveTabs({
   }
 
   const currentTab = visibleTabs.find((tab) => tab.value === value)
+  const matchedOverflowTabs = visibleTabs.filter((tab) =>
+    overflowTabValues?.includes(tab.value)
+  )
+  const shouldCollapseOverflow =
+    matchedOverflowTabs.length >= 2 && visibleTabs.length > 7
+  const primaryTabs = shouldCollapseOverflow
+    ? visibleTabs.filter((tab) => !overflowTabValues?.includes(tab.value))
+    : visibleTabs
+  const overflowTabs = shouldCollapseOverflow ? matchedOverflowTabs : []
+  const activeOverflowTab = overflowTabs.find((tab) => tab.value === value)
   const visibleTabCount = orderedTabs.filter(
     (tab) => !hiddenValues.has(tab.value)
   ).length
@@ -287,7 +305,7 @@ export function ResponsiveTabs({
         {isCustomizing ? (
           <div
             className={cn(
-              'flex min-h-11 h-auto w-full flex-wrap justify-start gap-x-4 gap-y-0 overflow-x-visible rounded-none border-b bg-transparent p-0 text-muted-foreground',
+              'flex min-h-10 h-auto w-full flex-wrap justify-start gap-x-4 gap-y-0 overflow-x-visible rounded-none border-b bg-transparent p-0 text-muted-foreground',
               '**:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:border-transparent **:data-[slot=badge]:bg-muted-foreground/20 **:data-[slot=badge]:px-1 **:data-[slot=badge]:text-muted-foreground',
               tabsListClassName
             )}
@@ -306,7 +324,7 @@ export function ResponsiveTabs({
                   onDrop={(event) => handleTabDrop(event, tab.value)}
                   onDragEnd={() => setDraggedTabValue(null)}
                   className={cn(
-                    'flex h-11 flex-none cursor-grab items-center gap-1 border-b-2 border-transparent px-0 py-0 text-sm font-medium whitespace-nowrap',
+                    'flex h-10 flex-none cursor-grab items-center gap-1 border-b-2 border-transparent px-0 py-0 text-sm font-medium whitespace-nowrap',
                     tab.value === value &&
                       !isHidden &&
                       'border-primary text-primary',
@@ -356,28 +374,63 @@ export function ResponsiveTabs({
             </Button>
           </div>
         ) : (
-          <TabsList
+          <div
             className={cn(
-              'min-h-11 h-auto w-full flex-wrap justify-start gap-x-4 gap-y-0 overflow-x-visible rounded-none border-b bg-transparent p-0 text-muted-foreground',
-              '**:data-[slot=tabs-trigger]:h-11 **:data-[slot=tabs-trigger]:flex-none **:data-[slot=tabs-trigger]:rounded-none **:data-[slot=tabs-trigger]:border-0 **:data-[slot=tabs-trigger]:border-b-2 **:data-[slot=tabs-trigger]:border-transparent **:data-[slot=tabs-trigger]:bg-transparent **:data-[slot=tabs-trigger]:px-0 **:data-[slot=tabs-trigger]:py-0 **:data-[slot=tabs-trigger]:text-muted-foreground **:data-[slot=tabs-trigger]:shadow-none **:data-[slot=tabs-trigger]:transition-colors **:data-[slot=tabs-trigger]:hover:text-foreground **:data-[slot=tabs-trigger]:data-[state=active]:border-primary **:data-[slot=tabs-trigger]:data-[state=active]:bg-transparent **:data-[slot=tabs-trigger]:data-[state=active]:text-primary **:data-[slot=tabs-trigger]:data-[state=active]:shadow-none',
+              'flex min-h-10 w-full flex-wrap items-center justify-start gap-x-4 gap-y-0 border-b text-muted-foreground',
               '**:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:border-transparent **:data-[slot=badge]:bg-muted-foreground/20 **:data-[slot=badge]:px-1 **:data-[slot=badge]:text-muted-foreground',
               tabsListClassName
             )}
-            onPointerDown={handleTabsPointerDown}
-            onPointerUp={clearLongPressTimer}
-            onPointerCancel={clearLongPressTimer}
-            onPointerLeave={clearLongPressTimer}
           >
-            {visibleTabs.map((tab) => (
-              <TabsTrigger
-                key={tab.value}
-                value={tab.value}
-                className="dark:data-[state=active]:border-primary dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary"
+            {primaryTabs.length > 0 ? (
+              <TabsList
+                className={cn(
+                  'min-h-10 h-auto w-auto flex-wrap justify-start gap-x-4 gap-y-0 overflow-x-visible rounded-none bg-transparent p-0 text-muted-foreground',
+                  '**:data-[slot=tabs-trigger]:h-10 **:data-[slot=tabs-trigger]:flex-none **:data-[slot=tabs-trigger]:rounded-none **:data-[slot=tabs-trigger]:border-0 **:data-[slot=tabs-trigger]:border-b-2 **:data-[slot=tabs-trigger]:border-transparent **:data-[slot=tabs-trigger]:bg-transparent **:data-[slot=tabs-trigger]:px-0 **:data-[slot=tabs-trigger]:py-0 **:data-[slot=tabs-trigger]:text-muted-foreground **:data-[slot=tabs-trigger]:shadow-none **:data-[slot=tabs-trigger]:transition-colors **:data-[slot=tabs-trigger]:hover:text-foreground **:data-[slot=tabs-trigger]:data-[state=active]:border-primary **:data-[slot=tabs-trigger]:data-[state=active]:bg-transparent **:data-[slot=tabs-trigger]:data-[state=active]:text-primary **:data-[slot=tabs-trigger]:data-[state=active]:shadow-none'
+                )}
+                onPointerDown={handleTabsPointerDown}
+                onPointerUp={clearLongPressTimer}
+                onPointerCancel={clearLongPressTimer}
+                onPointerLeave={clearLongPressTimer}
               >
-                {tab.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+                {primaryTabs.map((tab) => (
+                  <TabsTrigger
+                    key={tab.value}
+                    value={tab.value}
+                    className="dark:data-[state=active]:border-primary dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-primary"
+                  >
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            ) : null}
+            {overflowTabs.length > 0 ? (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger
+                  className={cn(
+                    'inline-flex h-10 flex-none items-center gap-1.5 border-b-2 border-transparent text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground focus-visible:outline-none',
+                    activeOverflowTab && 'border-primary text-primary'
+                  )}
+                >
+                  {activeOverflowTab?.label ?? t('common.tabs.more')}
+                  <ChevronDown className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-40">
+                  {overflowTabs.map((tab) => (
+                    <DropdownMenuItem
+                      key={tab.value}
+                      onSelect={() => handleValueChange(tab.value)}
+                      className={cn(
+                        'gap-2',
+                        tab.value === value && 'text-primary'
+                      )}
+                    >
+                      {tab.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
         )}
       </div>
 

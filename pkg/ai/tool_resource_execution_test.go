@@ -16,6 +16,7 @@ import (
 
 	"github.com/zxh326/kite/pkg/cluster"
 	"github.com/zxh326/kite/pkg/kube"
+	"github.com/zxh326/kite/pkg/model"
 )
 
 // newFakeClientSet builds a ClientSet backed by a fake client using the same
@@ -36,7 +37,7 @@ func TestExecuteListResourcesCapsItemCount(t *testing.T) {
 	}
 	cs := newFakeClientSet(objs...)
 
-	out, isErr := executeListResources(context.Background(), cs,
+	out, isErr := executeListResources(context.Background(), cs, model.User{},
 		map[string]interface{}{"kind": "ConfigMap", "namespace": "default"})
 	if isErr {
 		t.Fatalf("unexpected tool error: %s", out)
@@ -60,7 +61,7 @@ func TestExecuteListResourcesNoCapNoticeWhenUnderLimit(t *testing.T) {
 		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "only", Namespace: "default"}},
 	)
 
-	out, isErr := executeListResources(context.Background(), cs,
+	out, isErr := executeListResources(context.Background(), cs, model.User{},
 		map[string]interface{}{"kind": "ConfigMap", "namespace": "default"})
 	if isErr {
 		t.Fatalf("unexpected tool error: %s", out)

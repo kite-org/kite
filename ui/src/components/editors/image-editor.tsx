@@ -25,9 +25,13 @@ export function ImageEditor({ container, onUpdate }: ImageEditorProps) {
 
   const getImagePrefix = useCallback((image: string) => {
     if (!image) return ''
-    const idx = image.lastIndexOf(':')
-    if (idx === -1) return image
-    return image.slice(0, idx)
+    const digestIdx = image.indexOf('@')
+    const withoutDigest = digestIdx === -1 ? image : image.slice(0, digestIdx)
+    const colonIdx = withoutDigest.lastIndexOf(':')
+    if (colonIdx > withoutDigest.lastIndexOf('/')) {
+      return withoutDigest.slice(0, colonIdx)
+    }
+    return withoutDigest
   }, [])
 
   const [imagePrefix, setImagePrefix] = useState(
