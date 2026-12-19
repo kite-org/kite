@@ -262,7 +262,7 @@ export default defineConfig({
         {
           text: "Getting Started",
           items: [
-            { text: "Introduction to Plugins", link: "/plugins/" },
+            { text: "Introduction to Plugins", link: "/plugins/introduction" },
             { text: "Quick Start", link: "/plugins/quick-start" },
           ],
         },
@@ -294,7 +294,7 @@ export default defineConfig({
         {
           text: "开始使用",
           items: [
-            { text: "插件简介", link: "/zh/plugins/" },
+            { text: "插件简介", link: "/zh/plugins/introduction" },
             { text: "快速开始", link: "/zh/plugins/quick-start" },
           ],
         },
