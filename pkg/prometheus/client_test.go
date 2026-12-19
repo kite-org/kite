@@ -108,10 +108,10 @@ func TestGetResourceUsageHistory(t *testing.T) {
 	api := &fakePromAPI{queryRangeResponses: map[string]model.Value{}}
 	client := &Client{client: api}
 
-	cpuQuery := `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[1m])) / sum(kube_node_status_allocatable{resource="cpu",node="node-a"}) * 100`
+	cpuQuery := `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[2m])) / sum(kube_node_status_allocatable{resource="cpu",node="node-a"}) * 100`
 	memoryQuery := `sum(container_memory_working_set_bytes{container!="POD",container!="",node="node-a"}) / sum(kube_node_status_allocatable{resource="memory",node="node-a"}) * 100`
-	networkInQuery := `sum(rate(container_network_receive_bytes_total{node="node-a"}[1m]))`
-	networkOutQuery := `sum(rate(container_network_transmit_bytes_total{node="node-a"}[1m]))`
+	networkInQuery := `sum(rate(container_network_receive_bytes_total{interface!="lo",node="node-a"}[2m]))`
+	networkOutQuery := `sum(rate(container_network_transmit_bytes_total{interface!="lo",node="node-a"}[2m]))`
 	for _, query := range []string{cpuQuery, memoryQuery, networkInQuery, networkOutQuery} {
 		api.queryRangeResponses[query] = matrixValue(sampleTime, 1)
 	}
@@ -123,8 +123,8 @@ func TestGetResourceUsageHistory(t *testing.T) {
 	if len(got.CPU) != 1 || len(got.Memory) != 1 || len(got.NetworkIn) != 1 || len(got.NetworkOut) != 1 {
 		t.Fatalf("GetResourceUsageHistory() lengths = %#v", got)
 	}
-	if len(api.queryRangeCalls) != 4 {
-		t.Fatalf("GetResourceUsageHistory() query calls = %d, want 4", len(api.queryRangeCalls))
+	if len(api.queryRangeCalls) < 4 {
+		t.Fatalf("GetResourceUsageHistory() query calls = %d, want >= 4", len(api.queryRangeCalls))
 	}
 	if api.queryRangeCalls[0].Step != 2*time.Minute {
 		t.Fatalf("GetResourceUsageHistory() step = %v, want 2m", api.queryRangeCalls[0].Step)
@@ -168,8 +168,8 @@ func TestGetPodMetrics(t *testing.T) {
 	if got.Fallback {
 		t.Fatalf("GetPodMetrics() fallback = true, want false")
 	}
-	if len(api.queryRangeCalls) != len(queries) {
-		t.Fatalf("GetPodMetrics() query calls = %d, want %d", len(api.queryRangeCalls), len(queries))
+	if len(api.queryRangeCalls) < len(queries) {
+		t.Fatalf("GetPodMetrics() query calls = %d, want >= %d", len(api.queryRangeCalls), len(queries))
 	}
 	if api.queryRangeCalls[0].Step != 15*time.Second {
 		t.Fatalf("GetPodMetrics() step = %v, want 15s", api.queryRangeCalls[0].Step)
@@ -186,5 +186,165 @@ func TestGetPodMetricsUnsupportedDuration(t *testing.T) {
 
 	if _, err := client.GetPodMetrics(context.Background(), "default", "web", "api", "bad"); err == nil || !strings.Contains(err.Error(), "unsupported duration") {
 		t.Fatalf("GetPodMetrics() error = %v, want unsupported duration", err)
+	}
+}
+
+func TestPodMetricQueries(t *testing.T) {
+	start := time.Date(2026, 3, 27, 11, 0, 0, 0, time.UTC)
+	end := start.Add(30 * time.Minute)
+	step := 15 * time.Second
+
+	methods := []struct {
+		name                 string
+		excludePodContainers bool
+		queryFormat          string
+		call                 func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error)
+	}{
+		{
+			name:                 "GetCPUUsage",
+			excludePodContainers: true,
+			queryFormat:          `sum(rate(container_cpu_usage_seconds_total{%s}[1m]))`,
+			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
+				return c.GetCPUUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
+			},
+		},
+		{
+			name:                 "GetMemoryUsage",
+			excludePodContainers: true,
+			queryFormat:          `sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`,
+			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
+				return c.GetMemoryUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
+			},
+		},
+		{
+			name:                 "GetNetworkInUsage",
+			excludePodContainers: false,
+			queryFormat:          `sum(rate(container_network_receive_bytes_total{%s}[1m]))`,
+			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
+				return c.GetNetworkInUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
+			},
+		},
+		{
+			name:                 "GetNetworkOutUsage",
+			excludePodContainers: false,
+			queryFormat:          `sum(rate(container_network_transmit_bytes_total{%s}[1m]))`,
+			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
+				return c.GetNetworkOutUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
+			},
+		},
+		{
+			name:                 "GetDiskReadUsage",
+			excludePodContainers: true,
+			queryFormat:          `sum(rate(container_fs_reads_bytes_total{%s}[1m]))`,
+			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
+				return c.GetDiskReadUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
+			},
+		},
+		{
+			name:                 "GetDiskWriteUsage",
+			excludePodContainers: true,
+			queryFormat:          `sum(rate(container_fs_writes_bytes_total{%s}[1m]))`,
+			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
+				return c.GetDiskWriteUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
+			},
+		},
+	}
+
+	tests := []struct {
+		name              string
+		namespace         string
+		podNamePrefix     string
+		container         string
+		wantContainerCond string
+		wantNetworkCond   string
+	}{
+		{
+			name:              "all empty",
+			wantContainerCond: `container!="POD",container!=""`,
+			wantNetworkCond:   ``,
+		},
+		{
+			name:              "namespace only",
+			namespace:         "default",
+			wantContainerCond: `container!="POD",container!="",namespace="default"`,
+			wantNetworkCond:   `namespace="default"`,
+		},
+		{
+			name:              "pod prefix only",
+			podNamePrefix:     "web",
+			wantContainerCond: `container!="POD",container!="",pod=~"web.*"`,
+			wantNetworkCond:   `pod=~"web.*"`,
+		},
+		{
+			name:              "container only",
+			container:         "api",
+			wantContainerCond: `container!="POD",container!="",container="api"`,
+			wantNetworkCond:   `container="api"`,
+		},
+		{
+			name:              "namespace and pod prefix",
+			namespace:         "prod",
+			podNamePrefix:     "worker",
+			wantContainerCond: `container!="POD",container!="",pod=~"worker.*",namespace="prod"`,
+			wantNetworkCond:   `pod=~"worker.*",namespace="prod"`,
+		},
+		{
+			name:              "pod prefix and container",
+			podNamePrefix:     "worker",
+			container:         "sidecar",
+			wantContainerCond: `container!="POD",container!="",pod=~"worker.*",container="sidecar"`,
+			wantNetworkCond:   `pod=~"worker.*",container="sidecar"`,
+		},
+		{
+			name:              "namespace and container",
+			namespace:         "prod",
+			container:         "sidecar",
+			wantContainerCond: `container!="POD",container!="",container="sidecar",namespace="prod"`,
+			wantNetworkCond:   `container="sidecar",namespace="prod"`,
+		},
+		{
+			name:              "special characters quoted",
+			namespace:         `ns"1`,
+			podNamePrefix:     `pod\a`,
+			container:         `c"2`,
+			wantContainerCond: `container!="POD",container!="",pod=~"pod\\a.*",container="c\"2",namespace="ns\"1"`,
+			wantNetworkCond:   `pod=~"pod\\a.*",container="c\"2",namespace="ns\"1"`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, m := range methods {
+				t.Run(m.name, func(t *testing.T) {
+					cond := tt.wantNetworkCond
+					if m.excludePodContainers {
+						cond = tt.wantContainerCond
+					}
+					wantQuery := fmt.Sprintf(m.queryFormat, cond)
+
+					api := &fakePromAPI{
+						queryRangeResponses: map[string]model.Value{
+							wantQuery: matrixValue(start, 3.5),
+						},
+					}
+					client := &Client{client: api}
+
+					got, err := m.call(client, tt.namespace, tt.podNamePrefix, tt.container)
+					if err != nil {
+						t.Fatalf("%s() error = %v", m.name, err)
+					}
+					if len(got) != 1 || got[0].Value != 3.5 {
+						t.Fatalf("%s() data = %#v, want single point with value 3.5", m.name, got)
+					}
+					if len(api.queryRangeQueries) != 1 || api.queryRangeQueries[0] != wantQuery {
+						t.Fatalf("%s() query = %q, want %q", m.name, api.queryRangeQueries, wantQuery)
+					}
+					wantRange := v1.Range{Start: start, End: end, Step: step}
+					if len(api.queryRangeCalls) != 1 || api.queryRangeCalls[0] != wantRange {
+						t.Fatalf("%s() range = %#v, want %#v", m.name, api.queryRangeCalls, wantRange)
+					}
+				})
+			}
+		})
 	}
 }

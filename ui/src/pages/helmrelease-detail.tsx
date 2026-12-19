@@ -183,6 +183,17 @@ function HelmReleaseResourceLink({
   )
 }
 
+function pluralizeKind(kind: string) {
+  const lower = kind.toLowerCase()
+  if (/[^aeiou]y$/.test(lower)) {
+    return `${lower.slice(0, -1)}ies`
+  }
+  if (/(?:s|x|z|ch|sh)$/.test(lower)) {
+    return `${lower}es`
+  }
+  return `${lower}s`
+}
+
 function getHelmReleaseResourcePath(resource: HelmReleaseResource) {
   const metadata = getHelmReleaseResourceMetadata(resource)
 
@@ -198,7 +209,7 @@ function getHelmReleaseResourcePath(resource: HelmReleaseResource) {
     return undefined
   }
   return getCRDResourcePath(
-    `${resource.kind.toLowerCase()}s`,
+    pluralizeKind(resource.kind),
     resource.apiVersion,
     resource.namespace,
     resource.name
@@ -218,7 +229,7 @@ function toHelmRelatedResource(
   const metadata = getHelmReleaseResourceMetadata(resource)
   return {
     type: (metadata?.type ||
-      `${resource.kind.toLowerCase()}s`) as RelatedResources['type'],
+      pluralizeKind(resource.kind)) as RelatedResources['type'],
     apiVersion: resource.apiVersion,
     name: resource.name,
     namespace: resource.namespace,

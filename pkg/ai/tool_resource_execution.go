@@ -15,6 +15,7 @@ import (
 	"github.com/zxh326/kite/pkg/common"
 	"github.com/zxh326/kite/pkg/kube"
 	pkgmodel "github.com/zxh326/kite/pkg/model"
+	"github.com/zxh326/kite/pkg/rbac"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -119,7 +120,41 @@ func executeDescribeResource(ctx context.Context, cs *cluster.ClientSet, args ma
 	if err != nil {
 		return fmt.Sprintf("Error describing %s/%s: %v", resource.Kind, name, err), true
 	}
-	return result, false
+	return redactDescribeOutput(result), false
+}
+
+func redactDescribeOutput(output string) string {
+	const annotationKey = corev1.LastAppliedConfigAnnotation + ":"
+	if !strings.Contains(output, annotationKey) {
+		return output
+	}
+
+	lines := strings.Split(output, "\n")
+	redacted := make([]string, 0, len(lines))
+	skipContinuationIndent := -1
+	for _, line := range lines {
+		if skipContinuationIndent >= 0 {
+			if leadingSpaces(line) > skipContinuationIndent {
+				continue
+			}
+			skipContinuationIndent = -1
+		}
+		if idx := strings.Index(line, annotationKey); idx >= 0 {
+			redacted = append(redacted, line[:idx+len(annotationKey)]+" ***")
+			skipContinuationIndent = idx
+			continue
+		}
+		redacted = append(redacted, line)
+	}
+	return strings.Join(redacted, "\n")
+}
+
+func leadingSpaces(s string) int {
+	n := 0
+	for n < len(s) && (s[n] == ' ' || s[n] == '\t') {
+		n++
+	}
+	return n
 }
 
 func redactSensitiveResourceData(resource resourceInfo, obj *unstructured.Unstructured) {
@@ -150,7 +185,7 @@ func redactObjectMapValues(object map[string]interface{}, key string) {
 	object[key] = valueMap
 }
 
-func executeListResources(ctx context.Context, cs *cluster.ClientSet, args map[string]interface{}) (string, bool) {
+func executeListResources(ctx context.Context, cs *cluster.ClientSet, user pkgmodel.User, args map[string]interface{}) (string, bool) {
 	kind, err := getRequiredString(args, "kind")
 	if err != nil {
 		return "Error: " + err.Error(), true
@@ -159,7 +194,10 @@ func executeListResources(ctx context.Context, cs *cluster.ClientSet, args map[s
 	labelSelector, _ := args["label_selector"].(string)
 
 	resource := resolveResourceInfo(ctx, cs, kind)
-	namespace = normalizeNamespace(resource, namespace)
+	namespace = strings.TrimSpace(normalizeNamespace(resource, namespace))
+	if namespace == common.AllNamespaces {
+		namespace = ""
+	}
 	list := &unstructured.UnstructuredList{}
 	list.SetGroupVersionKind(resource.ListGVK())
 
@@ -177,6 +215,25 @@ func executeListResources(ctx context.Context, cs *cluster.ClientSet, args map[s
 
 	if err := cs.K8sClient.List(ctx, list, listOpts...); err != nil {
 		return fmt.Sprintf("Error listing %s: %v", resource.Kind, err), true
+	}
+
+	historyResource := common.HistoryResourceType(resource.Resource, resource.Group)
+	isNamespaces := resource.Group == "" && resource.Resource == string(common.Namespaces)
+	if isNamespaces || (!resource.ClusterScoped && namespace == "") {
+		filtered := list.Items[:0]
+		for i := range list.Items {
+			item := list.Items[i]
+			if isNamespaces {
+				if !rbac.CanAccessNamespace(user, cs.Name, item.GetName()) {
+					continue
+				}
+			} else if item.GetNamespace() != "" &&
+				!rbac.CanAccess(user, historyResource, string(common.VerbGet), cs.Name, item.GetNamespace()) {
+				continue
+			}
+			filtered = append(filtered, item)
+		}
+		list.Items = filtered
 	}
 
 	// Build a summary

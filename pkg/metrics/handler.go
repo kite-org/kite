@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,7 +14,9 @@ import (
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/prometheus"
 	"github.com/zxh326/kite/pkg/rbac"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1"
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 )
 
@@ -23,9 +26,40 @@ type Handler struct {
 }
 
 var validDurations = map[string]bool{
+	"15m": true,
 	"30m": true,
 	"1h":  true,
+	"6h":  true,
 	"24h": true,
+	"7d":  true,
+}
+
+const validDurationsMsg = "Invalid duration. Must be one of: 15m, 30m, 1h, 6h, 24h, 7d"
+
+func parseCustomTimeRange(c *gin.Context) (*prometheus.TimeRange, error) {
+	startRaw := c.Query("start")
+	endRaw := c.Query("end")
+	if startRaw == "" && endRaw == "" {
+		return nil, nil
+	}
+	if startRaw == "" || endRaw == "" {
+		return nil, fmt.Errorf("both start and end are required for custom time range")
+	}
+	startTime, err := time.Parse(time.RFC3339, startRaw)
+	if err != nil {
+		return nil, fmt.Errorf("invalid start time: %w", err)
+	}
+	endTime, err := time.Parse(time.RFC3339, endRaw)
+	if err != nil {
+		return nil, fmt.Errorf("invalid end time: %w", err)
+	}
+	if !endTime.After(startTime) {
+		return nil, fmt.Errorf("end time must be after start time")
+	}
+	if endTime.Sub(startTime) > 30*24*time.Hour {
+		return nil, fmt.Errorf("custom time range cannot exceed 30 days")
+	}
+	return &prometheus.TimeRange{Start: startTime, End: endTime}, nil
 }
 
 func NewHandler() *Handler {
@@ -69,10 +103,15 @@ func (h *Handler) GetResourceUsageHistory(c *gin.Context) {
 
 	// Get query parameter for time range
 	duration := c.DefaultQuery("duration", "1h")
+	customRange, err := parseCustomTimeRange(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
-	// Validate duration parameter
-	if !validDurations[duration] {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid duration. Must be one of: 30m, 1h, 24h"})
+	// Validate duration parameter when no custom range is provided
+	if customRange == nil && !validDurations[duration] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": validDurationsMsg})
 		return
 	}
 
@@ -83,9 +122,9 @@ func (h *Handler) GetResourceUsageHistory(c *gin.Context) {
 	}
 
 	instance := c.Query("instance")
-	resourceUsageHistory, err := cs.PromClient.GetResourceUsageHistory(ctx, instance, duration, "instance")
+	resourceUsageHistory, err := cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "instance")
 	if err != nil {
-		resourceUsageHistory, err = cs.PromClient.GetResourceUsageHistory(ctx, instance, duration, "node")
+		resourceUsageHistory, err = cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "node")
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get resource usage history: %v", err)})
 			return
@@ -117,33 +156,68 @@ func (h *Handler) GetPodMetrics(c *gin.Context) {
 	duration := c.DefaultQuery("duration", "1h")
 	container := c.Query("container") // Optional container name
 	labelSelector := c.Query("labelSelector")
+	perPod := c.Query("perPod") == "true"
+
+	customRange, rangeErr := parseCustomTimeRange(c)
+	if rangeErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": rangeErr.Error()})
+		return
+	}
 
 	// Validate duration parameter
-	if !validDurations[duration] {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid duration. Must be one of: 30m, 1h, 24h"})
+	if customRange == nil && !validDurations[duration] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": validDurationsMsg})
 		return
 	}
 
 	// Try Prometheus first
-	var podMetrics *prometheus.PodMetrics
+	var promMetrics *prometheus.PodMetrics
 	var err error
 	if cs.PromClient != nil {
-		podMetrics, err = cs.PromClient.GetPodMetrics(ctx, namespace, podName, container, duration)
-		if err == nil && podMetrics != nil {
-			podMetrics.Fallback = false
-			c.JSON(http.StatusOK, podMetrics)
+		exactPod := labelSelector == "" && !strings.HasSuffix(podName, "-")
+		promMetrics, err = cs.PromClient.GetPodMetricsWithOptions(ctx, namespace, podName, container, duration, customRange, exactPod, perPod)
+		if err == nil && promMetrics != nil && (hasPodMetricsData(promMetrics) || customRange != nil) {
+			promMetrics.Fallback = false
+			c.JSON(http.StatusOK, promMetrics)
 			return
 		}
 	}
 
+	// Do not fall back to live metrics-server samples when querying an explicit historical range
+	if customRange != nil {
+		if cs.PromClient == nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Prometheus client not available"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get historical pod metrics: %v", err)})
+		return
+	}
+
 	// Fallback: metrics-server
-	podMetrics, err = h.fetchPodMetricsFromMetricsServer(c, namespace, podName, container, labelSelector)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get pod metrics from both Prometheus and metrics-server: %v", err)})
+	podMetrics, fallbackErr := h.fetchPodMetricsFromMetricsServer(c, namespace, podName, container, labelSelector)
+	if fallbackErr != nil {
+		if err == nil && promMetrics != nil {
+			promMetrics.Fallback = false
+			c.JSON(http.StatusOK, promMetrics)
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get pod metrics from both Prometheus and metrics-server: %v", fallbackErr)})
 		return
 	}
 	podMetrics.Fallback = true
 	c.JSON(http.StatusOK, podMetrics)
+}
+
+func hasPodMetricsData(m *prometheus.PodMetrics) bool {
+	if m == nil {
+		return false
+	}
+	return len(m.CPU) > 0 ||
+		len(m.Memory) > 0 ||
+		len(m.NetworkIn) > 0 ||
+		len(m.NetworkOut) > 0 ||
+		len(m.DiskRead) > 0 ||
+		len(m.DiskWrite) > 0
 }
 
 func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, podName, container, labelSelector string) (*prometheus.PodMetrics, error) {
@@ -166,7 +240,7 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 	}
 
 	var cpuSeries, memSeries []prometheus.UsageDataPoint
-	handlePodMetrics := func(podMetrics *metricsv1beta1.PodMetrics, timestamp time.Time) {
+	handlePodMetrics := func(podMetrics *metricsv1.PodMetrics, timestamp time.Time) {
 		for _, c := range podMetrics.Containers {
 			key := cs.Name + "/" + namespace + "/" + podMetrics.Name + "/" + c.Name
 			cpuUsage := float64(c.Usage.Cpu().MilliValue()) / 1000.0
@@ -181,12 +255,43 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 			}
 		}
 	}
+	convertBetaPodMetrics := func(m *metricsv1beta1.PodMetrics) *metricsv1.PodMetrics {
+		containers := make([]metricsv1.ContainerMetrics, len(m.Containers))
+		for i, ctr := range m.Containers {
+			containers[i] = metricsv1.ContainerMetrics{Name: ctr.Name, Usage: ctr.Usage}
+		}
+		return &metricsv1.PodMetrics{
+			ObjectMeta: m.ObjectMeta,
+			Timestamp:  m.Timestamp,
+			Window:     m.Window,
+			Containers: containers,
+		}
+	}
 
 	if labelSelector != "" {
 		listOpts := metav1.ListOptions{LabelSelector: labelSelector}
-		podMetricsList, err := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).List(ctx, listOpts)
-		if err != nil {
-			return nil, err
+		var podMetricsList *metricsv1.PodMetricsList
+		useBeta := cs.K8sClient.MetricsV1Unavailable()
+		if !useBeta {
+			var err error
+			podMetricsList, err = cs.K8sClient.MetricsClient.MetricsV1().PodMetricses(namespace).List(ctx, listOpts)
+			if err != nil {
+				if !apierrors.IsNotFound(err) {
+					return nil, err
+				}
+				cs.K8sClient.MarkMetricsV1Unavailable()
+				useBeta = true
+			}
+		}
+		if useBeta {
+			betaList, betaErr := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).List(ctx, listOpts)
+			if betaErr != nil {
+				return nil, betaErr
+			}
+			podMetricsList = &metricsv1.PodMetricsList{Items: make([]metricsv1.PodMetrics, len(betaList.Items))}
+			for i := range betaList.Items {
+				podMetricsList.Items[i] = *convertBetaPodMetrics(&betaList.Items[i])
+			}
 		}
 		if len(podMetricsList.Items) == 0 {
 			return nil, fmt.Errorf("no pod metrics found")
@@ -194,8 +299,8 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 		h.metricsServerCacheLock.Lock()
 		defer h.metricsServerCacheLock.Unlock()
 		timestamp := time.Now()
-		for _, podMetrics := range podMetricsList.Items {
-			handlePodMetrics(&podMetrics, timestamp)
+		for i := range podMetricsList.Items {
+			handlePodMetrics(&podMetricsList.Items[i], timestamp)
 		}
 		return &prometheus.PodMetrics{
 			CPU:      mergeUsageDataPointsSum(cpuSeries),
@@ -205,9 +310,28 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 	}
 
 	// single pod
-	podMetrics, err := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
-	if err != nil {
-		return nil, err
+	var podMetrics *metricsv1.PodMetrics
+	useBeta := cs.K8sClient.MetricsV1Unavailable()
+	probedV1 := !useBeta
+	if !useBeta {
+		var err error
+		podMetrics, err = cs.K8sClient.MetricsClient.MetricsV1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
+		if err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, err
+			}
+			useBeta = true
+		}
+	}
+	if useBeta {
+		betaMetrics, betaErr := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
+		if betaErr != nil {
+			return nil, betaErr
+		}
+		if probedV1 {
+			cs.K8sClient.MarkMetricsV1Unavailable()
+		}
+		podMetrics = convertBetaPodMetrics(betaMetrics)
 	}
 	h.metricsServerCacheLock.Lock()
 	defer h.metricsServerCacheLock.Unlock()
@@ -236,4 +360,46 @@ func mergeUsageDataPointsSum(points []prometheus.UsageDataPoint) []prometheus.Us
 		return merged[i].Timestamp.Before(merged[j].Timestamp)
 	})
 	return merged
+}
+
+// GetPVCMetrics handles PVC volume usage metrics requests
+func (h *Handler) GetPVCMetrics(c *gin.Context) {
+	ctx := c.Request.Context()
+	cs := c.MustGet("cluster").(*cluster.ClientSet)
+	user := c.MustGet("user").(model.User)
+	namespace := c.Param("namespace")
+	pvcName := c.Param("pvcName")
+
+	if !rbac.CanAccess(user, string(common.PersistentVolumeClaims), string(common.VerbGet), cs.Name, namespace) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Access denied"})
+		return
+	}
+	if namespace == "" || pvcName == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "namespace and pvcName are required"})
+		return
+	}
+
+	duration := c.DefaultQuery("duration", "1h")
+	customRange, err := parseCustomTimeRange(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if customRange == nil && !validDurations[duration] {
+		c.JSON(http.StatusBadRequest, gin.H{"error": validDurationsMsg})
+		return
+	}
+
+	if cs.PromClient == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Prometheus client not available"})
+		return
+	}
+
+	pvcMetrics, err := cs.PromClient.GetPVCMetrics(ctx, namespace, pvcName, duration, customRange)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get PVC metrics: %v", err)})
+		return
+	}
+
+	c.JSON(http.StatusOK, pvcMetrics)
 }

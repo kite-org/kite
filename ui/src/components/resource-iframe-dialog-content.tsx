@@ -17,6 +17,8 @@ export function ResourceIframeDialogContent({
   path: string
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const iframeUrl = new URL(withSubPath(path), window.location.origin)
+  iframeUrl.searchParams.set('iframe', 'true')
   const handleOpenCurrentPage = () => {
     const url = new URL(iframeRef.current!.contentWindow!.location.href)
     url.searchParams.delete('iframe')
@@ -51,7 +53,7 @@ export function ResourceIframeDialogContent({
       </DialogHeader>
       <iframe
         ref={iframeRef}
-        src={`${withSubPath(path)}?iframe=true`}
+        src={iframeUrl.toString()}
         className="min-h-0 w-full flex-grow border-none"
       />
     </DialogContent>

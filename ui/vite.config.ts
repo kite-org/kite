@@ -122,6 +122,10 @@ export default defineConfig(({ command }) => ({
         ws: true,
         rewriteWsOrigin: true,
       },
+      [devSubPath + '/mcp']: {
+        changeOrigin: true,
+        target: 'http://localhost:8080',
+      },
       [devSubPath + '/plugin-assets/']: {
         target: 'http://localhost:8080',
       },

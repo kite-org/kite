@@ -2,6 +2,7 @@ package templates
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/model"
@@ -49,9 +50,13 @@ func CreateTemplate(c *gin.Context) {
 }
 
 func UpdateTemplate(c *gin.Context) {
-	id := c.Param("id")
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid template ID"})
+		return
+	}
 	var template model.ResourceTemplate
-	if err := model.DB.First(&template, id).Error; err != nil {
+	if err := model.DB.First(&template, uint(id)).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Template not found"})
 		return
 	}
@@ -74,8 +79,12 @@ func UpdateTemplate(c *gin.Context) {
 }
 
 func DeleteTemplate(c *gin.Context) {
-	id := c.Param("id")
-	if err := model.DB.Delete(&model.ResourceTemplate{}, id).Error; err != nil {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid template ID"})
+		return
+	}
+	if err := model.DB.Delete(&model.ResourceTemplate{}, uint(id)).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

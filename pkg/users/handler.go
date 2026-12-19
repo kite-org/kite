@@ -261,7 +261,7 @@ func DisableCurrentUserMFA(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "mfa is only available for password users"})
 		return
 	}
-	if !ensureMFAEnabled(c) {
+	if !user.MFAEnabled && !ensureMFAEnabled(c) {
 		return
 	}
 
@@ -485,8 +485,7 @@ func UpdateSidebarPreference(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	user.SidebarPreference = req.SidebarPreference
-	if err := model.UpdateUser(&user); err != nil {
+	if err := model.UpdateUserSidebarPreference(user.ID, req.SidebarPreference); err != nil {
 		klog.Errorf("failed to update sidebar preference for user %s: %v", user.Username, err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update sidebar preference"})
 		return

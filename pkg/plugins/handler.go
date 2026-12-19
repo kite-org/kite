@@ -272,7 +272,7 @@ func ServeAsset(c *gin.Context) {
 		return
 	}
 	var record model.Plugin
-	if err := model.DB.First(&record, "id = ? AND version = ? AND digest = ?", id, version, digest).Error; err != nil {
+	if err := model.DB.First(&record, "id = ? AND version = ? AND digest = ?", id, version, digest).Error; err != nil || !record.Enabled {
 		c.Status(http.StatusNotFound)
 		return
 	}
@@ -281,6 +281,10 @@ func ServeAsset(c *gin.Context) {
 	if err != nil || !info.Mode().IsRegular() {
 		c.Status(http.StatusNotFound)
 		return
+	}
+	switch strings.ToLower(filepath.Ext(filename)) {
+	case ".html", ".htm", ".svg", ".xhtml", ".xml":
+		c.Header("Content-Security-Policy", "sandbox")
 	}
 	c.Header("Cache-Control", "public, max-age=31536000, immutable")
 	c.Header("X-Content-Type-Options", "nosniff")

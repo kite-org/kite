@@ -9,19 +9,17 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"k8s.io/client-go/rest"
 	"k8s.io/klog/v2"
 )
 
 func HandleProxy(c *gin.Context, client *K8sClient, kind, namespace, name, proxyPath string) {
-	restConfig := rest.CopyConfig(client.Configuration)
-	httpClient, err := rest.HTTPClientFor(restConfig)
+	httpClient, err := client.ProxyHTTPClient()
 	if err != nil {
 		klog.Errorf("failed to build kubernetes http client: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to initialize kubernetes client"})
 		return
 	}
-	targetURL, err := buildProxyURL(restConfig.Host, kind, namespace, name, proxyPath, c.Request.URL.RawQuery)
+	targetURL, err := buildProxyURL(client.Configuration.Host, kind, namespace, name, proxyPath, c.Request.URL.RawQuery)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

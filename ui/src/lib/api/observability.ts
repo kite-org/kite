@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
-import { OverviewData, PodMetrics, ResourceUsageHistory } from '@/types/api'
+import {
+  OverviewData,
+  PodMetrics,
+  PVCMetrics,
+  ResourceUsageHistory,
+} from '@/types/api'
 import { useCluster } from '@/hooks/use-cluster'
 
-import { API_BASE_URL } from '../api-client'
 import {
   appendCurrentClusterParam,
   withCurrentClusterPath,
@@ -29,21 +33,29 @@ export const useOverview = (options?: { staleTime?: number }) => {
   })
 }
 
+export interface CustomTimeRange {
+  start: string
+  end: string
+}
+
+function appendCustomRange(endpoint: string, customRange?: CustomTimeRange) {
+  if (!customRange?.start || !customRange?.end) return endpoint
+  const sep = endpoint.includes('?') ? '&' : '?'
+  return `${endpoint}${sep}start=${encodeURIComponent(customRange.start)}&end=${encodeURIComponent(customRange.end)}`
+}
+
 // Resource Usage History API
 export const fetchResourceUsageHistory = (
   duration: string,
   instance?: string,
-  cluster?: string | null
+  cluster?: string | null,
+  customRange?: CustomTimeRange
 ): Promise<ResourceUsageHistory> => {
-  const endpoint = `/prometheus/resource-usage-history?duration=${duration}`
+  let endpoint = `/prometheus/resource-usage-history?duration=${duration}`
   if (instance) {
-    return fetchAPI<ResourceUsageHistory>(
-      withCurrentClusterPath(
-        `${endpoint}&instance=${encodeURIComponent(instance)}`,
-        cluster
-      )
-    )
+    endpoint += `&instance=${encodeURIComponent(instance)}`
   }
+  endpoint = appendCustomRange(endpoint, customRange)
   return fetchAPI<ResourceUsageHistory>(
     withCurrentClusterPath(endpoint, cluster)
   )
@@ -51,7 +63,13 @@ export const fetchResourceUsageHistory = (
 
 export const useResourceUsageHistory = (
   duration: string,
-  options?: { staleTime?: number; instance?: string; enabled?: boolean }
+  options?: {
+    staleTime?: number
+    instance?: string
+    enabled?: boolean
+    refreshInterval?: number
+    customRange?: CustomTimeRange
+  }
 ) => {
   const { currentCluster } = useCluster()
   return useQuery({
@@ -60,12 +78,22 @@ export const useResourceUsageHistory = (
       currentCluster,
       duration,
       options?.instance,
+      options?.customRange?.start,
+      options?.customRange?.end,
     ],
     queryFn: () =>
-      fetchResourceUsageHistory(duration, options?.instance, currentCluster),
+      fetchResourceUsageHistory(
+        duration,
+        options?.instance,
+        currentCluster,
+        options?.customRange
+      ),
     enabled: !!currentCluster && options?.enabled !== false,
     staleTime: options?.staleTime || 10000, // 10 seconds cache
-    refetchInterval: 30000, // Auto refresh every 30 seconds for historical data
+    refetchInterval:
+      options?.customRange || options?.refreshInterval === 0
+        ? false
+        : (options?.refreshInterval ?? 30000),
     retry: 0,
     placeholderData: (prevData, previousQuery) =>
       previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
@@ -79,7 +107,9 @@ export const fetchPodMetrics = (
   duration: string,
   container?: string,
   labelSelector?: string,
-  cluster?: string | null
+  perPod?: boolean,
+  cluster?: string | null,
+  customRange?: CustomTimeRange
 ): Promise<PodMetrics> => {
   let endpoint = `/prometheus/pods/${namespace}/${podName}/metrics?duration=${duration}`
   if (container) {
@@ -88,6 +118,10 @@ export const fetchPodMetrics = (
   if (labelSelector) {
     endpoint += `&labelSelector=${encodeURIComponent(labelSelector)}`
   }
+  if (perPod) {
+    endpoint += '&perPod=true'
+  }
+  endpoint = appendCustomRange(endpoint, customRange)
   return fetchAPI<PodMetrics>(withCurrentClusterPath(endpoint, cluster))
 }
 
@@ -100,6 +134,8 @@ export const usePodMetrics = (
     container?: string
     refreshInterval?: number
     labelSelector?: string
+    perPod?: boolean
+    customRange?: CustomTimeRange
   }
 ) => {
   const { currentCluster } = useCluster()
@@ -112,6 +148,9 @@ export const usePodMetrics = (
       duration,
       options?.container,
       options?.labelSelector,
+      options?.perPod,
+      options?.customRange?.start,
+      options?.customRange?.end,
     ],
     queryFn: () =>
       fetchPodMetrics(
@@ -120,353 +159,69 @@ export const usePodMetrics = (
         duration,
         options?.container,
         options?.labelSelector,
-        currentCluster
+        options?.perPod,
+        currentCluster,
+        options?.customRange
       ),
     enabled: !!currentCluster && !!namespace && !!podName,
     staleTime: options?.staleTime || 10000, // 10 seconds cache
-    refetchInterval: options?.refreshInterval || 30 * 1000, // 1 second
+    refetchInterval:
+      options?.customRange || options?.refreshInterval === 0
+        ? false
+        : (options?.refreshInterval ?? 30 * 1000),
     retry: 0,
     placeholderData: (prevData, previousQuery) =>
       previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
   })
 }
-// Logs API functions
-export interface LogsResponse {
-  logs: string[]
-  container?: string
-  pod: string
-  namespace: string
-}
 
-// Function to fetch static logs (follow=false)
-export const fetchPodLogs = (
+export const usePVCMetrics = (
   namespace: string,
-  podName: string,
+  pvcName: string,
+  duration: string,
   options?: {
-    container?: string
-    tailLines?: number
-    timestamps?: boolean
-    previous?: boolean
-    sinceSeconds?: number
-  }
-): Promise<LogsResponse> => {
-  const params = new URLSearchParams()
-  params.append('follow', 'false') // Explicitly set follow=false for static logs
-
-  if (options?.container) {
-    params.append('container', options.container)
-  }
-  if (options?.tailLines !== undefined) {
-    params.append('tailLines', options.tailLines.toString())
-  }
-  if (options?.timestamps !== undefined) {
-    params.append('timestamps', options.timestamps.toString())
-  }
-  if (options?.previous !== undefined) {
-    params.append('previous', options.previous.toString())
-  }
-  if (options?.sinceSeconds !== undefined) {
-    params.append('sinceSeconds', options.sinceSeconds.toString())
-  }
-
-  const endpoint = `/logs/${namespace}/${podName}${params.toString() ? `?${params.toString()}` : ''}`
-  return fetchAPI<LogsResponse>(endpoint)
-}
-
-// Function to create SSE-based logs connection (follow=true)
-export const createLogsSSEStream = (
-  namespace: string,
-  podName: string,
-  options?: {
-    container?: string
-    tailLines?: number
-    timestamps?: boolean
-    previous?: boolean
-    sinceSeconds?: number
-  },
-  onMessage?: (data: string) => void,
-  onError?: (error: Error) => void,
-  onClose?: () => void,
-  onOpen?: () => void
-): EventSource => {
-  const params = new URLSearchParams()
-  params.append('follow', 'true') // Enable streaming
-
-  if (options?.container) {
-    params.append('container', options.container)
-  }
-  if (options?.tailLines !== undefined) {
-    params.append('tailLines', options.tailLines.toString())
-  }
-  if (options?.timestamps !== undefined) {
-    params.append('timestamps', options.timestamps.toString())
-  }
-  if (options?.previous !== undefined) {
-    params.append('previous', options.previous.toString())
-  }
-  if (options?.sinceSeconds !== undefined) {
-    params.append('sinceSeconds', options.sinceSeconds.toString())
-  }
-
-  appendCurrentClusterParam(params)
-
-  const endpoint = `${API_BASE_URL}/logs/${namespace}/${podName}?${params.toString()}`
-  const eventSource = new EventSource(endpoint, {
-    withCredentials: true,
-  })
-
-  // Handle SSE open event
-  eventSource.onopen = () => {
-    console.log('SSE connection opened')
-    if (onOpen) {
-      onOpen()
-    }
-  }
-
-  // Handle connection established
-  eventSource.addEventListener('connected', (event: MessageEvent) => {
-    console.log('SSE connection established:', event.data)
-  })
-
-  // Handle log messages
-  eventSource.addEventListener('log', (event: MessageEvent) => {
-    if (onMessage) {
-      onMessage(event.data)
-    }
-  })
-
-  // Handle errors from server
-  eventSource.addEventListener('error', (event: MessageEvent) => {
-    try {
-      const errorData = JSON.parse(event.data)
-      if (onError) {
-        onError(new Error(errorData.error))
-      }
-    } catch {
-      // This is not a server error event, likely a connection error
-      console.warn('SSE error event without valid JSON data')
-    }
-  })
-
-  // Handle connection close
-  eventSource.addEventListener('close', () => {
-    eventSource.close()
-    if (onClose) {
-      onClose()
-    }
-  })
-
-  // Handle generic SSE errors (connection issues)
-  eventSource.onerror = (event) => {
-    console.error('SSE connection error:', event)
-    if (eventSource.readyState === EventSource.CLOSED) {
-      console.log('SSE connection closed')
-      if (onClose) {
-        onClose()
-      }
-    } else if (eventSource.readyState === EventSource.CONNECTING) {
-      console.log('SSE reconnecting...')
-    } else {
-      if (onError) {
-        onError(new Error('SSE connection error'))
-      }
-    }
-  }
-
-  return eventSource
-}
-
-// Pod File Browser API
-
-export const useLogsStream = (
-  namespace: string,
-  podName: string,
-  options?: {
-    container?: string
-    tailLines?: number
-    timestamps?: boolean
-    previous?: boolean
-    sinceSeconds?: number
+    refreshInterval?: number
     enabled?: boolean
-    follow?: boolean
+    customRange?: CustomTimeRange
   }
 ) => {
-  const [logs, setLogs] = useState<string[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<Error | null>(null)
-  const [isConnected, setIsConnected] = useState(false)
-  const [downloadSpeed, setDownloadSpeed] = useState(0)
-  const eventSourceRef = useRef<EventSource | null>(null)
-  const networkStatsRef = useRef({
-    lastReset: Date.now(),
-    bytesReceived: 0,
-  })
-  const speedUpdateTimerRef = useRef<NodeJS.Timeout | null>(null)
-
-  const stopStreaming = useCallback(() => {
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close()
-      eventSourceRef.current = null
-    }
-
-    // Clear speed update timer
-    if (speedUpdateTimerRef.current) {
-      clearInterval(speedUpdateTimerRef.current)
-      speedUpdateTimerRef.current = null
-    }
-
-    setIsConnected(false)
-    setIsLoading(false)
-    setDownloadSpeed(0)
-  }, [])
-
-  const startStreaming = useCallback(async () => {
-    if (!namespace || !podName || options?.enabled === false) return
-
-    // Close any existing connection first to prevent race conditions
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close()
-      eventSourceRef.current = null
-    }
-
-    try {
-      setIsLoading(true)
-      setError(null)
-      setLogs([]) // Clear previous logs when starting new stream
-
-      if (options?.follow) {
-        // Use SSE for follow mode
-        const eventSource = createLogsSSEStream(
-          namespace,
-          podName,
-          {
-            container: options?.container,
-            tailLines: options?.tailLines,
-            timestamps: options?.timestamps,
-            previous: options?.previous,
-            sinceSeconds: options?.sinceSeconds,
-          },
-          // onMessage callback
-          (logLine: string) => {
-            // Calculate data size for network speed tracking
-            const dataSize = new Blob([logLine]).size
-            networkStatsRef.current.bytesReceived += dataSize
-
-            setLogs((prev) => [...prev, logLine])
-          },
-          // onError callback
-          (err: Error) => {
-            console.error('SSE error:', err)
-            setError(err)
-            setIsLoading(false)
-            setIsConnected(false)
-          },
-          // onClose callback
-          () => {
-            setIsLoading(false)
-            setIsConnected(false)
-          },
-          // onOpen callback
-          () => {
-            setIsLoading(false)
-            setIsConnected(true)
-            setError(null)
-
-            // Reset network stats and start speed tracking
-            networkStatsRef.current = {
-              lastReset: Date.now(),
-              bytesReceived: 0,
-            }
-            setDownloadSpeed(0)
-
-            // Start periodic speed update timer
-            if (speedUpdateTimerRef.current) {
-              clearInterval(speedUpdateTimerRef.current)
-            }
-            speedUpdateTimerRef.current = setInterval(() => {
-              const now = Date.now()
-              const stats = networkStatsRef.current
-              const timeDiff = (now - stats.lastReset) / 1000
-
-              if (timeDiff > 0) {
-                const downloadSpeedValue = stats.bytesReceived / timeDiff
-                setDownloadSpeed(downloadSpeedValue)
-
-                // Reset counters every 3 seconds
-                if (timeDiff >= 3) {
-                  stats.lastReset = now
-                  stats.bytesReceived = 0
-                }
-              }
-            }, 500)
-          }
+  const { currentCluster } = useCluster()
+  return useQuery({
+    queryKey: [
+      'pvc-metrics',
+      currentCluster,
+      namespace,
+      pvcName,
+      duration,
+      options?.customRange?.start,
+      options?.customRange?.end,
+    ],
+    queryFn: () =>
+      fetchAPI<PVCMetrics>(
+        withCurrentClusterPath(
+          appendCustomRange(
+            `/prometheus/pvcs/${namespace}/${pvcName}/metrics?duration=${duration}`,
+            options?.customRange
+          ),
+          currentCluster
         )
-
-        eventSourceRef.current = eventSource
-      } else {
-        // Use static fetch for non-follow mode
-        const response = await fetchPodLogs(namespace, podName, {
-          container: options?.container,
-          tailLines: options?.tailLines,
-          timestamps: options?.timestamps,
-          previous: options?.previous,
-          sinceSeconds: options?.sinceSeconds,
-        })
-
-        setLogs(response.logs || [])
-      }
-    } catch (err) {
-      if (err instanceof Error) {
-        setError(err)
-      }
-    } finally {
-      if (!options?.follow) {
-        setIsLoading(false)
-        setIsConnected(false)
-      }
-    }
-  }, [
-    namespace,
-    podName,
-    options?.container,
-    options?.tailLines,
-    options?.timestamps,
-    options?.previous,
-    options?.sinceSeconds,
-    options?.enabled,
-    options?.follow,
-  ])
-
-  const refetch = useCallback(() => {
-    stopStreaming()
-    setTimeout(startStreaming, 100) // Small delay to ensure cleanup
-  }, [stopStreaming, startStreaming])
-
-  useEffect(() => {
-    if (options?.enabled !== false) {
-      startStreaming()
-    }
-
-    return () => {
-      stopStreaming()
-    }
-  }, [startStreaming, stopStreaming, options?.enabled])
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return stopStreaming
-  }, [stopStreaming])
-
-  return {
-    logs,
-    isLoading,
-    error,
-    isConnected,
-    downloadSpeed,
-    refetch,
-    stopStreaming,
-  }
+      ),
+    enabled:
+      !!currentCluster &&
+      !!namespace &&
+      !!pvcName &&
+      options?.enabled !== false,
+    staleTime: 10000,
+    refetchInterval:
+      options?.customRange || options?.refreshInterval === 0
+        ? false
+        : (options?.refreshInterval ?? 30 * 1000),
+    retry: 0,
+    placeholderData: (prevData, previousQuery) =>
+      previousQuery?.queryKey[1] === currentCluster ? prevData : undefined,
+  })
 }
+
 export const useLogsWebSocket = (
   namespace: string,
   podName: string,

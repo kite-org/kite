@@ -56,7 +56,7 @@ type Manager struct {
 func NewManager(onChange func()) *Manager {
 	m := &Manager{
 		onChange:      onChange,
-		jwtSecret:     common.JwtSecret,
+		jwtSecret:     common.GetJWTSecret(),
 		registrations: make(map[string]registeredCluster),
 	}
 	m.server = remotedialer.New(m.authorize, remotedialer.DefaultErrorWriter)
