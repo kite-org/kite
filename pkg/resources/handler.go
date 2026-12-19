@@ -207,12 +207,12 @@ func newResourceHandlers() map[string]resourceHandler {
 			newResourceVersionCandidate("storagemigration.k8s.io/v1beta1", string(common.StorageVersionMigrations), NewGenericResourceHandler[*storagemigrationv1beta1.StorageVersionMigration, *storagemigrationv1beta1.StorageVersionMigrationList](common.StorageVersionMigrations)),
 		),
 		string(common.PodMetrics): newVersionedResourceHandler(
-			newResourceVersionCandidate("metrics.k8s.io/v1", string(common.PodMetrics), NewGenericResourceHandler[*metricsv1.PodMetrics, *metricsv1.PodMetricsList](common.PodMetrics)),
-			newResourceVersionCandidate("metrics.k8s.io/v1beta1", string(common.PodMetrics), NewGenericResourceHandler[*metricsv1beta1.PodMetrics, *metricsv1beta1.PodMetricsList](common.PodMetrics)),
+			newResourceVersionCandidate("metrics.k8s.io/v1", string(common.Pods), NewGenericResourceHandler[*metricsv1.PodMetrics, *metricsv1.PodMetricsList](common.PodMetrics)),
+			newResourceVersionCandidate("metrics.k8s.io/v1beta1", string(common.Pods), NewGenericResourceHandler[*metricsv1beta1.PodMetrics, *metricsv1beta1.PodMetricsList](common.PodMetrics)),
 		),
 		string(common.NodeMetrics): newVersionedResourceHandler(
-			newResourceVersionCandidate("metrics.k8s.io/v1", string(common.NodeMetrics), NewGenericResourceHandler[*metricsv1.NodeMetrics, *metricsv1.NodeMetricsList](common.NodeMetrics)),
-			newResourceVersionCandidate("metrics.k8s.io/v1beta1", string(common.NodeMetrics), NewGenericResourceHandler[*metricsv1beta1.NodeMetrics, *metricsv1beta1.NodeMetricsList](common.NodeMetrics)),
+			newResourceVersionCandidate("metrics.k8s.io/v1", string(common.Nodes), NewGenericResourceHandler[*metricsv1.NodeMetrics, *metricsv1.NodeMetricsList](common.NodeMetrics)),
+			newResourceVersionCandidate("metrics.k8s.io/v1beta1", string(common.Nodes), NewGenericResourceHandler[*metricsv1beta1.NodeMetrics, *metricsv1beta1.NodeMetricsList](common.NodeMetrics)),
 		),
 		string(common.HorizontalPodAutoscalers): newVersionedResourceHandler(
 			newResourceVersionCandidate("autoscaling/v2", string(common.HorizontalPodAutoscalers), NewGenericResourceHandler[*autoscalingv2.HorizontalPodAutoscaler, *autoscalingv2.HorizontalPodAutoscalerList](common.HorizontalPodAutoscalers)),

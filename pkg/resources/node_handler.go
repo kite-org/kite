@@ -309,24 +309,31 @@ func (h *NodeHandler) List(c *gin.Context) {
 		return
 	}
 
-	if err := cs.K8sClient.List(c.Request.Context(), &nodeMetrics); err != nil {
-		if isMetricsV1Unavailable(err) {
-			var betaNodeMetrics metricsv1beta1.NodeMetricsList
-			if betaErr := cs.K8sClient.List(c.Request.Context(), &betaNodeMetrics); betaErr != nil {
-				klog.Warningf("Failed to list node metrics: %v", betaErr)
+	useBeta := cs.K8sClient.MetricsV1Unavailable()
+	if !useBeta {
+		if err := cs.K8sClient.List(c.Request.Context(), &nodeMetrics); err != nil {
+			if isMetricsV1Unavailable(err) {
+				cs.K8sClient.MarkMetricsV1Unavailable()
+				useBeta = true
 			} else {
-				nodeMetrics.Items = make([]metricsv1.NodeMetrics, len(betaNodeMetrics.Items))
-				for i, item := range betaNodeMetrics.Items {
-					nodeMetrics.Items[i] = metricsv1.NodeMetrics{
-						ObjectMeta: item.ObjectMeta,
-						Timestamp:  item.Timestamp,
-						Window:     item.Window,
-						Usage:      item.Usage,
-					}
+				klog.Warningf("Failed to list node metrics: %v", err)
+			}
+		}
+	}
+	if useBeta {
+		var betaNodeMetrics metricsv1beta1.NodeMetricsList
+		if betaErr := cs.K8sClient.List(c.Request.Context(), &betaNodeMetrics); betaErr != nil {
+			klog.Warningf("Failed to list node metrics: %v", betaErr)
+		} else {
+			nodeMetrics.Items = make([]metricsv1.NodeMetrics, len(betaNodeMetrics.Items))
+			for i, item := range betaNodeMetrics.Items {
+				nodeMetrics.Items[i] = metricsv1.NodeMetrics{
+					ObjectMeta: item.ObjectMeta,
+					Timestamp:  item.Timestamp,
+					Window:     item.Window,
+					Usage:      item.Usage,
 				}
 			}
-		} else {
-			klog.Warningf("Failed to list node metrics: %v", err)
 		}
 	}
 

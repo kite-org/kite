@@ -270,11 +270,20 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 
 	if labelSelector != "" {
 		listOpts := metav1.ListOptions{LabelSelector: labelSelector}
-		podMetricsList, err := cs.K8sClient.MetricsClient.MetricsV1().PodMetricses(namespace).List(ctx, listOpts)
-		if err != nil {
-			if !apierrors.IsNotFound(err) {
-				return nil, err
+		var podMetricsList *metricsv1.PodMetricsList
+		useBeta := cs.K8sClient.MetricsV1Unavailable()
+		if !useBeta {
+			var err error
+			podMetricsList, err = cs.K8sClient.MetricsClient.MetricsV1().PodMetricses(namespace).List(ctx, listOpts)
+			if err != nil {
+				if !apierrors.IsNotFound(err) {
+					return nil, err
+				}
+				cs.K8sClient.MarkMetricsV1Unavailable()
+				useBeta = true
 			}
+		}
+		if useBeta {
 			betaList, betaErr := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).List(ctx, listOpts)
 			if betaErr != nil {
 				return nil, betaErr
@@ -301,14 +310,26 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 	}
 
 	// single pod
-	podMetrics, err := cs.K8sClient.MetricsClient.MetricsV1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
-	if err != nil {
-		if !apierrors.IsNotFound(err) {
-			return nil, err
+	var podMetrics *metricsv1.PodMetrics
+	useBeta := cs.K8sClient.MetricsV1Unavailable()
+	probedV1 := !useBeta
+	if !useBeta {
+		var err error
+		podMetrics, err = cs.K8sClient.MetricsClient.MetricsV1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
+		if err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, err
+			}
+			useBeta = true
 		}
+	}
+	if useBeta {
 		betaMetrics, betaErr := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
 		if betaErr != nil {
 			return nil, betaErr
+		}
+		if probedV1 {
+			cs.K8sClient.MarkMetricsV1Unavailable()
 		}
 		podMetrics = convertBetaPodMetrics(betaMetrics)
 	}
