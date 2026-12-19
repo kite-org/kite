@@ -19,6 +19,7 @@ import (
 	certificatesv1beta1 "k8s.io/api/certificates/v1beta1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	coordinationv1alpha2 "k8s.io/api/coordination/v1alpha2"
+	coordinationv1beta1 "k8s.io/api/coordination/v1beta1"
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
 	discoveryv1beta1 "k8s.io/api/discovery/v1beta1"
@@ -35,17 +36,21 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	resourcev1 "k8s.io/api/resource/v1"
 	resourcev1alpha3 "k8s.io/api/resource/v1alpha3"
+	resourcev1beta2 "k8s.io/api/resource/v1beta2"
 	schedulingv1 "k8s.io/api/scheduling/v1"
-	schedulingv1alpha2 "k8s.io/api/scheduling/v1alpha2"
+	schedulingv1alpha3 "k8s.io/api/scheduling/v1alpha3"
+	schedulingv1beta1 "k8s.io/api/scheduling/v1beta1"
 	storagev1 "k8s.io/api/storage/v1"
 	storagev1beta1 "k8s.io/api/storage/v1beta1"
+	storagemigrationv1 "k8s.io/api/storagemigration/v1"
 	storagemigrationv1beta1 "k8s.io/api/storagemigration/v1beta1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
-	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1"
+	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 )
 
 type resourceHandler interface {
@@ -144,14 +149,30 @@ func newResourceHandlers() map[string]resourceHandler {
 		string(common.ClusterRoles):               NewGenericResourceHandler[*rbacv1.ClusterRole, *rbacv1.ClusterRoleList](common.ClusterRoles),
 		string(common.ClusterRoleBindings):        NewGenericResourceHandler[*rbacv1.ClusterRoleBinding, *rbacv1.ClusterRoleBindingList](common.ClusterRoleBindings),
 		string(common.CertificateSigningRequests): NewGenericResourceHandler[*certificatesv1.CertificateSigningRequest, *certificatesv1.CertificateSigningRequestList](common.CertificateSigningRequests),
-		string(common.ClusterTrustBundles):        NewGenericResourceHandler[*certificatesv1alpha1.ClusterTrustBundle, *certificatesv1alpha1.ClusterTrustBundleList](common.ClusterTrustBundles),
-		string(common.PodCertificateRequests):     NewGenericResourceHandler[*certificatesv1beta1.PodCertificateRequest, *certificatesv1beta1.PodCertificateRequestList](common.PodCertificateRequests),
-		string(common.Leases):                     NewGenericResourceHandler[*coordinationv1.Lease, *coordinationv1.LeaseList](common.Leases),
-		string(common.LeaseCandidates):            NewGenericResourceHandler[*coordinationv1alpha2.LeaseCandidate, *coordinationv1alpha2.LeaseCandidateList](common.LeaseCandidates),
-		string(common.RuntimeClasses):             NewGenericResourceHandler[*nodev1.RuntimeClass, *nodev1.RuntimeClassList](common.RuntimeClasses),
-		string(common.PriorityClasses):            NewGenericResourceHandler[*schedulingv1.PriorityClass, *schedulingv1.PriorityClassList](common.PriorityClasses),
-		string(common.Workloads):                  NewGenericResourceHandler[*schedulingv1alpha2.Workload, *schedulingv1alpha2.WorkloadList](common.Workloads),
-		string(common.PodGroups):                  NewGenericResourceHandler[*schedulingv1alpha2.PodGroup, *schedulingv1alpha2.PodGroupList](common.PodGroups),
+		string(common.ClusterTrustBundles): newVersionedResourceHandler(
+			newResourceVersionCandidate("certificates.k8s.io/v1", string(common.ClusterTrustBundles), NewGenericResourceHandler[*certificatesv1.ClusterTrustBundle, *certificatesv1.ClusterTrustBundleList](common.ClusterTrustBundles)),
+			newResourceVersionCandidate("certificates.k8s.io/v1beta1", string(common.ClusterTrustBundles), NewGenericResourceHandler[*certificatesv1beta1.ClusterTrustBundle, *certificatesv1beta1.ClusterTrustBundleList](common.ClusterTrustBundles)),
+			newResourceVersionCandidate("certificates.k8s.io/v1alpha1", string(common.ClusterTrustBundles), NewGenericResourceHandler[*certificatesv1alpha1.ClusterTrustBundle, *certificatesv1alpha1.ClusterTrustBundleList](common.ClusterTrustBundles)),
+		),
+		string(common.PodCertificateRequests): newVersionedResourceHandler(
+			newResourceVersionCandidate("certificates.k8s.io/v1", string(common.PodCertificateRequests), NewGenericResourceHandler[*certificatesv1.PodCertificateRequest, *certificatesv1.PodCertificateRequestList](common.PodCertificateRequests)),
+			newResourceVersionCandidate("certificates.k8s.io/v1beta1", string(common.PodCertificateRequests), NewGenericResourceHandler[*certificatesv1beta1.PodCertificateRequest, *certificatesv1beta1.PodCertificateRequestList](common.PodCertificateRequests)),
+		),
+		string(common.Leases): NewGenericResourceHandler[*coordinationv1.Lease, *coordinationv1.LeaseList](common.Leases),
+		string(common.LeaseCandidates): newVersionedResourceHandler(
+			newResourceVersionCandidate("coordination.k8s.io/v1beta1", string(common.LeaseCandidates), NewGenericResourceHandler[*coordinationv1beta1.LeaseCandidate, *coordinationv1beta1.LeaseCandidateList](common.LeaseCandidates)),
+			newResourceVersionCandidate("coordination.k8s.io/v1alpha2", string(common.LeaseCandidates), NewGenericResourceHandler[*coordinationv1alpha2.LeaseCandidate, *coordinationv1alpha2.LeaseCandidateList](common.LeaseCandidates)),
+		),
+		string(common.RuntimeClasses):  NewGenericResourceHandler[*nodev1.RuntimeClass, *nodev1.RuntimeClassList](common.RuntimeClasses),
+		string(common.PriorityClasses): NewGenericResourceHandler[*schedulingv1.PriorityClass, *schedulingv1.PriorityClassList](common.PriorityClasses),
+		string(common.Workloads): newVersionedResourceHandler(
+			newResourceVersionCandidate("scheduling.k8s.io/v1beta1", string(common.Workloads), NewGenericResourceHandler[*schedulingv1beta1.Workload, *schedulingv1beta1.WorkloadList](common.Workloads)),
+			newResourceVersionCandidate("scheduling.k8s.io/v1alpha3", string(common.Workloads), NewGenericResourceHandler[*schedulingv1alpha3.Workload, *schedulingv1alpha3.WorkloadList](common.Workloads)),
+		),
+		string(common.PodGroups): newVersionedResourceHandler(
+			newResourceVersionCandidate("scheduling.k8s.io/v1beta1", string(common.PodGroups), NewGenericResourceHandler[*schedulingv1beta1.PodGroup, *schedulingv1beta1.PodGroupList](common.PodGroups)),
+			newResourceVersionCandidate("scheduling.k8s.io/v1alpha3", string(common.PodGroups), NewGenericResourceHandler[*schedulingv1alpha3.PodGroup, *schedulingv1alpha3.PodGroupList](common.PodGroups)),
+		),
 		string(common.FlowSchemas): newVersionedResourceHandler(
 			newResourceVersionCandidate("flowcontrol.apiserver.k8s.io/v1", string(common.FlowSchemas), NewGenericResourceHandler[*flowcontrolv1.FlowSchema, *flowcontrolv1.FlowSchemaList](common.FlowSchemas)),
 			newResourceVersionCandidate("flowcontrol.apiserver.k8s.io/v1beta3", string(common.FlowSchemas), NewGenericResourceHandler[*flowcontrolv1beta3.FlowSchema, *flowcontrolv1beta3.FlowSchemaList](common.FlowSchemas)),
@@ -174,12 +195,25 @@ func newResourceHandlers() map[string]resourceHandler {
 		string(common.ResourceClaims):                    NewGenericResourceHandler[*resourcev1.ResourceClaim, *resourcev1.ResourceClaimList](common.ResourceClaims),
 		string(common.DeviceClasses):                     NewGenericResourceHandler[*resourcev1.DeviceClass, *resourcev1.DeviceClassList](common.DeviceClasses),
 		string(common.ResourceClaimTemplates):            NewGenericResourceHandler[*resourcev1.ResourceClaimTemplate, *resourcev1.ResourceClaimTemplateList](common.ResourceClaimTemplates),
-		string(common.DeviceTaintRules):                  NewGenericResourceHandler[*resourcev1alpha3.DeviceTaintRule, *resourcev1alpha3.DeviceTaintRuleList](common.DeviceTaintRules),
-		string(common.ResourcePoolStatusRequests):        NewGenericResourceHandler[*resourcev1alpha3.ResourcePoolStatusRequest, *resourcev1alpha3.ResourcePoolStatusRequestList](common.ResourcePoolStatusRequests),
-		string(common.StorageVersions):                   NewGenericResourceHandler[*apiserverinternalv1alpha1.StorageVersion, *apiserverinternalv1alpha1.StorageVersionList](common.StorageVersions),
-		string(common.StorageVersionMigrations):          NewGenericResourceHandler[*storagemigrationv1beta1.StorageVersionMigration, *storagemigrationv1beta1.StorageVersionMigrationList](common.StorageVersionMigrations),
-		string(common.PodMetrics):                        NewGenericResourceHandler[*metricsv1.PodMetrics, *metricsv1.PodMetricsList](common.PodMetrics),
-		string(common.NodeMetrics):                       NewGenericResourceHandler[*metricsv1.NodeMetrics, *metricsv1.NodeMetricsList](common.NodeMetrics),
+		string(common.DeviceTaintRules): newVersionedResourceHandler(
+			newResourceVersionCandidate("resource.k8s.io/v1", string(common.DeviceTaintRules), NewGenericResourceHandler[*resourcev1.DeviceTaintRule, *resourcev1.DeviceTaintRuleList](common.DeviceTaintRules)),
+			newResourceVersionCandidate("resource.k8s.io/v1beta2", string(common.DeviceTaintRules), NewGenericResourceHandler[*resourcev1beta2.DeviceTaintRule, *resourcev1beta2.DeviceTaintRuleList](common.DeviceTaintRules)),
+			newResourceVersionCandidate("resource.k8s.io/v1alpha3", string(common.DeviceTaintRules), NewGenericResourceHandler[*resourcev1alpha3.DeviceTaintRule, *resourcev1alpha3.DeviceTaintRuleList](common.DeviceTaintRules)),
+		),
+		string(common.ResourcePoolStatusRequests): NewGenericResourceHandler[*resourcev1alpha3.ResourcePoolStatusRequest, *resourcev1alpha3.ResourcePoolStatusRequestList](common.ResourcePoolStatusRequests),
+		string(common.StorageVersions):            NewGenericResourceHandler[*apiserverinternalv1alpha1.StorageVersion, *apiserverinternalv1alpha1.StorageVersionList](common.StorageVersions),
+		string(common.StorageVersionMigrations): newVersionedResourceHandler(
+			newResourceVersionCandidate("storagemigration.k8s.io/v1", string(common.StorageVersionMigrations), NewGenericResourceHandler[*storagemigrationv1.StorageVersionMigration, *storagemigrationv1.StorageVersionMigrationList](common.StorageVersionMigrations)),
+			newResourceVersionCandidate("storagemigration.k8s.io/v1beta1", string(common.StorageVersionMigrations), NewGenericResourceHandler[*storagemigrationv1beta1.StorageVersionMigration, *storagemigrationv1beta1.StorageVersionMigrationList](common.StorageVersionMigrations)),
+		),
+		string(common.PodMetrics): newVersionedResourceHandler(
+			newResourceVersionCandidate("metrics.k8s.io/v1", string(common.PodMetrics), NewGenericResourceHandler[*metricsv1.PodMetrics, *metricsv1.PodMetricsList](common.PodMetrics)),
+			newResourceVersionCandidate("metrics.k8s.io/v1beta1", string(common.PodMetrics), NewGenericResourceHandler[*metricsv1beta1.PodMetrics, *metricsv1beta1.PodMetricsList](common.PodMetrics)),
+		),
+		string(common.NodeMetrics): newVersionedResourceHandler(
+			newResourceVersionCandidate("metrics.k8s.io/v1", string(common.NodeMetrics), NewGenericResourceHandler[*metricsv1.NodeMetrics, *metricsv1.NodeMetricsList](common.NodeMetrics)),
+			newResourceVersionCandidate("metrics.k8s.io/v1beta1", string(common.NodeMetrics), NewGenericResourceHandler[*metricsv1beta1.NodeMetrics, *metricsv1beta1.NodeMetricsList](common.NodeMetrics)),
+		),
 		string(common.HorizontalPodAutoscalers): newVersionedResourceHandler(
 			newResourceVersionCandidate("autoscaling/v2", string(common.HorizontalPodAutoscalers), NewGenericResourceHandler[*autoscalingv2.HorizontalPodAutoscaler, *autoscalingv2.HorizontalPodAutoscalerList](common.HorizontalPodAutoscalers)),
 			newResourceVersionCandidate("autoscaling/v1", string(common.HorizontalPodAutoscalers), NewGenericResourceHandler[*autoscalingv1.HorizontalPodAutoscaler, *autoscalingv1.HorizontalPodAutoscalerList](common.HorizontalPodAutoscalers)),
