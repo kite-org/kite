@@ -287,7 +287,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 		},
 		{
 			Name:        "get_helm_release",
-			Description: "Get details of one Helm release, including chart info, status, managed resources, and optionally user-supplied values, notes, or rendered manifest.",
+			Description: "Get details of one Helm release, including chart info, status, managed resources, and optionally user-supplied values, chart default values, notes, or rendered manifest.",
 			Properties: map[string]any{
 				"name": map[string]any{
 					"type":        "string",
@@ -300,6 +300,18 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				"include_values": map[string]any{
 					"type":        "boolean",
 					"description": "Include user-supplied values YAML with sensitive values redacted. Defaults to true.",
+				},
+				"include_default_values": map[string]any{
+					"type":        "boolean",
+					"description": "Include the installed chart's default values (returns a compact outline for large charts; pair with default_values_path or default_values_search to inspect specific sections). Defaults to false.",
+				},
+				"default_values_path": map[string]any{
+					"type":        "string",
+					"description": "Optional dot-separated key path in the installed chart's default values (e.g. 'ingress' or 'controller.service'). Implies include_default_values.",
+				},
+				"default_values_search": map[string]any{
+					"type":        "string",
+					"description": "Optional case-insensitive keyword search in the installed chart's default values. Implies include_default_values.",
 				},
 				"include_manifest": map[string]any{
 					"type":        "boolean",
@@ -356,6 +368,38 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 			},
 		},
 		{
+			Name:        "get_helm_chart_values",
+			Description: "Inspect the default values.yaml of a Helm chart from a configured Kite repository or ArtifactHub before installing or upgrading. Returns the full commented values.yaml for small charts, or a compact top-level outline for large charts; use path or search to fetch specific sections without bloating context.",
+			Properties: map[string]any{
+				"repository": map[string]any{
+					"type":        "string",
+					"description": "Helm repository name (configured Kite repository name or ArtifactHub repository name, as returned by search_helm_charts).",
+				},
+				"chart": map[string]any{
+					"type":        "string",
+					"description": "Chart name (as returned by search_helm_charts).",
+				},
+				"source": map[string]any{
+					"type":        "string",
+					"description": "Chart source: 'repository' for configured Kite repositories, or 'artifacthub' for ArtifactHub. Defaults to 'repository'.",
+					"enum":        []string{"repository", "artifacthub"},
+				},
+				"version": map[string]any{
+					"type":        "string",
+					"description": "Optional chart version. Omit to inspect the latest version.",
+				},
+				"path": map[string]any{
+					"type":        "string",
+					"description": "Optional dot-separated YAML key path (e.g. 'ingress' or 'controller.service') to extract only that section with its comments.",
+				},
+				"search": map[string]any{
+					"type":        "string",
+					"description": "Optional case-insensitive keyword to search keys, values, and comments in values.yaml and return matching snippets with context.",
+				},
+			},
+			Required: []string{"repository", "chart"},
+		},
+		{
 			Name:        "install_helm_release",
 			Description: "Install a Helm chart as a new release in a namespace. This is a mutation and requires user confirmation.",
 			Properties: map[string]any{
@@ -382,7 +426,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				},
 				"values": map[string]any{
 					"type":        "string",
-					"description": "Optional YAML string of Helm values overrides.",
+					"description": "Optional YAML string of only the Helm values to override (do not copy unchanged chart defaults). Call get_helm_chart_values first to verify exact key names and defaults.",
 				},
 				"description": map[string]any{
 					"type":        "string",
@@ -426,7 +470,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				},
 				"values": map[string]any{
 					"type":        "string",
-					"description": "Optional YAML string of only the Helm values to change; omitted keys keep their previous values. Set a key to null to remove a previously set value and fall back to the chart default.",
+					"description": "Optional YAML string of only the Helm values to change; omitted keys keep their previous values. Set a key to null to remove a previously set value and fall back to the chart default. Verify key names first with get_helm_chart_values (for a new chart) or get_helm_release with default_values_path/default_values_search (for the installed chart).",
 				},
 				"values_strategy": map[string]any{
 					"type":        "string",

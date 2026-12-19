@@ -78,6 +78,15 @@ function summarizeToolTarget(
     if (query && repo) return `${repo}: ${query}`
     return query || repo
   }
+  if (toolName === 'get_helm_chart_values') {
+    const repo = typeof args.repository === 'string' ? args.repository : ''
+    const chart = typeof args.chart === 'string' ? args.chart : ''
+    const path = typeof args.path === 'string' ? args.path : ''
+    const search = typeof args.search === 'string' ? args.search : ''
+    const base = repo && chart ? `${repo}/${chart}` : chart || repo
+    const filter = path || (search ? `?${search}` : '')
+    return filter ? `${base} (${filter})` : base
+  }
   if (kind && name) return ns ? `${kind} ${ns}/${name}` : `${kind} ${name}`
   if (kind) return ns ? `${kind} (${ns})` : kind
   return ''
