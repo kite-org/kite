@@ -19,7 +19,8 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/klog/v2"
 	"k8s.io/kubectl/pkg/drain"
-	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1"
+	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -309,7 +310,24 @@ func (h *NodeHandler) List(c *gin.Context) {
 	}
 
 	if err := cs.K8sClient.List(c.Request.Context(), &nodeMetrics); err != nil {
-		klog.Warningf("Failed to list node metrics: %v", err)
+		if isMetricsV1Unavailable(err) {
+			var betaNodeMetrics metricsv1beta1.NodeMetricsList
+			if betaErr := cs.K8sClient.List(c.Request.Context(), &betaNodeMetrics); betaErr != nil {
+				klog.Warningf("Failed to list node metrics: %v", betaErr)
+			} else {
+				nodeMetrics.Items = make([]metricsv1.NodeMetrics, len(betaNodeMetrics.Items))
+				for i, item := range betaNodeMetrics.Items {
+					nodeMetrics.Items[i] = metricsv1.NodeMetrics{
+						ObjectMeta: item.ObjectMeta,
+						Timestamp:  item.Timestamp,
+						Window:     item.Window,
+						Usage:      item.Usage,
+					}
+				}
+			}
+		} else {
+			klog.Warningf("Failed to list node metrics: %v", err)
+		}
 	}
 
 	nodeMetricsMap := buildNodeMetricsMap(nodeMetrics.Items)

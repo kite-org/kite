@@ -23,14 +23,18 @@ import (
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/rbac"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
 	"k8s.io/apimachinery/pkg/watch"
 	utilexec "k8s.io/client-go/util/exec"
 	"k8s.io/klog/v2"
-	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1"
+	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -175,7 +179,31 @@ func (h *PodHandler) ListMetrics(c *gin.Context) (map[string]metricsv1.PodMetric
 		listOpts = append(listOpts, client.MatchingLabelsSelector{Selector: labelSelectorOption})
 	}
 	if err := cs.K8sClient.List(c.Request.Context(), &metricsList, listOpts...); err != nil {
-		klog.Warningf("Failed to list pod metrics: %v", err)
+		if isMetricsV1Unavailable(err) {
+			var betaList metricsv1beta1.PodMetricsList
+			if betaErr := cs.K8sClient.List(c.Request.Context(), &betaList, listOpts...); betaErr != nil {
+				klog.Warningf("Failed to list pod metrics: %v", betaErr)
+			} else {
+				metricsList.Items = make([]metricsv1.PodMetrics, len(betaList.Items))
+				for i, item := range betaList.Items {
+					containers := make([]metricsv1.ContainerMetrics, len(item.Containers))
+					for j, ctr := range item.Containers {
+						containers[j] = metricsv1.ContainerMetrics{
+							Name:  ctr.Name,
+							Usage: ctr.Usage,
+						}
+					}
+					metricsList.Items[i] = metricsv1.PodMetrics{
+						ObjectMeta: item.ObjectMeta,
+						Timestamp:  item.Timestamp,
+						Window:     item.Window,
+						Containers: containers,
+					}
+				}
+			}
+		} else {
+			klog.Warningf("Failed to list pod metrics: %v", err)
+		}
 	}
 
 	metricsMap := lo.KeyBy(metricsList.Items, func(item metricsv1.PodMetrics) string {
@@ -183,6 +211,10 @@ func (h *PodHandler) ListMetrics(c *gin.Context) (map[string]metricsv1.PodMetric
 	})
 
 	return metricsMap, nil
+}
+
+func isMetricsV1Unavailable(err error) bool {
+	return apierrors.IsNotFound(err) || meta.IsNoMatchError(err) || runtime.IsNotRegisteredError(err)
 }
 
 func (h *PodHandler) List(c *gin.Context) {

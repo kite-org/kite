@@ -27,7 +27,8 @@ import (
 	"k8s.io/klog/v2"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 
-	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1"
+	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	metricsclient "k8s.io/metrics/pkg/client/clientset/versioned"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
@@ -86,6 +87,7 @@ func init() {
 	_ = scheme.AddToScheme(runtimeScheme)
 	_ = apiextensionsv1.AddToScheme(runtimeScheme)
 	_ = metricsv1.AddToScheme(runtimeScheme)
+	_ = metricsv1beta1.AddToScheme(runtimeScheme)
 }
 
 func controllerRuntimeLogger(logger logr.Logger) logr.Logger {
@@ -284,6 +286,8 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 					DisableFor: []client.Object{
 						&metricsv1.PodMetrics{},
 						&metricsv1.NodeMetrics{},
+						&metricsv1beta1.PodMetrics{},
+						&metricsv1beta1.NodeMetrics{},
 						&corev1.Event{},
 					},
 				},
