@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { IconLoader } from '@tabler/icons-react'
 import {
   createColumnHelper,
@@ -42,6 +42,7 @@ export function PodTable(props: {
       columnHelper.accessor((row) => row.metadata?.name || '', {
         id: 'name',
         header: 'Name',
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => {
           const meta = row.original.metadata
           if (!meta?.name) return '-'
@@ -80,6 +81,7 @@ export function PodTable(props: {
       columnHelper.accessor((row) => getPodStatus(row).reason, {
         id: 'status',
         header: 'Status',
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => {
           const status = getPodStatus(row.original)
           return (
@@ -107,6 +109,7 @@ export function PodTable(props: {
       columnHelper.accessor((row) => row.status?.podIP || '', {
         id: 'ip',
         header: 'IP',
+        sortingFn: 'alphanumeric',
         cell: ({ getValue }) => (
           <span className="font-mono text-xs text-muted-foreground">
             {getValue() || '-'}
@@ -119,6 +122,7 @@ export function PodTable(props: {
             columnHelper.accessor((row) => row.spec?.nodeName || '', {
               id: 'node',
               header: 'Node',
+              sortingFn: 'alphanumeric',
               cell: ({ getValue }) => {
                 const nodeName = getValue()
                 if (!nodeName) return '-'
@@ -134,21 +138,27 @@ export function PodTable(props: {
               },
             }),
           ]),
-      columnHelper.accessor((row) => row.metadata?.creationTimestamp || '', {
-        id: 'created',
-        header: 'Created',
-        cell: ({ getValue }) => {
-          const timestamp = getValue()
-          return (
-            <span
-              className="text-xs text-muted-foreground tabular-nums"
-              title={timestamp ? formatDate(timestamp, true) : undefined}
-            >
-              {timestamp ? getAge(timestamp) : '-'}
-            </span>
-          )
+      columnHelper.accessor(
+        (row) => {
+          const ts = row.metadata?.creationTimestamp
+          return ts ? Date.parse(ts) || 0 : 0
         },
-      }),
+        {
+          id: 'created',
+          header: 'Created',
+          cell: ({ row }) => {
+            const timestamp = row.original.metadata?.creationTimestamp
+            return (
+              <span
+                className="text-xs text-muted-foreground tabular-nums"
+                title={timestamp ? formatDate(timestamp, true) : undefined}
+              >
+                {timestamp ? getAge(timestamp) : '-'}
+              </span>
+            )
+          },
+        }
+      ),
     ],
     [props.hiddenNode]
   )
@@ -157,21 +167,34 @@ export function PodTable(props: {
     data,
     columns,
     state: { sorting, pagination },
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      setSorting(updater)
+      setPagination((prev) =>
+        prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }
+      )
+    },
     onPaginationChange: setPagination,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    getRowId: (row) => {
+    autoResetPageIndex: false,
+    getRowId: (row, index) => {
       const metadata = row.metadata
       return (
         metadata?.uid ||
         (metadata?.namespace
           ? `${metadata.namespace}/${metadata.name}`
-          : metadata?.name || '')
+          : metadata?.name || String(index))
       )
     },
   })
+
+  const lastPageIndex = Math.max(0, table.getPageCount() - 1)
+  useEffect(() => {
+    if (pagination.pageIndex > lastPageIndex) {
+      setPagination((prev) => ({ ...prev, pageIndex: lastPageIndex }))
+    }
+  }, [lastPageIndex, pagination.pageIndex])
 
   if (isLoading) {
     return (
@@ -192,13 +215,21 @@ export function PodTable(props: {
           columnCount={columns.length}
           isLoading={false}
           data={data}
-          emptyState={null}
+          emptyState={
+            data.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                No pods found
+              </div>
+            ) : null
+          }
           hasActiveFilters={false}
           filteredRowCount={table.getFilteredRowModel().rows.length}
           totalRowCount={table.getFilteredRowModel().rows.length}
           searchQuery=""
           pagination={pagination}
           setPagination={setPagination}
+          shrinkFirstColumn={false}
+          showAllPageSize={false}
         />
       </CardContent>
     </Card>
