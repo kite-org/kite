@@ -28,7 +28,7 @@ import {
   getAnsiClassNames,
   parseAnsi,
 } from '@/lib/ansi-parser'
-import { MonacoEditor } from '@/lib/monaco-loader'
+import { MonacoEditor, useMonacoThemeOverride } from '@/lib/monaco-loader'
 import { defineMonacoLogThemes } from '@/lib/monaco-theme'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -126,6 +126,11 @@ export function LogViewerPanel({
   const panelRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
   const [editorReady, setEditorReady] = useState(false)
+  const logThemeName = `log-theme-${logTheme}`
+  // Monaco has one theme per page. Keep its log theme while this editor is
+  // mounted, even when another editor (e.g. Create Resource) opens.
+  useMonacoThemeOverride(editorReady ? logThemeName : undefined)
+
   const [following, setFollowing] = useState(true)
   const followingRef = useRef(true)
   const updatingEditor = useRef(false)
@@ -766,7 +771,7 @@ export function LogViewerPanel({
       <CardContent className="min-h-0 flex-1 p-0 relative">
         <MonacoEditor
           height="100%"
-          theme={`log-theme-${logTheme}`}
+          theme={logThemeName}
           loading={
             <div className="flex h-full items-center justify-center">
               <div className="text-center opacity-60">
