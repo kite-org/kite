@@ -94,7 +94,6 @@ func InitDB() {
 		User{},
 		PasskeyCredential{},
 		Cluster{},
-		GeneralSetting{},
 		LDAPSetting{},
 		OAuthProvider{},
 		Role{},
@@ -114,6 +113,9 @@ func InitDB() {
 		if err != nil {
 			panic("failed to migrate database: " + err.Error())
 		}
+	}
+	if err := autoMigrateGeneralSetting(DB); err != nil {
+		panic("failed to migrate database: " + err.Error())
 	}
 	sqldb, err := DB.DB()
 	if err == nil {
