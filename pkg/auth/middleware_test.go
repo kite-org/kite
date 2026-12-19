@@ -33,7 +33,7 @@ func TestRequireAuthClearsCookieOnUnauthorized(t *testing.T) {
 	if err != nil {
 		t.Fatalf("request error = %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusUnauthorized)
