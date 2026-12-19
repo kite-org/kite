@@ -178,31 +178,38 @@ func (h *PodHandler) ListMetrics(c *gin.Context) (map[string]metricsv1.PodMetric
 		}
 		listOpts = append(listOpts, client.MatchingLabelsSelector{Selector: labelSelectorOption})
 	}
-	if err := cs.K8sClient.List(c.Request.Context(), &metricsList, listOpts...); err != nil {
-		if isMetricsV1Unavailable(err) {
-			var betaList metricsv1beta1.PodMetricsList
-			if betaErr := cs.K8sClient.List(c.Request.Context(), &betaList, listOpts...); betaErr != nil {
-				klog.Warningf("Failed to list pod metrics: %v", betaErr)
+	useBeta := cs.K8sClient.MetricsV1Unavailable()
+	if !useBeta {
+		if err := cs.K8sClient.List(c.Request.Context(), &metricsList, listOpts...); err != nil {
+			if isMetricsV1Unavailable(err) {
+				cs.K8sClient.MarkMetricsV1Unavailable()
+				useBeta = true
 			} else {
-				metricsList.Items = make([]metricsv1.PodMetrics, len(betaList.Items))
-				for i, item := range betaList.Items {
-					containers := make([]metricsv1.ContainerMetrics, len(item.Containers))
-					for j, ctr := range item.Containers {
-						containers[j] = metricsv1.ContainerMetrics{
-							Name:  ctr.Name,
-							Usage: ctr.Usage,
-						}
-					}
-					metricsList.Items[i] = metricsv1.PodMetrics{
-						ObjectMeta: item.ObjectMeta,
-						Timestamp:  item.Timestamp,
-						Window:     item.Window,
-						Containers: containers,
+				klog.Warningf("Failed to list pod metrics: %v", err)
+			}
+		}
+	}
+	if useBeta {
+		var betaList metricsv1beta1.PodMetricsList
+		if betaErr := cs.K8sClient.List(c.Request.Context(), &betaList, listOpts...); betaErr != nil {
+			klog.Warningf("Failed to list pod metrics: %v", betaErr)
+		} else {
+			metricsList.Items = make([]metricsv1.PodMetrics, len(betaList.Items))
+			for i, item := range betaList.Items {
+				containers := make([]metricsv1.ContainerMetrics, len(item.Containers))
+				for j, ctr := range item.Containers {
+					containers[j] = metricsv1.ContainerMetrics{
+						Name:  ctr.Name,
+						Usage: ctr.Usage,
 					}
 				}
+				metricsList.Items[i] = metricsv1.PodMetrics{
+					ObjectMeta: item.ObjectMeta,
+					Timestamp:  item.Timestamp,
+					Window:     item.Window,
+					Containers: containers,
+				}
 			}
-		} else {
-			klog.Warningf("Failed to list pod metrics: %v", err)
 		}
 	}
 
