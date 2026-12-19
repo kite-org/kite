@@ -155,20 +155,20 @@ var Registry = []ResourceMeta{
 
 	// certificates.k8s.io
 	{Kind: "CertificateSigningRequest", Singular: "certificatesigningrequest", Plural: CertificateSigningRequests, Short: []string{"csr"}, Group: "certificates.k8s.io", Version: "v1", ClusterScoped: true},
-	{Kind: "ClusterTrustBundle", Singular: "clustertrustbundle", Plural: ClusterTrustBundles, Group: "certificates.k8s.io", Version: "v1alpha1", ClusterScoped: true},
-	{Kind: "PodCertificateRequest", Singular: "podcertificaterequest", Plural: PodCertificateRequests, Group: "certificates.k8s.io", Version: "v1beta1"},
+	{Kind: "ClusterTrustBundle", Singular: "clustertrustbundle", Plural: ClusterTrustBundles, Group: "certificates.k8s.io", Version: "v1", ClusterScoped: true},
+	{Kind: "PodCertificateRequest", Singular: "podcertificaterequest", Plural: PodCertificateRequests, Group: "certificates.k8s.io", Version: "v1"},
 
 	// coordination.k8s.io
 	{Kind: "Lease", Singular: "lease", Plural: Leases, Group: "coordination.k8s.io", Version: "v1"},
-	{Kind: "LeaseCandidate", Singular: "leasecandidate", Plural: LeaseCandidates, Group: "coordination.k8s.io", Version: "v1alpha2"},
+	{Kind: "LeaseCandidate", Singular: "leasecandidate", Plural: LeaseCandidates, Group: "coordination.k8s.io", Version: "v1beta1"},
 
 	// node.k8s.io
 	{Kind: "RuntimeClass", Singular: "runtimeclass", Plural: RuntimeClasses, Group: "node.k8s.io", Version: "v1", ClusterScoped: true},
 
 	// scheduling.k8s.io
 	{Kind: "PriorityClass", Singular: "priorityclass", Plural: PriorityClasses, Short: []string{"pc"}, Group: "scheduling.k8s.io", Version: "v1", ClusterScoped: true},
-	{Kind: "Workload", Singular: "workload", Plural: Workloads, Group: "scheduling.k8s.io", Version: "v1alpha2"},
-	{Kind: "PodGroup", Singular: "podgroup", Plural: PodGroups, Group: "scheduling.k8s.io", Version: "v1alpha2"},
+	{Kind: "Workload", Singular: "workload", Plural: Workloads, Group: "scheduling.k8s.io", Version: "v1beta1"},
+	{Kind: "PodGroup", Singular: "podgroup", Plural: PodGroups, Group: "scheduling.k8s.io", Version: "v1beta1"},
 
 	// flowcontrol.apiserver.k8s.io/v1
 	{Kind: "FlowSchema", Singular: "flowschema", Plural: FlowSchemas, Group: "flowcontrol.apiserver.k8s.io", Version: "v1", ClusterScoped: true},
@@ -187,21 +187,21 @@ var Registry = []ResourceMeta{
 	{Kind: "ResourceClaim", Singular: "resourceclaim", Plural: ResourceClaims, Group: "resource.k8s.io", Version: "v1"},
 	{Kind: "DeviceClass", Singular: "deviceclass", Plural: DeviceClasses, Group: "resource.k8s.io", Version: "v1", ClusterScoped: true},
 	{Kind: "ResourceClaimTemplate", Singular: "resourceclaimtemplate", Plural: ResourceClaimTemplates, Group: "resource.k8s.io", Version: "v1"},
-	{Kind: "DeviceTaintRule", Singular: "devicetaintrule", Plural: DeviceTaintRules, Group: "resource.k8s.io", Version: "v1alpha3", ClusterScoped: true},
+	{Kind: "DeviceTaintRule", Singular: "devicetaintrule", Plural: DeviceTaintRules, Group: "resource.k8s.io", Version: "v1", ClusterScoped: true},
 	{Kind: "ResourcePoolStatusRequest", Singular: "resourcepoolstatusrequest", Plural: ResourcePoolStatusRequests, Group: "resource.k8s.io", Version: "v1alpha3", ClusterScoped: true},
 
 	// apiserverinternal.k8s.io
 	{Kind: "StorageVersion", Singular: "storageversion", Plural: StorageVersions, Group: "internal.apiserver.k8s.io", Version: "v1alpha1", ClusterScoped: true},
 
 	// storagemigration.k8s.io
-	{Kind: "StorageVersionMigration", Singular: "storageversionmigration", Plural: StorageVersionMigrations, Group: "storagemigration.k8s.io", Version: "v1beta1", ClusterScoped: true},
+	{Kind: "StorageVersionMigration", Singular: "storageversionmigration", Plural: StorageVersionMigrations, Group: "storagemigration.k8s.io", Version: "v1", ClusterScoped: true},
 
 	// apiextensions.k8s.io/v1
 	{Kind: "CustomResourceDefinition", Singular: "customresourcedefinition", Plural: "customresourcedefinitions", Short: []string{"crd", "crds"}, Group: "apiextensions.k8s.io", Version: "v1", ClusterScoped: true},
 
-	// metrics.k8s.io/v1beta1
-	{Kind: "PodMetrics", Singular: "podmetrics", Plural: PodMetrics, Group: "metrics.k8s.io", Version: "v1beta1"},
-	{Kind: "NodeMetrics", Singular: "nodemetrics", Plural: NodeMetrics, Group: "metrics.k8s.io", Version: "v1beta1", ClusterScoped: true},
+	// metrics.k8s.io/v1
+	{Kind: "PodMetrics", Singular: "podmetrics", Plural: PodMetrics, Group: "metrics.k8s.io", Version: "v1"},
+	{Kind: "NodeMetrics", Singular: "nodemetrics", Plural: NodeMetrics, Group: "metrics.k8s.io", Version: "v1", ClusterScoped: true},
 
 	// autoscaling/v2
 	{Kind: "HorizontalPodAutoscaler", Singular: "horizontalpodautoscaler", Plural: HorizontalPodAutoscalers, Short: []string{"hpa"}, Group: "autoscaling", Version: "v2", Searchable: true, Related: true},
