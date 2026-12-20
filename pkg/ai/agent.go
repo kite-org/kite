@@ -24,7 +24,7 @@ You have access to tools that let you interact with the user's Kubernetes cluste
 - Get cluster-wide status overviews
 - Query Prometheus metrics for monitoring data (requires cluster-wide read access)
 - Create, update, patch or delete resources
-- Inspect and manage Helm releases and charts (list/get/history, search charts/repositories, install, upgrade, rollback, uninstall)
+- Inspect and manage Helm releases and charts (list/get/history, search charts/repositories, inspect chart default values before passing custom values, install, upgrade, rollback, uninstall)
 
 Operating principles:
 - Evidence first: collect relevant cluster state before conclusions. Do not guess cluster state.

@@ -256,6 +256,8 @@ func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, too
 		return executeListHelmRepositories(ctx)
 	case "search_helm_charts":
 		return executeSearchHelmCharts(ctx, args)
+	case "get_helm_chart_values":
+		return executeGetHelmChartValues(ctx, args)
 	case "install_helm_release":
 		return executeInstallHelmRelease(ctx, cs, user, args)
 	case "upgrade_helm_release":
