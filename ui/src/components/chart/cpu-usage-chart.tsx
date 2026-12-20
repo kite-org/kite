@@ -243,7 +243,9 @@ const CPUUsageChart = React.memo((prop: CpuUsageChartProps) => {
                 dot={false}
               />
             ))}
-            <ChartLegend content={<ChartLegendContent />} />
+            <ChartLegend
+              content={<ChartLegendContent className="flex-wrap" />}
+            />
           </LineChart>
         ) : (
           <AreaChart data={chartData} syncId={syncId} syncMethod="value">
