@@ -118,13 +118,13 @@ export function PodMonitoring({
   const effectivePerPod = canComparePods && perPodMode
 
   const queryPodName = useMemo(() => {
-    return (
-      effectiveSelectedPod ||
-      podName ||
-      defaultQueryName ||
-      pods?.[0]?.metadata?.generateName?.split('-').slice(0, -2).join('-') ||
-      ''
-    )
+    if (effectiveSelectedPod) return effectiveSelectedPod
+    if (podName) return podName
+    if (defaultQueryName) return defaultQueryName
+    const gen = pods?.[0]?.metadata?.generateName
+    if (!gen) return ''
+    const parts = gen.replace(/-$/, '').split('-')
+    return parts.length > 1 ? `${parts.slice(0, -1).join('-')}-` : gen
   }, [effectiveSelectedPod, podName, defaultQueryName, pods])
 
   const { data, isLoading, error, refetch, isFetching } = usePodMetrics(

@@ -365,7 +365,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
               pods={pods}
               containers={containers}
               initContainers={initContainers}
-              defaultQueryName={pods[0]?.metadata?.generateName}
+              defaultQueryName={`${name}-`}
               labelSelector={labelSelector}
             />
           ),
