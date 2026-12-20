@@ -14,10 +14,13 @@ import (
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/prometheus"
 	"github.com/zxh326/kite/pkg/rbac"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1"
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 type Handler struct {
@@ -122,9 +125,9 @@ func (h *Handler) GetResourceUsageHistory(c *gin.Context) {
 	}
 
 	instance := c.Query("instance")
-	resourceUsageHistory, err := cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "instance")
+	resourceUsageHistory, err := cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "node")
 	if err != nil {
-		resourceUsageHistory, err = cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "node")
+		resourceUsageHistory, err = cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "instance")
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get resource usage history: %v", err)})
 			return
@@ -175,7 +178,19 @@ func (h *Handler) GetPodMetrics(c *gin.Context) {
 	var err error
 	if cs.PromClient != nil {
 		exactPod := labelSelector == "" && !strings.HasSuffix(podName, "-")
-		promMetrics, err = cs.PromClient.GetPodMetricsWithOptions(ctx, namespace, podName, container, duration, customRange, exactPod, perPod)
+		var matchedPods []string
+		if !exactPod && labelSelector != "" && cs.K8sClient != nil && cs.K8sClient.Client != nil {
+			if sel, selErr := labels.Parse(labelSelector); selErr == nil {
+				var podList corev1.PodList
+				if listErr := cs.K8sClient.List(ctx, &podList, client.InNamespace(namespace), client.MatchingLabelsSelector{Selector: sel}); listErr == nil {
+					matchedPods = make([]string, 0, len(podList.Items))
+					for i := range podList.Items {
+						matchedPods = append(matchedPods, podList.Items[i].Name)
+					}
+				}
+			}
+		}
+		promMetrics, err = cs.PromClient.GetPodMetricsWithOptions(ctx, namespace, podName, container, duration, customRange, exactPod, perPod, matchedPods...)
 		if err == nil && promMetrics != nil && (hasPodMetricsData(promMetrics) || customRange != nil) {
 			promMetrics.Fallback = false
 			c.JSON(http.StatusOK, promMetrics)
