@@ -126,10 +126,18 @@ func (h *Handler) GetResourceUsageHistory(c *gin.Context) {
 
 	instance := c.Query("instance")
 	resourceUsageHistory, err := cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "node")
-	if err != nil {
-		resourceUsageHistory, err = cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "instance")
+	if err != nil || (instance != "" && len(resourceUsageHistory.CPU) == 0 && len(resourceUsageHistory.Memory) == 0) {
+		altHistory, altErr := cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "instance")
+		if altErr == nil && (err != nil ||
+			len(altHistory.CPU) > 0 ||
+			len(altHistory.Memory) > 0 ||
+			(len(resourceUsageHistory.DiskRead) == 0 && len(altHistory.DiskRead) > 0) ||
+			(len(resourceUsageHistory.DiskWrite) == 0 && len(altHistory.DiskWrite) > 0)) {
+			resourceUsageHistory = altHistory
+			err = nil
+		}
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get resource usage history: %v", err)})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get resource usage history: %v", altErr)})
 			return
 		}
 	}
