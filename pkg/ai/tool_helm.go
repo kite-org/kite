@@ -188,7 +188,7 @@ func requiredHelmToolPermissions(toolName string, args map[string]interface{}) (
 			Verb:      string(common.VerbGet),
 			Namespace: namespace,
 		}}, true, nil
-	case "list_helm_repositories", "search_helm_charts":
+	case "list_helm_repositories", "search_helm_charts", "get_helm_chart_values":
 		return nil, true, nil
 	case "install_helm_release":
 		params, err := parseHelmInstallParams(args)
