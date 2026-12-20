@@ -9,6 +9,7 @@ import {
   type PaginationState,
   type SortingState,
 } from '@tanstack/react-table'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { PodWithMetrics } from '@/types/api'
@@ -30,6 +31,7 @@ export function PodTable(props: {
   hiddenNode?: boolean
 }) {
   const { pods, isLoading } = props
+  const { t } = useTranslation()
   const data = useMemo(() => pods ?? [], [pods])
   const [sorting, setSorting] = useState<SortingState>([])
   const [pagination, setPagination] = useState<PaginationState>({
@@ -41,7 +43,7 @@ export function PodTable(props: {
     () => [
       columnHelper.accessor((row) => row.metadata?.name || '', {
         id: 'name',
-        header: 'Name',
+        header: t('common.fields.name'),
         sortingFn: 'alphanumeric',
         cell: ({ row }) => {
           const meta = row.original.metadata
@@ -59,7 +61,7 @@ export function PodTable(props: {
       }),
       columnHelper.accessor((row) => getPodStatus(row).readyContainers, {
         id: 'ready',
-        header: 'Ready',
+        header: t('common.fields.ready'),
         cell: ({ row }) => {
           const status = getPodStatus(row.original)
           return (
@@ -71,7 +73,7 @@ export function PodTable(props: {
       }),
       columnHelper.accessor((row) => getPodStatus(row).restarts, {
         id: 'restarts',
-        header: 'Restart',
+        header: t('common.fields.restarts'),
         cell: ({ row }) => (
           <span className="text-sm text-muted-foreground tabular-nums">
             {getPodStatus(row.original).restartString || '0'}
@@ -80,7 +82,7 @@ export function PodTable(props: {
       }),
       columnHelper.accessor((row) => getPodStatus(row).reason, {
         id: 'status',
-        header: 'Status',
+        header: t('common.fields.status'),
         sortingFn: 'alphanumeric',
         cell: ({ row }) => {
           const status = getPodStatus(row.original)
@@ -94,14 +96,14 @@ export function PodTable(props: {
       }),
       columnHelper.accessor((row) => row.metrics?.cpuUsage || 0, {
         id: 'cpu',
-        header: 'CPU',
+        header: t('common.fields.cpu'),
         cell: ({ row }) => (
           <MetricCell metrics={row.original.metrics} type="cpu" />
         ),
       }),
       columnHelper.accessor((row) => row.metrics?.memoryUsage || 0, {
         id: 'memory',
-        header: 'Memory',
+        header: t('common.fields.memory'),
         cell: ({ row }) => (
           <MetricCell metrics={row.original.metrics} type="memory" />
         ),
@@ -121,7 +123,7 @@ export function PodTable(props: {
         : [
             columnHelper.accessor((row) => row.spec?.nodeName || '', {
               id: 'node',
-              header: 'Node',
+              header: t('common.fields.node'),
               sortingFn: 'alphanumeric',
               cell: ({ getValue }) => {
                 const nodeName = getValue()
@@ -145,7 +147,7 @@ export function PodTable(props: {
         },
         {
           id: 'created',
-          header: 'Created',
+          header: t('common.fields.created'),
           cell: ({ row }) => {
             const timestamp = row.original.metadata?.creationTimestamp
             return (
@@ -160,7 +162,7 @@ export function PodTable(props: {
         }
       ),
     ],
-    [props.hiddenNode]
+    [props.hiddenNode, t]
   )
 
   const table = useReactTable({
@@ -200,14 +202,14 @@ export function PodTable(props: {
     return (
       <div className="flex items-center justify-center py-8">
         <IconLoader className="animate-spin mr-2" />
-        Loading pods...
+        {t('common.messages.loadingPods')}
       </div>
     )
   }
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Pods</CardTitle>
+        <CardTitle>{t('common.tabs.pods')}</CardTitle>
       </CardHeader>
       <CardContent>
         <ResourceTableView
@@ -218,7 +220,7 @@ export function PodTable(props: {
           emptyState={
             data.length === 0 ? (
               <div className="py-8 text-center text-sm text-muted-foreground">
-                No pods found
+                {t('common.messages.noPods')}
               </div>
             ) : null
           }
