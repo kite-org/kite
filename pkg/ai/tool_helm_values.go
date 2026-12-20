@@ -8,8 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/zxh326/kite/pkg/helmutil"
 	"github.com/zxh326/kite/pkg/model"
@@ -279,20 +281,21 @@ func formatHelmDefaultValues(rawValues, pathQuery, searchQuery string, maxChars 
 
 		sectionLines, startLine, endLine, serialized := extractYAMLSectionLines(lines, parentNode, keyNode, valNode)
 		if searchQuery != "" {
-			return formatYAMLSearchResult(sectionLines, startLine, nil, searchQuery, pathQuery, maxChars), false
+			return formatYAMLSearchResult(sectionLines, startLine, !serialized, nil, searchQuery, pathQuery, maxChars), false
 		}
 
 		sectionText := strings.Join(sectionLines, "\n")
 		rangeLabel := fmt.Sprintf("lines %d-%d", startLine, endLine)
 		if serialized {
-			rangeLabel = fmt.Sprintf("line %d", startLine)
+			rangeLabel = fmt.Sprintf("formatted from source line %d", startLine)
 		}
 		if len(sectionText) <= maxChars {
 			return fmt.Sprintf("Default Values at `%s` (%s):\n```yaml\n%s\n```", pathQuery, rangeLabel, sectionText), false
 		}
 
-		if valNode.Kind == yamlv3.MappingNode && len(valNode.Content) > 0 {
-			outline := buildYAMLOutline(valNode, pathQuery, maxChars-300)
+		resolvedVal := resolveYAMLAlias(valNode)
+		if resolvedVal != nil && resolvedVal.Kind == yamlv3.MappingNode && len(resolvedVal.Content) > 0 {
+			outline := buildYAMLOutline(resolvedVal, pathQuery, maxChars-300)
 			return fmt.Sprintf(
 				"Default Values at `%s` (%s, %d lines / %d chars — too large to show in full).\nShowing child keys under `%s`. Narrow further with `path` (e.g. `%s.<key>`) or `search`:\n\n%s",
 				pathQuery, rangeLabel, len(sectionLines), len(sectionText), pathQuery, pathQuery, outline,
@@ -306,7 +309,7 @@ func formatHelmDefaultValues(rawValues, pathQuery, searchQuery string, maxChars 
 	}
 
 	if searchQuery != "" {
-		return formatYAMLSearchResult(lines, 1, root, searchQuery, "", maxChars), false
+		return formatYAMLSearchResult(lines, 1, true, root, searchQuery, "", maxChars), false
 	}
 
 	if len(normalized) <= helmInlineValuesMaxChars && len(normalized) <= maxChars-100 {
@@ -343,12 +346,20 @@ func parseYAMLRootMapping(raw string) *yamlv3.Node {
 	return root
 }
 
+func resolveYAMLAlias(node *yamlv3.Node) *yamlv3.Node {
+	for depth := 0; node != nil && node.Kind == yamlv3.AliasNode && depth < 16; depth++ {
+		node = node.Alias
+	}
+	return node
+}
+
 func lookupYAMLPath(root *yamlv3.Node, path string) (*yamlv3.Node, *yamlv3.Node, *yamlv3.Node, string, []string) {
 	current := root
 	remaining := path
 	matchedPrefix := ""
 
 	for remaining != "" {
+		current = resolveYAMLAlias(current)
 		if current == nil || current.Kind != yamlv3.MappingNode {
 			return nil, nil, nil, matchedPrefix, nil
 		}
@@ -391,14 +402,11 @@ func lookupYAMLPath(root *yamlv3.Node, path string) (*yamlv3.Node, *yamlv3.Node,
 }
 
 // extractYAMLSectionLines returns source lines for the matched node, falling back to
-// structured serialization when flow-style syntax shares lines with siblings or spans lines.
+// structured serialization for flow-style or aliased nodes so sibling lines are excluded
+// and collections remain complete.
 func extractYAMLSectionLines(lines []string, parentNode, keyNode, valNode *yamlv3.Node) ([]string, int, int, bool) {
-	useSerialized := parentNode != nil && parentNode.Style&yamlv3.FlowStyle != 0
-	if !useSerialized && valNode != nil && valNode.Style&yamlv3.FlowStyle != 0 {
-		if maxYAMLNodeLine(valNode) > keyNode.Line || !flowCollectionClosesOnLine(lines, keyNode.Line, valNode.Kind) {
-			useSerialized = true
-		}
-	}
+	useSerialized := (parentNode != nil && parentNode.Style&yamlv3.FlowStyle != 0) ||
+		(valNode != nil && (valNode.Style&yamlv3.FlowStyle != 0 || valNode.Kind == yamlv3.AliasNode))
 	if useSerialized {
 		if rendered := serializeYAMLKeyValue(keyNode, valNode); rendered != "" {
 			renderedLines := strings.Split(strings.TrimRight(rendered, "\n"), "\n")
@@ -414,25 +422,10 @@ func extractYAMLSectionLines(lines []string, parentNode, keyNode, valNode *yamlv
 	return lines[startLine-1 : endLine], startLine, endLine, false
 }
 
-func flowCollectionClosesOnLine(lines []string, line int, kind yamlv3.Kind) bool {
-	if line < 1 || line > len(lines) {
-		return false
-	}
-	text := lines[line-1]
-	switch kind {
-	case yamlv3.SequenceNode:
-		return strings.Contains(text, "]")
-	case yamlv3.MappingNode:
-		return strings.Contains(text, "}")
-	default:
-		return true
-	}
-}
-
 func serializeYAMLKeyValue(keyNode, valNode *yamlv3.Node) string {
 	keyCopy := *keyNode
 	keyCopy.Style = 0
-	valCopy := cloneYAMLNodeBlock(valNode)
+	valCopy := cloneYAMLNodeBlock(valNode, 0)
 	mapping := &yamlv3.Node{
 		Kind:    yamlv3.MappingNode,
 		Tag:     "!!map",
@@ -448,18 +441,22 @@ func serializeYAMLKeyValue(keyNode, valNode *yamlv3.Node) string {
 	return buf.String()
 }
 
-func cloneYAMLNodeBlock(node *yamlv3.Node) *yamlv3.Node {
+func cloneYAMLNodeBlock(node *yamlv3.Node, depth int) *yamlv3.Node {
 	if node == nil {
 		return nil
 	}
+	if node.Kind == yamlv3.AliasNode && node.Alias != nil && depth < 16 {
+		return cloneYAMLNodeBlock(node.Alias, depth+1)
+	}
 	cp := *node
+	cp.Anchor = ""
 	if cp.Kind == yamlv3.MappingNode || cp.Kind == yamlv3.SequenceNode {
 		cp.Style &^= yamlv3.FlowStyle
 	}
 	if len(node.Content) > 0 {
 		cp.Content = make([]*yamlv3.Node, len(node.Content))
 		for i, child := range node.Content {
-			cp.Content[i] = cloneYAMLNodeBlock(child)
+			cp.Content[i] = cloneYAMLNodeBlock(child, depth+1)
 		}
 	}
 	return &cp
@@ -647,37 +644,39 @@ type yamlSectionMark struct {
 	name string
 }
 
-func formatYAMLSearchResult(lines []string, baseLine int, root *yamlv3.Node, query, scopePath string, maxChars int) string {
-	lowerQuery := strings.ToLower(query)
-	type lineWindow struct {
-		start int
-		end   int
-	}
-	var windows []lineWindow
-	matchedLines := make([]bool, len(lines))
+type yamlLineWindow struct {
+	start int
+	end   int
+}
+
+func findYAMLSearchWindows(lines []string, pattern *regexp.Regexp) ([]yamlLineWindow, [][]int, int) {
+	var windows []yamlLineWindow
+	matchLocs := make([][]int, len(lines))
 	matchCount := 0
 	for i, line := range lines {
-		if !strings.Contains(strings.ToLower(line), lowerQuery) {
+		loc := pattern.FindStringIndex(line)
+		if loc == nil {
 			continue
 		}
-		matchedLines[i] = true
+		matchLocs[i] = loc
 		matchCount++
-		start := i - helmValuesSearchBeforeLines
-		if start < 0 {
-			start = 0
-		}
-		end := i + helmValuesSearchAfterLines
-		if end >= len(lines) {
-			end = len(lines) - 1
-		}
+		start := max(0, i-helmValuesSearchBeforeLines)
+		end := min(len(lines)-1, i+helmValuesSearchAfterLines)
 		if len(windows) > 0 && start <= windows[len(windows)-1].end+1 {
-			if end > windows[len(windows)-1].end {
-				windows[len(windows)-1].end = end
-			}
+			windows[len(windows)-1].end = max(windows[len(windows)-1].end, end)
 		} else {
-			windows = append(windows, lineWindow{start: start, end: end})
+			windows = append(windows, yamlLineWindow{start: start, end: end})
 		}
 	}
+	return windows, matchLocs, matchCount
+}
+
+func formatYAMLSearchResult(lines []string, baseLine int, withSourceLines bool, root *yamlv3.Node, query, scopePath string, maxChars int) string {
+	pattern, err := regexp.Compile("(?i)" + regexp.QuoteMeta(query))
+	if err != nil {
+		return fmt.Sprintf("Error: invalid search query %q: %v", query, err)
+	}
+	windows, matchLocs, matchCount := findYAMLSearchWindows(lines, pattern)
 
 	if matchCount == 0 {
 		var sb strings.Builder
@@ -712,9 +711,12 @@ func formatYAMLSearchResult(lines []string, baseLine int, root *yamlv3.Node, que
 	}
 
 	var sb strings.Builder
-	if scopePath != "" {
+	switch {
+	case scopePath != "" && !withSourceLines:
+		fmt.Fprintf(&sb, "Found %d matching line(s) for %q under `%s` (formatted YAML from source line %d, %d section(s)):\n\n", matchCount, query, scopePath, baseLine, len(windows))
+	case scopePath != "":
 		fmt.Fprintf(&sb, "Found %d matching line(s) for %q under `%s` (%d section(s)):\n\n", matchCount, query, scopePath, len(windows))
-	} else {
+	default:
 		fmt.Fprintf(&sb, "Found %d matching line(s) for %q (%d section(s)):\n\n", matchCount, query, len(windows))
 	}
 
@@ -722,13 +724,17 @@ func formatYAMLSearchResult(lines []string, baseLine int, root *yamlv3.Node, que
 	budgetLimit := maxChars - footerReserve
 	shownWindows := 0
 	for wIdx, w := range windows {
-		absStart := baseLine + w.start
-		absEnd := baseLine + w.end
 		var blockHeader string
-		if section := enclosingSectionName(sections, absStart); section != "" {
-			blockHeader = fmt.Sprintf("# lines %d-%d (under %s)\n```yaml\n", absStart, absEnd, section)
+		if withSourceLines {
+			absStart := baseLine + w.start
+			absEnd := baseLine + w.end
+			if section := enclosingSectionName(sections, absStart); section != "" {
+				blockHeader = fmt.Sprintf("# lines %d-%d (under %s)\n```yaml\n", absStart, absEnd, section)
+			} else {
+				blockHeader = fmt.Sprintf("# lines %d-%d\n```yaml\n", absStart, absEnd)
+			}
 		} else {
-			blockHeader = fmt.Sprintf("# lines %d-%d\n```yaml\n", absStart, absEnd)
+			blockHeader = fmt.Sprintf("# snippet %d (formatted lines %d-%d)\n```yaml\n", wIdx+1, w.start+1, w.end+1)
 		}
 
 		// Reserve space for header, closing fence, and at least one rendered line.
@@ -742,8 +748,13 @@ func formatYAMLSearchResult(lines []string, baseLine int, root *yamlv3.Node, que
 		linesInBlock := 0
 		truncatedInWindow := false
 		for idx := w.start; idx <= w.end; idx++ {
-			clipped := clipSearchLine(lines[idx], lowerQuery, matchedLines[idx], helmValuesSearchMaxLineChars)
-			entry := fmt.Sprintf("%d | %s\n", baseLine+idx, clipped)
+			clipped := clipSearchLine(lines[idx], matchLocs[idx], helmValuesSearchMaxLineChars)
+			var entry string
+			if withSourceLines {
+				entry = fmt.Sprintf("%d | %s\n", baseLine+idx, clipped)
+			} else {
+				entry = clipped + "\n"
+			}
 			if sb.Len()+block.Len()+len(entry)+16 > budgetLimit {
 				if linesInBlock == 0 && shownWindows > 0 {
 					break
@@ -777,25 +788,32 @@ func formatYAMLSearchResult(lines []string, baseLine int, root *yamlv3.Node, que
 	return strings.TrimRight(sb.String(), "\n")
 }
 
-func clipSearchLine(line, lowerQuery string, isMatch bool, limit int) string {
+func clipSearchLine(line string, matchLoc []int, limit int) string {
 	if len(line) <= limit {
 		return line
 	}
-	if !isMatch {
-		return line[:limit] + "..."
+	if len(matchLoc) != 2 {
+		end := alignUTF8Boundary(line, limit)
+		return line[:end] + "..."
 	}
-	idx := strings.Index(strings.ToLower(line), lowerQuery)
-	if idx < 0 || idx >= len(line) {
-		return line[:limit] + "..."
-	}
-	start := idx - limit/3
+	start := matchLoc[0] - limit/3
 	if start < 0 {
 		start = 0
 	}
 	end := start + limit
+	if end < matchLoc[1] {
+		end = matchLoc[1]
+		start = max(0, end-limit)
+	}
 	if end > len(line) {
 		end = len(line)
 		start = max(0, end-limit)
+	}
+	start = alignUTF8Boundary(line, start)
+	end = alignUTF8Boundary(line, end)
+	if start > end {
+		start = alignUTF8Boundary(line, matchLoc[0])
+		end = alignUTF8Boundary(line, min(len(line), matchLoc[1]))
 	}
 	prefix := ""
 	suffix := ""
@@ -806,6 +824,19 @@ func clipSearchLine(line, lowerQuery string, isMatch bool, limit int) string {
 		suffix = "..."
 	}
 	return prefix + line[start:end] + suffix
+}
+
+func alignUTF8Boundary(s string, idx int) int {
+	if idx <= 0 {
+		return 0
+	}
+	if idx >= len(s) {
+		return len(s)
+	}
+	for idx > 0 && !utf8.RuneStart(s[idx]) {
+		idx--
+	}
+	return idx
 }
 
 func enclosingSectionName(sections []yamlSectionMark, line int) string {
