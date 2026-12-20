@@ -304,7 +304,7 @@ func formatHelmDefaultValues(rawValues, pathQuery, searchQuery string, maxChars 
 
 		return fmt.Sprintf(
 			"Default Values at `%s` (%s, truncated; use `search` to filter):\n```yaml\n%s\n# ... (truncated)\n```",
-			pathQuery, rangeLabel, sectionText[:maxChars-120],
+			pathQuery, rangeLabel, sectionText[:alignUTF8Boundary(sectionText, maxChars-120)],
 		), false
 	}
 
@@ -326,7 +326,7 @@ func formatHelmDefaultValues(rawValues, pathQuery, searchQuery string, maxChars 
 
 	snippet := strings.TrimRight(normalized, "\n")
 	if len(snippet) > maxChars-120 {
-		snippet = snippet[:maxChars-120] + "\n# ... (truncated; use search to inspect specific keys)"
+		snippet = snippet[:alignUTF8Boundary(snippet, maxChars-120)] + "\n# ... (truncated; use search to inspect specific keys)"
 	}
 	return fmt.Sprintf("Default Values (%d lines):\n```yaml\n%s\n```", len(lines), snippet), false
 }
@@ -595,12 +595,12 @@ func summarizeYAMLNodeValue(node *yamlv3.Node) string {
 		val := strings.ReplaceAll(strings.TrimSpace(node.Value), "\n", " ")
 		if node.Tag == "!!str" {
 			if len(val) > 40 {
-				val = val[:40] + "..."
+				val = val[:alignUTF8Boundary(val, 40)] + "..."
 			}
 			return fmt.Sprintf("%q", val)
 		}
 		if len(val) > 40 {
-			val = val[:40] + "..."
+			val = val[:alignUTF8Boundary(val, 40)] + "..."
 		}
 		return val
 	case yamlv3.AliasNode:
@@ -631,7 +631,7 @@ func briefYAMLComment(candidates ...string) string {
 				continue
 			}
 			if len(trimmed) > 80 {
-				return trimmed[:80] + "..."
+				return trimmed[:alignUTF8Boundary(trimmed, 80)] + "..."
 			}
 			return trimmed
 		}

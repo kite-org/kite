@@ -71,6 +71,7 @@ func NewMCPServerHandler(cm MCPClusterProvider) gin.HandlerFunc {
 			Stateless:                    true,
 			PropagateRequestCancellation: true,
 			JSONResponse:                 true,
+			DisableLocalhostProtection:   true,
 		},
 	)
 

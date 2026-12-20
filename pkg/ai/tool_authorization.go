@@ -162,11 +162,8 @@ func requiredToolPermissions(ctx context.Context, cs *cluster.ClientSet, toolNam
 			Namespace: permissionNamespace(resource, namespace),
 		}}, nil
 	case "query_prometheus":
-		// Prometheus queries can access metrics from any namespace
-		// Require at least read permission on pods in all namespaces
-		// This ensures users can only query metrics if they have cluster-wide read access
 		return []toolPermission{{
-			Resource:  string(common.Pods),
+			Resource:  "prometheus",
 			Verb:      string(common.VerbGet),
 			Namespace: common.AllNamespaces,
 		}}, nil
