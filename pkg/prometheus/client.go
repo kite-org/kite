@@ -250,10 +250,6 @@ func (c *Client) GetResourceUsageHistoryWithRange(ctx context.Context, instance 
 		return nil, fmt.Errorf("error querying Memory usage: %w", err)
 	}
 
-	if instance != "" && nodeLabel == "node" && len(cpuData) == 0 && len(memoryData) == 0 {
-		return nil, fmt.Errorf("no container CPU or memory metrics found for node=%q", instance)
-	}
-
 	nodeJoin := ""
 	if instance != "" {
 		nodeJoin = fmt.Sprintf(` * on(instance) group_left() max by (instance) (node_uname_info{nodename=%q} or node_uname_info{node=%q} or node_uname_info{instance=%q})`, instance, instance, instance)
