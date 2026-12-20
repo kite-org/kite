@@ -107,13 +107,20 @@ func NewClientWithRoundTripper(prometheusURL string, rt http.RoundTripper) (*Cli
 	}, nil
 }
 
+const (
+	virtualNetDevicePattern   = `lo|veth.*|docker.*|flannel.*|cali.*|cbr.*|cni.*|cilium.*|lxc.*|virbr.*|br-.*|tunl.*|kube-ipvs.*`
+	physicalDiskDevicePattern = `(/dev/)?(mmcblk.p.+|nvme.+|rbd.+|sd.+|vd.+|xvd.+|dm-.+|md.+|dasd.+)`
+	excludedNodeFstypes       = `tmpfs|ramfs|overlay|squashfs|nsfs|autofs|cgroup2?|devtmpfs|proc|sysfs|tracefs`
+	workloadPodSuffixPattern  = `([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)`
+)
+
 func resolveDurationParams(duration string, isCluster bool) (time.Duration, time.Duration, string, error) {
 	if isCluster {
 		switch duration {
 		case "15m":
-			return 15 * time.Minute, 30 * time.Second, "1m", nil
+			return 15 * time.Minute, 30 * time.Second, "2m", nil
 		case "30m":
-			return 30 * time.Minute, 1 * time.Minute, "1m", nil
+			return 30 * time.Minute, 1 * time.Minute, "2m", nil
 		case "1h":
 			return 1 * time.Hour, 2 * time.Minute, "2m", nil
 		case "6h":
@@ -129,9 +136,9 @@ func resolveDurationParams(duration string, isCluster bool) (time.Duration, time
 
 	switch duration {
 	case "15m":
-		return 15 * time.Minute, 15 * time.Second, "1m", nil
+		return 15 * time.Minute, 15 * time.Second, "2m", nil
 	case "30m":
-		return 30 * time.Minute, 15 * time.Second, "1m", nil
+		return 30 * time.Minute, 15 * time.Second, "2m", nil
 	case "1h":
 		return 1 * time.Hour, 1 * time.Minute, "2m", nil
 	case "6h":
@@ -155,7 +162,7 @@ func resolveCustomRangeParams(custom TimeRange) (time.Time, time.Time, time.Dura
 	switch {
 	case span <= 30*time.Minute:
 		step = 15 * time.Second
-		rateWindow = "1m"
+		rateWindow = "2m"
 	case span <= 2*time.Hour:
 		step = 1 * time.Minute
 		rateWindow = "2m"
@@ -229,77 +236,70 @@ func (c *Client) GetResourceUsageHistoryWithRange(ctx context.Context, instance 
 	}
 
 	containerCond := strings.Join(conditions, ",")
-	// Query CPU usage percentage - using container CPU usage
-	cpuQuery := fmt.Sprintf(`sum(rate(container_cpu_usage_seconds_total{%s}[%s])) / sum(kube_node_status_allocatable{%s}) * 100`, containerCond, rateWindow, strings.Join(cpuConditions, ","))
+	// Query CPU usage percentage - deduplicate kube_node_status_allocatable across HA kube-state-metrics replicas
+	cpuQuery := fmt.Sprintf(`sum(rate(container_cpu_usage_seconds_total{%s}[%s])) / clamp_min(sum(max by (node) (kube_node_status_allocatable{%s})), 1e-9) * 100`, containerCond, rateWindow, strings.Join(cpuConditions, ","))
 	cpuData, err := c.queryRange(ctx, cpuQuery, start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying CPU usage: %w", err)
 	}
 
-	// Query Memory usage percentage - using container memory working set
-	memoryQuery := fmt.Sprintf(`sum(container_memory_working_set_bytes{%s}) / sum(kube_node_status_allocatable{%s}) * 100`, containerCond, strings.Join(memoryConditions, ","))
+	// Query Memory usage percentage - deduplicate restarting container instances and HA kube-state-metrics replicas
+	memoryQuery := fmt.Sprintf(`sum(max by (namespace, pod, container) (container_memory_working_set_bytes{%s})) / clamp_min(sum(max by (node) (kube_node_status_allocatable{%s})), 1) * 100`, containerCond, strings.Join(memoryConditions, ","))
 	memoryData, err := c.queryRange(ctx, memoryQuery, start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying Memory usage: %w", err)
 	}
 
-	netConditions := []string{
-		`interface!="lo"`,
+	if instance != "" && nodeLabel == "node" && len(cpuData) == 0 && len(memoryData) == 0 {
+		return nil, fmt.Errorf("no container CPU or memory metrics found for node=%q", instance)
 	}
+
+	nodeJoin := ""
 	if instance != "" {
-		netConditions = append(netConditions, fmt.Sprintf(`%s=%q`, nodeLabel, instance))
-	}
-	netCond := strings.Join(netConditions, ",")
-
-	// Query Network incoming bytes rate (bytes per second)
-	networkInQuery := fmt.Sprintf(`sum(rate(container_network_receive_bytes_total{%s}[%s]))`, netCond, rateWindow)
-	networkInData, err := c.queryRange(ctx, networkInQuery, start, now, step)
-	if err != nil {
-		return nil, fmt.Errorf("error querying Network incoming bytes: %w", err)
+		nodeJoin = fmt.Sprintf(` * on(instance) group_left() max by (instance) (node_uname_info{nodename=%q} or node_uname_info{node=%q} or node_uname_info{instance=%q})`, instance, instance, instance)
 	}
 
-	// Query Network outgoing bytes rate (bytes per second)
-	networkOutQuery := fmt.Sprintf(`sum(rate(container_network_transmit_bytes_total{%s}[%s]))`, netCond, rateWindow)
-	networkOutData, err := c.queryRange(ctx, networkOutQuery, start, now, step)
-	if err != nil {
-		return nil, fmt.Errorf("error querying Network outgoing bytes: %w", err)
+	// Prefer node-exporter physical interface traffic (node-mixin), falling back to cAdvisor container_network_* when node-exporter is absent
+	networkInData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(node_network_receive_bytes_total{device!~%q}[%s])%s)`, virtualNetDevicePattern, rateWindow, nodeJoin), start, now, step)
+	networkOutData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(node_network_transmit_bytes_total{device!~%q}[%s])%s)`, virtualNetDevicePattern, rateWindow, nodeJoin), start, now, step)
+	if len(networkInData) == 0 && len(networkOutData) == 0 {
+		netConditions := []string{
+			`interface!="lo"`,
+		}
+		if instance != "" {
+			netConditions = append(netConditions, fmt.Sprintf(`%s=%q`, nodeLabel, instance))
+		}
+		netCond := strings.Join(netConditions, ",")
+		networkInData, err = c.queryRange(ctx, fmt.Sprintf(`sum(rate(container_network_receive_bytes_total{%s}[%s]))`, netCond, rateWindow), start, now, step)
+		if err != nil {
+			return nil, fmt.Errorf("error querying Network incoming bytes: %w", err)
+		}
+		networkOutData, err = c.queryRange(ctx, fmt.Sprintf(`sum(rate(container_network_transmit_bytes_total{%s}[%s]))`, netCond, rateWindow), start, now, step)
+		if err != nil {
+			return nil, fmt.Errorf("error querying Network outgoing bytes: %w", err)
+		}
 	}
 
 	if len(cpuData) == 0 && len(memoryData) == 0 && len(networkInData) == 0 && len(networkOutData) == 0 {
 		return nil, fmt.Errorf("metrics-server or kube-state-metrics may not be available or configured correctly")
 	}
 
-	// Optional node/cluster extended metrics (best-effort; do not fail if exporter is absent)
-	diskReadData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_fs_reads_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
-	diskWriteData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_fs_writes_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
+	// Prefer node-exporter physical block device I/O (node-mixin), falling back to cAdvisor container_fs_* when absent
+	diskReadData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(node_disk_read_bytes_total{device=~%q}[%s])%s)`, physicalDiskDevicePattern, rateWindow, nodeJoin), start, now, step)
+	diskWriteData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(node_disk_written_bytes_total{device=~%q}[%s])%s)`, physicalDiskDevicePattern, rateWindow, nodeJoin), start, now, step)
+	if len(diskReadData) == 0 && len(diskWriteData) == 0 {
+		diskReadData = c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_fs_reads_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
+		diskWriteData = c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_fs_writes_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
+	}
 
 	var diskUsageData, load1Data, load5Data, load15Data, podCountData []UsageDataPoint
 	if instance != "" {
-		const fsFilter = `fstype!~"tmpfs|overlay|squashfs|nsfs"`
-		queryNodeExporter := func(label string) {
-			nodeFsCond := fmt.Sprintf(`%s=%q,%s`, label, instance, fsFilter)
-			diskUsageData = c.queryRangeOptional(ctx, fmt.Sprintf(`(1 - sum(node_filesystem_avail_bytes{%s}) / clamp_min(sum(node_filesystem_size_bytes{%s}), 1)) * 100`, nodeFsCond, nodeFsCond), start, now, step)
-			nodeCond := fmt.Sprintf(`%s=%q`, label, instance)
-			load1Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load1{%s})`, nodeCond), start, now, step)
-			load5Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load5{%s})`, nodeCond), start, now, step)
-			load15Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load15{%s})`, nodeCond), start, now, step)
-		}
-		queryNodeExporter(nodeLabel)
-		if len(diskUsageData) == 0 && len(load1Data) == 0 {
-			altLabel := "node"
-			if nodeLabel == "node" {
-				altLabel = "instance"
-			}
-			queryNodeExporter(altLabel)
-		}
-		if len(diskUsageData) == 0 && len(load1Data) == 0 {
-			unameJoin := fmt.Sprintf(`on(instance) group_left() max by (instance) (node_uname_info{nodename=%q})`, instance)
-			diskUsageData = c.queryRangeOptional(ctx, fmt.Sprintf(`(1 - sum(node_filesystem_avail_bytes{%s} * %s) / clamp_min(sum(node_filesystem_size_bytes{%s} * %s), 1)) * 100`, fsFilter, unameJoin, fsFilter, unameJoin), start, now, step)
-			load1Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load1 * %s)`, unameJoin), start, now, step)
-			load5Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load5 * %s)`, unameJoin), start, now, step)
-			load15Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load15 * %s)`, unameJoin), start, now, step)
-		}
-		podCountData = c.queryRangeOptional(ctx, fmt.Sprintf(`count(kube_pod_info{node=%q})`, instance), start, now, step)
+		fsCond := fmt.Sprintf(`fstype!="",fstype!~%q`, excludedNodeFstypes)
+		diskUsageData = c.queryRangeOptional(ctx, fmt.Sprintf(`(1 - sum(max by (instance, device) (node_filesystem_avail_bytes{%s} and (node_filesystem_readonly == 0))%s) / clamp_min(sum(max by (instance, device) (node_filesystem_size_bytes{%s} and (node_filesystem_readonly == 0))%s), 1)) * 100`, fsCond, nodeJoin, fsCond, nodeJoin), start, now, step)
+		load1Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load1%s)`, nodeJoin), start, now, step)
+		load5Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load5%s)`, nodeJoin), start, now, step)
+		load15Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load15%s)`, nodeJoin), start, now, step)
+		podCountData = c.queryRangeOptional(ctx, fmt.Sprintf(`count(max by (namespace, pod) (kube_pod_info{node=%q}) and on (namespace, pod) (max by (namespace, pod) (kube_pod_status_phase{phase="Running"}) == 1))`, instance), start, now, step)
 	}
 
 	return &ResourceUsageHistory{
@@ -430,19 +430,46 @@ func (c *Client) queryRangeByPod(ctx context.Context, query string, start, end t
 	return series
 }
 
-func buildPodConditions(excludePodContainers bool, exactPod bool, namespace, podName, container string) string {
-	var conditions []string
-	if excludePodContainers {
-		conditions = append(conditions,
-			`container!="POD"`, // Exclude the "POD" container
-			`container!=""`,    // Exclude empty containers
-		)
+func buildWorkloadPodPattern(podName string, matchedPods []string) string {
+	prefix := strings.TrimSuffix(podName, "-")
+	var branches []string
+	var prefixRe *regexp.Regexp
+	if prefix != "" {
+		base := regexp.QuoteMeta(prefix) + "-" + workloadPodSuffixPattern
+		branches = append(branches, base)
+		prefixRe, _ = regexp.Compile("^" + base + "$")
 	}
-	if podName != "" {
+	seen := make(map[string]struct{}, len(matchedPods))
+	sorted := append([]string(nil), matchedPods...)
+	sort.Strings(sorted)
+	for _, p := range sorted {
+		if p == "" {
+			continue
+		}
+		if _, ok := seen[p]; ok {
+			continue
+		}
+		seen[p] = struct{}{}
+		if prefixRe != nil && prefixRe.MatchString(p) {
+			continue
+		}
+		branches = append(branches, regexp.QuoteMeta(p))
+	}
+	if len(branches) == 0 {
+		return ".*"
+	}
+	if len(branches) == 1 {
+		return "^" + branches[0] + "$"
+	}
+	return "^(" + strings.Join(branches, "|") + ")$"
+}
+
+func appendPodAndNamespaceConditions(conditions []string, exactPod bool, namespace, podName, container string, matchedPods []string) []string {
+	if podName != "" || len(matchedPods) > 0 {
 		if exactPod {
 			conditions = append(conditions, fmt.Sprintf(`pod=%q`, podName))
 		} else {
-			conditions = append(conditions, fmt.Sprintf(`pod=~%q`, regexp.QuoteMeta(podName)+".*"))
+			conditions = append(conditions, fmt.Sprintf(`pod=~%q`, buildWorkloadPodPattern(podName, matchedPods)))
 		}
 	}
 	if container != "" {
@@ -451,36 +478,64 @@ func buildPodConditions(excludePodContainers bool, exactPod bool, namespace, pod
 	if namespace != "" {
 		conditions = append(conditions, fmt.Sprintf(`namespace=%q`, namespace))
 	}
-	return strings.Join(conditions, ",")
+	return conditions
+}
+
+func buildContainerConditions(exactPod bool, namespace, podName, container string, matchedPods []string) string {
+	conditions := []string{
+		`container!="POD"`,
+		`container!=""`,
+	}
+	return strings.Join(appendPodAndNamespaceConditions(conditions, exactPod, namespace, podName, container, matchedPods), ",")
+}
+
+func buildPodNetworkConditions(exactPod bool, namespace, podName string, matchedPods []string) string {
+	// Pod network metrics are recorded against the pod sandbox (container="POD" or ""), never individual app container names.
+	conditions := []string{
+		`interface!="lo"`,
+	}
+	return strings.Join(appendPodAndNamespaceConditions(conditions, exactPod, namespace, podName, "", matchedPods), ",")
+}
+
+func buildKSMContainerConditions(exactPod bool, namespace, podName, container string, matchedPods []string) string {
+	conditions := []string{
+		`container!=""`,
+	}
+	return strings.Join(appendPodAndNamespaceConditions(conditions, exactPod, namespace, podName, container, matchedPods), ",")
 }
 
 func (c *Client) queryPodMetricRange(ctx context.Context, queryFormat string, excludePodContainers bool, namespace, podName, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	query := fmt.Sprintf(queryFormat, buildPodConditions(excludePodContainers, false, namespace, podName, container))
-	return c.queryRange(ctx, query, start, end, step)
+	var cond string
+	if excludePodContainers {
+		cond = buildContainerConditions(false, namespace, podName, container, nil)
+	} else {
+		cond = buildPodNetworkConditions(false, namespace, podName, nil)
+	}
+	return c.queryRange(ctx, fmt.Sprintf(queryFormat, cond), start, end, step)
 }
 
 func (c *Client) GetCPUUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_cpu_usage_seconds_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_cpu_usage_seconds_total{%s}[2m]))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetMemoryUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(max by (namespace, pod, container) (container_memory_working_set_bytes{%s})) / 1024 / 1024`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetNetworkInUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_network_receive_bytes_total{%s}[1m]))`, false, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_network_receive_bytes_total{%s}[2m]))`, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetNetworkOutUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_network_transmit_bytes_total{%s}[1m]))`, false, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_network_transmit_bytes_total{%s}[2m]))`, false, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetDiskReadUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_reads_bytes_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_reads_bytes_total{%s}[2m]))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetDiskWriteUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_writes_bytes_total{%s}[1m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_writes_bytes_total{%s}[2m]))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func FillMissingDataPoints(startTime time.Time, step time.Duration, existing []UsageDataPoint) []UsageDataPoint {
@@ -507,33 +562,34 @@ func FillMissingDataPoints(startTime time.Time, step time.Duration, existing []U
 
 // GetPodMetrics fetches metrics for pods matching a pod name prefix.
 func (c *Client) GetPodMetrics(ctx context.Context, namespace, podName, container string, duration string) (*PodMetrics, error) {
-	return c.getPodMetrics(ctx, namespace, podName, container, duration, nil, false, false)
+	return c.getPodMetrics(ctx, namespace, podName, container, duration, nil, false, false, nil)
 }
 
 // GetPodMetricsWithOptions fetches metrics for pods matching a pod name prefix with optional per-pod breakdown and custom time range.
-func (c *Client) GetPodMetricsWithOptions(ctx context.Context, namespace, podName, container string, duration string, custom *TimeRange, exactPod bool, perPod bool) (*PodMetrics, error) {
-	return c.getPodMetrics(ctx, namespace, podName, container, duration, custom, exactPod, perPod)
+func (c *Client) GetPodMetricsWithOptions(ctx context.Context, namespace, podName, container string, duration string, custom *TimeRange, exactPod bool, perPod bool, matchedPods ...string) (*PodMetrics, error) {
+	return c.getPodMetrics(ctx, namespace, podName, container, duration, custom, exactPod, perPod, matchedPods)
 }
 
 // GetExactPodMetrics fetches metrics for a single exact pod name.
 func (c *Client) GetExactPodMetrics(ctx context.Context, namespace, podName, container string, duration string) (*PodMetrics, error) {
-	return c.getPodMetrics(ctx, namespace, podName, container, duration, nil, true, false)
+	return c.getPodMetrics(ctx, namespace, podName, container, duration, nil, true, false, nil)
 }
 
-func (c *Client) getPodMetrics(ctx context.Context, namespace, podName, container string, duration string, custom *TimeRange, exactPod bool, perPod bool) (*PodMetrics, error) {
+func (c *Client) getPodMetrics(ctx context.Context, namespace, podName, container string, duration string, custom *TimeRange, exactPod bool, perPod bool, matchedPods []string) (*PodMetrics, error) {
 	start, now, step, rateWindow, err := resolveQueryWindow(duration, custom, false)
 	if err != nil {
 		return nil, err
 	}
 
-	containerCond := buildPodConditions(true, exactPod, namespace, podName, container)
-	networkCond := buildPodConditions(false, exactPod, namespace, podName, container)
+	containerCond := buildContainerConditions(exactPod, namespace, podName, container, matchedPods)
+	networkCond := buildPodNetworkConditions(exactPod, namespace, podName, matchedPods)
+	ksmContainerCond := buildKSMContainerConditions(exactPod, namespace, podName, container, matchedPods)
 
 	cpuData, err := c.queryRange(ctx, fmt.Sprintf(`sum(rate(container_cpu_usage_seconds_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod CPU usage: %w", err)
 	}
-	memoryData, err := c.queryRange(ctx, fmt.Sprintf(`sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`, containerCond), start, now, step)
+	memoryData, err := c.queryRange(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container) (container_memory_working_set_bytes{%s})) / 1024 / 1024`, containerCond), start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod Memory usage: %w", err)
 	}
@@ -560,19 +616,19 @@ func (c *Client) getPodMetrics(ctx context.Context, namespace, podName, containe
 
 	// Extended optional metrics (best-effort)
 	cpuThrottlingData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_cpu_cfs_throttled_periods_total{%s}[%s])) / clamp_min(sum(rate(container_cpu_cfs_periods_total{%s}[%s])), 1e-9) * 100`, containerCond, rateWindow, containerCond, rateWindow), start, now, step)
-	memoryRSSData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(container_memory_rss{%s}) / 1024 / 1024`, containerCond), start, now, step)
-	memoryCacheData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(container_memory_cache{%s}) / 1024 / 1024`, containerCond), start, now, step)
+	memoryRSSData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container) (container_memory_rss{%s})) / 1024 / 1024`, containerCond), start, now, step)
+	memoryCacheData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container) (container_memory_cache{%s})) / 1024 / 1024`, containerCond), start, now, step)
 	networkDropsInData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_network_receive_packets_dropped_total{%s}[%s]))`, networkCond, rateWindow), start, now, step)
 	networkDropsOutData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_network_transmit_packets_dropped_total{%s}[%s]))`, networkCond, rateWindow), start, now, step)
 	networkErrorsInData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_network_receive_errors_total{%s}[%s]))`, networkCond, rateWindow), start, now, step)
 	networkErrorsOutData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_network_transmit_errors_total{%s}[%s]))`, networkCond, rateWindow), start, now, step)
-	restartsData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(kube_pod_container_status_restarts_total{%s})`, networkCond), start, now, step)
-	fsUsageData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(container_fs_usage_bytes{%s}) / 1024 / 1024`, containerCond), start, now, step)
+	restartsData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container) (kube_pod_container_status_restarts_total{%s}))`, ksmContainerCond), start, now, step)
+	fsUsageData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container, device) (container_fs_usage_bytes{%s})) / 1024 / 1024`, containerCond), start, now, step)
 
 	var cpuByPod, memoryByPod []NamedSeries
 	if perPod && !exactPod {
 		cpuByPod = c.queryRangeByPod(ctx, fmt.Sprintf(`sum by (pod) (rate(container_cpu_usage_seconds_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
-		memoryByPod = c.queryRangeByPod(ctx, fmt.Sprintf(`sum by (pod) (container_memory_working_set_bytes{%s}) / 1024 / 1024`, containerCond), start, now, step)
+		memoryByPod = c.queryRangeByPod(ctx, fmt.Sprintf(`sum by (pod) (max by (namespace, pod, container) (container_memory_working_set_bytes{%s})) / 1024 / 1024`, containerCond), start, now, step)
 	}
 
 	return &PodMetrics{
