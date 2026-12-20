@@ -307,8 +307,8 @@ func TestPodMetricQueries(t *testing.T) {
 			namespace:         `ns"1`,
 			podNamePrefix:     `pod\a`,
 			container:         `c"2`,
-			wantContainerCond: `container!="POD",container!="",pod=~"pod\\a.*",container="c\"2",namespace="ns\"1"`,
-			wantNetworkCond:   `pod=~"pod\\a.*",container="c\"2",namespace="ns\"1"`,
+			wantContainerCond: `container!="POD",container!="",pod=~"pod\\\\a.*",container="c\"2",namespace="ns\"1"`,
+			wantNetworkCond:   `pod=~"pod\\\\a.*",container="c\"2",namespace="ns\"1"`,
 		},
 	}
 

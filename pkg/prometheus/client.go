@@ -3,7 +3,9 @@ package prometheus
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -273,12 +275,30 @@ func (c *Client) GetResourceUsageHistoryWithRange(ctx context.Context, instance 
 
 	var diskUsageData, load1Data, load5Data, load15Data, podCountData []UsageDataPoint
 	if instance != "" {
-		nodeFsCond := fmt.Sprintf(`%s=%q,fstype!~"tmpfs|overlay|squashfs|nsfs"`, nodeLabel, instance)
-		diskUsageData = c.queryRangeOptional(ctx, fmt.Sprintf(`(1 - sum(node_filesystem_avail_bytes{%s}) / clamp_min(sum(node_filesystem_size_bytes{%s}), 1)) * 100`, nodeFsCond, nodeFsCond), start, now, step)
-		nodeCond := fmt.Sprintf(`%s=%q`, nodeLabel, instance)
-		load1Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load1{%s})`, nodeCond), start, now, step)
-		load5Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load5{%s})`, nodeCond), start, now, step)
-		load15Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load15{%s})`, nodeCond), start, now, step)
+		const fsFilter = `fstype!~"tmpfs|overlay|squashfs|nsfs"`
+		queryNodeExporter := func(label string) {
+			nodeFsCond := fmt.Sprintf(`%s=%q,%s`, label, instance, fsFilter)
+			diskUsageData = c.queryRangeOptional(ctx, fmt.Sprintf(`(1 - sum(node_filesystem_avail_bytes{%s}) / clamp_min(sum(node_filesystem_size_bytes{%s}), 1)) * 100`, nodeFsCond, nodeFsCond), start, now, step)
+			nodeCond := fmt.Sprintf(`%s=%q`, label, instance)
+			load1Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load1{%s})`, nodeCond), start, now, step)
+			load5Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load5{%s})`, nodeCond), start, now, step)
+			load15Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load15{%s})`, nodeCond), start, now, step)
+		}
+		queryNodeExporter(nodeLabel)
+		if len(diskUsageData) == 0 && len(load1Data) == 0 {
+			altLabel := "node"
+			if nodeLabel == "node" {
+				altLabel = "instance"
+			}
+			queryNodeExporter(altLabel)
+		}
+		if len(diskUsageData) == 0 && len(load1Data) == 0 {
+			unameJoin := fmt.Sprintf(`on(instance) group_left() max by (instance) (node_uname_info{nodename=%q})`, instance)
+			diskUsageData = c.queryRangeOptional(ctx, fmt.Sprintf(`(1 - sum(node_filesystem_avail_bytes{%s} * %s) / clamp_min(sum(node_filesystem_size_bytes{%s} * %s), 1)) * 100`, fsFilter, unameJoin, fsFilter, unameJoin), start, now, step)
+			load1Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load1 * %s)`, unameJoin), start, now, step)
+			load5Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load5 * %s)`, unameJoin), start, now, step)
+			load15Data = c.queryRangeOptional(ctx, fmt.Sprintf(`avg(node_load15 * %s)`, unameJoin), start, now, step)
+		}
 		podCountData = c.queryRangeOptional(ctx, fmt.Sprintf(`count(kube_pod_info{node=%q})`, instance), start, now, step)
 	}
 
@@ -327,9 +347,13 @@ func (c *Client) queryRange(ctx context.Context, query string, start, end time.T
 		matrix := result.(model.Matrix)
 		if len(matrix) > 0 {
 			for _, sample := range matrix[0].Values {
+				val := float64(sample.Value)
+				if math.IsNaN(val) || math.IsInf(val, 0) {
+					continue
+				}
 				dataPoints = append(dataPoints, UsageDataPoint{
 					Timestamp: sample.Timestamp.Time(),
-					Value:     float64(sample.Value),
+					Value:     val,
 				})
 			}
 		}
@@ -383,10 +407,17 @@ func (c *Client) queryRangeByPod(ctx context.Context, query string, start, end t
 		}
 		points := make([]UsageDataPoint, 0, len(stream.Values))
 		for _, sample := range stream.Values {
+			val := float64(sample.Value)
+			if math.IsNaN(val) || math.IsInf(val, 0) {
+				continue
+			}
 			points = append(points, UsageDataPoint{
 				Timestamp: sample.Timestamp.Time(),
-				Value:     float64(sample.Value),
+				Value:     val,
 			})
+		}
+		if len(points) == 0 {
+			continue
 		}
 		series = append(series, NamedSeries{
 			Name: name,
@@ -411,7 +442,7 @@ func buildPodConditions(excludePodContainers bool, exactPod bool, namespace, pod
 		if exactPod {
 			conditions = append(conditions, fmt.Sprintf(`pod=%q`, podName))
 		} else {
-			conditions = append(conditions, fmt.Sprintf(`pod=~%q`, podName+".*"))
+			conditions = append(conditions, fmt.Sprintf(`pod=~%q`, regexp.QuoteMeta(podName)+".*"))
 		}
 	}
 	if container != "" {
