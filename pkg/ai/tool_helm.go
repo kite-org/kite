@@ -365,14 +365,6 @@ func executeGetHelmRelease(_ context.Context, cs *cluster.ClientSet, args map[st
 
 	hr := helmutil.ToHelmRelease(rel, true)
 	includeValues := parseOptionalBool(args, "include_values", true)
-	includeDefaultValues := parseOptionalBool(args, "include_default_values", false)
-	defaultValuesPath, _ := args["default_values_path"].(string)
-	defaultValuesPath = strings.TrimSpace(defaultValuesPath)
-	defaultValuesSearch, _ := args["default_values_search"].(string)
-	defaultValuesSearch = strings.TrimSpace(defaultValuesSearch)
-	if defaultValuesPath != "" || defaultValuesSearch != "" {
-		includeDefaultValues = true
-	}
 	includeManifest := parseOptionalBool(args, "include_manifest", false)
 	includeNotes := parseOptionalBool(args, "include_notes", false)
 
@@ -413,25 +405,6 @@ func executeGetHelmRelease(_ context.Context, cs *cluster.ClientSet, args map[st
 			sb.WriteString("\nUser-Supplied Values (sensitive values shown as " + redactedHelmValue + "; never pass it back in upgrade values):\n```yaml\n")
 			sb.WriteString(strings.TrimSpace(string(raw)))
 			sb.WriteString("\n```\n")
-		}
-	}
-
-	if includeDefaultValues {
-		rawDefaultValues, err := helmutil.ChartValues(rel.Chart)
-		if err != nil {
-			fmt.Fprintf(&sb, "\nDefault Values: (error reading chart defaults: %v)\n", err)
-		} else {
-			remainingBudget := helmMaxOutputChars - sb.Len() - 64
-			if remainingBudget < 1500 {
-				remainingBudget = 1500
-			}
-			formatted, isErr := formatHelmDefaultValues(rawDefaultValues, defaultValuesPath, defaultValuesSearch, remainingBudget, "default_values_path", "default_values_search")
-			if isErr {
-				return formatted, true
-			}
-			sb.WriteString("\n")
-			sb.WriteString(formatted)
-			sb.WriteString("\n")
 		}
 	}
 

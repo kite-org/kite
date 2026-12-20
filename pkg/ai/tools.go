@@ -287,7 +287,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 		},
 		{
 			Name:        "get_helm_release",
-			Description: "Get details of one Helm release, including chart info, status, managed resources, and optionally user-supplied values, chart default values, notes, or rendered manifest.",
+			Description: "Get details of one Helm release, including chart info, status, managed resources, and optionally user-supplied values, notes, or rendered manifest.",
 			Properties: map[string]any{
 				"name": map[string]any{
 					"type":        "string",
@@ -300,18 +300,6 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				"include_values": map[string]any{
 					"type":        "boolean",
 					"description": "Include user-supplied values YAML with sensitive values redacted. Defaults to true.",
-				},
-				"include_default_values": map[string]any{
-					"type":        "boolean",
-					"description": "Include the installed chart's default values (returns a compact outline for large charts; pair with default_values_path or default_values_search to inspect specific sections). Defaults to false.",
-				},
-				"default_values_path": map[string]any{
-					"type":        "string",
-					"description": "Optional dot-separated key path in the installed chart's default values (e.g. 'ingress' or 'controller.service'). Implies include_default_values.",
-				},
-				"default_values_search": map[string]any{
-					"type":        "string",
-					"description": "Optional case-insensitive keyword search in the installed chart's default values. Implies include_default_values.",
 				},
 				"include_manifest": map[string]any{
 					"type":        "boolean",
@@ -470,7 +458,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				},
 				"values": map[string]any{
 					"type":        "string",
-					"description": "Optional YAML string of only the Helm values to change; omitted keys keep their previous values. Set a key to null to remove a previously set value and fall back to the chart default. Verify key names first with get_helm_chart_values (for a new chart) or get_helm_release with default_values_path/default_values_search (for the installed chart).",
+					"description": "Optional YAML string of only the Helm values to change; omitted keys keep their previous values. Set a key to null to remove a previously set value and fall back to the chart default. Verify key names first with get_helm_chart_values.",
 				},
 				"values_strategy": map[string]any{
 					"type":        "string",
