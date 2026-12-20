@@ -158,7 +158,11 @@ func newRegistryClient(repository *model.HelmRepository, targetURL string) (*reg
 		options = append(options, registry.ClientOptPlainHTTP())
 	}
 	if repositoryCredentialsApply(repository, targetURL) {
-		options = append(options, registry.ClientOptBasicAuthAllHosts(repository.Username, string(repository.Password)))
+		parsedTarget, err := url.Parse(targetURL)
+		if err != nil || parsedTarget.Host == "" {
+			return nil, fmt.Errorf("invalid registry target URL %q", targetURL)
+		}
+		options = append(options, registry.ClientOptBasicAuthForHost(parsedTarget.Host, repository.Username, string(repository.Password)))
 	} else {
 		options = append(options, registry.ClientOptAuthorizer(anonymousAuthorizer))
 	}
