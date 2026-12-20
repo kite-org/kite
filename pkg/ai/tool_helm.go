@@ -160,7 +160,7 @@ func truncateHelmOutput(s string) string {
 	if len(s) <= helmMaxOutputChars {
 		return s
 	}
-	return s[:helmMaxOutputChars] + "\n... (output truncated)"
+	return s[:alignUTF8Boundary(s, helmMaxOutputChars)] + "\n... (output truncated)"
 }
 
 func requiredHelmToolPermissions(toolName string, args map[string]interface{}) ([]toolPermission, bool, error) {

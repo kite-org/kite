@@ -140,7 +140,7 @@ func TestRequiredToolPermissions(t *testing.T) {
 			name:     "prometheus query",
 			toolName: "query_prometheus",
 			args:     map[string]interface{}{"query": "up"},
-			want:     []toolPermission{{Resource: "pods", Verb: "get", Namespace: "_all"}},
+			want:     []toolPermission{{Resource: "prometheus", Verb: "get", Namespace: "_all"}},
 		},
 	}
 
