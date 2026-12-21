@@ -162,15 +162,15 @@ func requiredToolPermissions(ctx context.Context, cs *cluster.ClientSet, toolNam
 			Namespace: permissionNamespace(resource, namespace),
 		}}, nil
 	case "query_prometheus":
-		// Prometheus queries can access metrics from any namespace
-		// Require at least read permission on pods in all namespaces
-		// This ensures users can only query metrics if they have cluster-wide read access
 		return []toolPermission{{
-			Resource:  string(common.Pods),
+			Resource:  "prometheus",
 			Verb:      string(common.VerbGet),
 			Namespace: common.AllNamespaces,
 		}}, nil
 	default:
+		if perms, ok, err := requiredHelmToolPermissions(toolName, args); ok {
+			return perms, err
+		}
 		return nil, nil
 	}
 }
@@ -184,19 +184,12 @@ func currentUserFromGin(c *gin.Context) (pkgmodel.User, bool) {
 	return user, ok
 }
 
-func AuthorizeTool(c *gin.Context, cs *cluster.ClientSet, toolName string, args map[string]interface{}) (string, bool) {
-	if c == nil {
-		return "Error: authorization context is required", true
-	}
+func AuthorizeToolForUser(ctx context.Context, user pkgmodel.User, cs *cluster.ClientSet, toolName string, args map[string]interface{}) (string, bool) {
 	if cs == nil {
 		return "Error: cluster client is required", true
 	}
-	user, ok := currentUserFromGin(c)
-	if !ok {
-		return "Error: authenticated user not found in context", true
-	}
 
-	permissions, err := requiredToolPermissions(c.Request.Context(), cs, toolName, args)
+	permissions, err := requiredToolPermissions(ctx, cs, toolName, args)
 	if err != nil {
 		return "Error: " + err.Error(), true
 	}
@@ -210,6 +203,20 @@ func AuthorizeTool(c *gin.Context, cs *cluster.ClientSet, toolName string, args 
 	return "", false
 }
 
+func AuthorizeTool(c *gin.Context, cs *cluster.ClientSet, toolName string, args map[string]interface{}) (string, bool) {
+	if c == nil {
+		return "Error: authorization context is required", true
+	}
+	if cs == nil {
+		return "Error: cluster client is required", true
+	}
+	user, ok := currentUserFromGin(c)
+	if !ok {
+		return "Error: authenticated user not found in context", true
+	}
+	return AuthorizeToolForUser(c.Request.Context(), user, cs, toolName, args)
+}
+
 // ExecuteTool runs a tool and returns the result as a string.
 func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, toolName string, args map[string]interface{}) (string, bool) {
 	if result, isError := AuthorizeTool(c, cs, toolName, args); isError {
@@ -217,14 +224,25 @@ func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, too
 	}
 
 	user, _ := currentUserFromGin(c)
+	return executeAuthorizedTool(ctx, user, cs, toolName, args)
+}
 
+// ExecuteToolForUser authorizes and runs a built-in tool for the given user.
+func ExecuteToolForUser(ctx context.Context, user pkgmodel.User, cs *cluster.ClientSet, toolName string, args map[string]interface{}) (string, bool) {
+	if result, isError := AuthorizeToolForUser(ctx, user, cs, toolName, args); isError {
+		return result, true
+	}
+	return executeAuthorizedTool(ctx, user, cs, toolName, args)
+}
+
+func executeAuthorizedTool(ctx context.Context, user pkgmodel.User, cs *cluster.ClientSet, toolName string, args map[string]interface{}) (string, bool) {
 	switch toolName {
 	case "get_resource":
 		return executeGetResource(ctx, cs, args)
 	case "describe_resource":
 		return executeDescribeResource(ctx, cs, args)
 	case "list_resources":
-		return executeListResources(ctx, cs, args)
+		return executeListResources(ctx, cs, user, args)
 	case "get_pod_logs":
 		return executeGetPodLogs(ctx, cs, args)
 	case "exec_in_pod":
@@ -243,7 +261,30 @@ func ExecuteTool(ctx context.Context, c *gin.Context, cs *cluster.ClientSet, too
 		return executeDeleteResource(ctx, cs, user, args)
 	case "query_prometheus":
 		return executeQueryPrometheus(ctx, cs, args)
+	case "list_helm_releases":
+		return executeListHelmReleases(ctx, cs, user, args)
+	case "get_helm_release":
+		return executeGetHelmRelease(ctx, cs, args)
+	case "get_helm_release_history":
+		return executeGetHelmReleaseHistory(ctx, cs, args)
+	case "list_helm_repositories":
+		return executeListHelmRepositories(ctx)
+	case "search_helm_charts":
+		return executeSearchHelmCharts(ctx, args)
+	case "get_helm_chart_values":
+		return executeGetHelmChartValues(ctx, args)
+	case "install_helm_release":
+		return executeInstallHelmRelease(ctx, cs, user, args)
+	case "upgrade_helm_release":
+		return executeUpgradeHelmRelease(ctx, cs, user, args)
+	case "rollback_helm_release":
+		return executeRollbackHelmRelease(ctx, cs, user, args)
+	case "uninstall_helm_release":
+		return executeUninstallHelmRelease(ctx, cs, user, args)
 	default:
+		if isMCPToolName(toolName) {
+			return executeMCPTool(ctx, toolName, args, nil)
+		}
 		return fmt.Sprintf("Unknown tool: %s", toolName), true
 	}
 }

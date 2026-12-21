@@ -1,18 +1,49 @@
 package model
 
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
 type Cluster struct {
 	Model
-	Name                   string       `json:"name" gorm:"type:varchar(100);uniqueIndex;not null"`
-	Description            string       `json:"description" gorm:"type:text"`
-	Config                 SecretString `json:"config" gorm:"type:text"`
-	PrometheusURL          string       `json:"prometheus_url,omitempty" gorm:"type:text"`
-	InCluster              bool         `json:"in_cluster" gorm:"type:boolean;default:false"`
-	ClusterAgent           bool         `json:"clusterAgent" gorm:"type:boolean;default:false"`
-	ClusterAgentTokenHash  string       `json:"-" gorm:"type:varchar(64);index"`
-	ClusterAgentPublicKey  string       `json:"-" gorm:"type:varchar(64)"`
-	ClusterAgentPrivateKey SecretString `json:"-" gorm:"type:text"`
-	IsDefault              bool         `json:"is_default" gorm:"type:boolean;default:false"`
-	Enable                 bool         `json:"enable" gorm:"type:boolean;default:true"`
+	Name                      string       `json:"name" gorm:"type:varchar(100);uniqueIndex;not null"`
+	Description               string       `json:"description" gorm:"type:text"`
+	Config                    SecretString `json:"config" gorm:"type:text"`
+	PrometheusURL             string       `json:"prometheus_url,omitempty" gorm:"type:text"`
+	InCluster                 bool         `json:"in_cluster" gorm:"type:boolean;default:false"`
+	ClusterAgent              bool         `json:"clusterAgent" gorm:"type:boolean;default:false"`
+	ClusterAgentTokenHash     string       `json:"-" gorm:"type:varchar(64);index"`
+	ClusterAgentPublicKey     string       `json:"-" gorm:"type:varchar(64)"`
+	ClusterAgentPrivateKey    SecretString `json:"-" gorm:"type:text"`
+	Impersonate               bool         `json:"impersonate" gorm:"type:boolean;default:false"`
+	ImpersonateUsernamePrefix string       `json:"impersonateUsernamePrefix,omitempty" gorm:"type:varchar(100)"`
+	ImpersonateGroupsPrefix   string       `json:"impersonateGroupsPrefix,omitempty" gorm:"type:varchar(100)"`
+	IsDefault                 bool         `json:"is_default" gorm:"type:boolean;default:false"`
+	Enable                    bool         `json:"enable" gorm:"type:boolean;default:true"`
+}
+
+// ValidateImpersonationIdentity rejects values that cannot be sent as impersonation
+// headers or that name reserved Kubernetes identities.
+func ValidateImpersonationIdentity(s string) error {
+	if strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return errors.New("impersonation identity must not contain control characters")
+	}
+	lower := strings.ToLower(strings.TrimSpace(s))
+	if strings.HasPrefix(lower, "system:") || strings.HasPrefix(lower, "kubeadm:") || lower == "kubernetes-admin" {
+		return fmt.Errorf("reserved Kubernetes identity %q is not allowed", s)
+	}
+	return nil
+}
+
+func ValidateImpersonationPrefixes(usernamePrefix, groupsPrefix string) error {
+	for _, prefix := range []string{usernamePrefix, groupsPrefix} {
+		if err := ValidateImpersonationIdentity(prefix); err != nil {
+			return fmt.Errorf("invalid impersonation prefix: %w", err)
+		}
+	}
+	return nil
 }
 
 func AddCluster(cluster *Cluster) error {

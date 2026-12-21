@@ -4,7 +4,8 @@ import { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useSearchParams } from 'react-router-dom'
 
-import { AIChatbox, StandaloneAIChatbox } from './components/ai-chat/ai-chatbox'
+import { AIChatbox } from './components/ai-chat/ai-chatbox'
+import { KiteAIRuntimeProvider } from './components/ai-workspace/ai-runtime-provider'
 import { AppSidebar } from './components/app-sidebar'
 import { ErrorBoundary } from './components/error-boundary'
 import { FloatingTerminal } from './components/floating-terminal'
@@ -66,8 +67,8 @@ function AppContent() {
         <SidebarInset className="h-dvh overflow-y-auto overscroll-none scrollbar-hide">
           <SiteHeader />
           <div className="@container/main flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col gap-4 py-4 md:gap-6">
-              <div className="flex min-h-0 flex-1 flex-col px-4 lg:px-6">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 py-4">
+              <div className="flex min-h-0 flex-1 flex-col px-4 lg:px-5">
                 <ErrorBoundary>
                   <Outlet />
                 </ErrorBoundary>
@@ -108,17 +109,9 @@ function App() {
   return (
     <AppProviders>
       <ClusterGate>
-        <AppContent />
-      </ClusterGate>
-    </AppProviders>
-  )
-}
-
-export function StandaloneAIChatApp() {
-  return (
-    <AppProviders>
-      <ClusterGate>
-        <StandaloneAIChatbox />
+        <KiteAIRuntimeProvider>
+          <AppContent />
+        </KiteAIRuntimeProvider>
       </ClusterGate>
     </AppProviders>
   )

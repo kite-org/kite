@@ -77,7 +77,7 @@ func BeginRegistration(c *gin.Context, user model.User, name string) (*protocol.
 		webUser,
 		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
 		webauthn.WithExclusions(webauthn.Credentials(webUser.WebAuthnCredentials()).CredentialDescriptors()),
-		webauthn.WithExtensions(protocol.AuthenticationExtensions{"credProps": true}),
+		webauthn.WithExtensions(webauthn.WithExtensionCredProps()),
 	)
 	if err != nil {
 		return nil, err

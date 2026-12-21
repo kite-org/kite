@@ -4,6 +4,7 @@ import {
   IconEye,
   IconEyeOff,
   IconKey,
+  IconPlug,
   IconPlus,
   IconShieldCheck,
   IconTrash,
@@ -15,9 +16,17 @@ import { toast } from 'sonner'
 
 import { APIKey } from '@/types/api'
 import { createAPIKey, deleteAPIKey, useAPIKeyList } from '@/lib/api'
+import { withSubPath } from '@/lib/subpath'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { DeleteConfirmationDialog } from '@/components/delete-confirmation-dialog'
 
 import { Action, ActionTable } from '../action-table'
@@ -33,7 +42,28 @@ export function APIKeyManagement() {
   const [showDialog, setShowDialog] = useState(false)
   const [deletingKey, setDeletingKey] = useState<APIKey | null>(null)
   const [assigningKey, setAssigningKey] = useState<APIKey | null>(null)
+  const [mcpConfigKey, setMcpConfigKey] = useState<APIKey | null>(null)
   const [visibleKeys, setVisibleKeys] = useState<Set<number>>(new Set())
+
+  const mcpEndpoint = `${window.location.origin}${withSubPath('/mcp')}`
+  const mcpConfigJson = useMemo(() => {
+    if (!mcpConfigKey) return ''
+    return JSON.stringify(
+      {
+        mcpServers: {
+          kite: {
+            type: 'http',
+            url: mcpEndpoint,
+            headers: {
+              Authorization: `Bearer ${mcpConfigKey.apiKey}`,
+            },
+          },
+        },
+      },
+      null,
+      2
+    )
+  }, [mcpConfigKey, mcpEndpoint])
 
   const toggleKeyVisibility = useCallback((id: number) => {
     setVisibleKeys((prev) => {
@@ -48,9 +78,18 @@ export function APIKeyManagement() {
   }, [])
 
   const copyToClipboard = useCallback(
-    (text: string) => {
-      navigator.clipboard.writeText(text)
-      toast.success(t('common.messages.copied', 'Copied to clipboard'))
+    async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text)
+        toast.success(t('common.messages.copied', 'Copied to clipboard'))
+      } catch {
+        toast.error(
+          t(
+            'apikeyManagement.messages.copyError',
+            'Failed to copy to clipboard'
+          )
+        )
+      }
     },
     [t]
   )
@@ -138,6 +177,15 @@ export function APIKeyManagement() {
 
   const actions = useMemo<Action<APIKey>[]>(
     () => [
+      {
+        label: (
+          <>
+            <IconPlug className="h-4 w-4" />
+            {t('apikeyManagement.actions.mcpConfig', 'MCP Config')}
+          </>
+        ),
+        onClick: (apiKey) => setMcpConfigKey(apiKey),
+      },
       {
         label: (
           <>
@@ -305,6 +353,49 @@ export function APIKeyManagement() {
         resourceType="API Key"
         isDeleting={deleteMutation.isPending}
       />
+
+      <Dialog
+        open={!!mcpConfigKey}
+        onOpenChange={(open) => !open && setMcpConfigKey(null)}
+      >
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>
+              {t('apikeyManagement.mcp.title', 'MCP Server Configuration')}
+            </DialogTitle>
+            <DialogDescription>
+              {t(
+                'apikeyManagement.mcp.description',
+                'Add this configuration to your MCP client (e.g. Claude Code, Cursor) to connect to Kite using this API key. Access is governed by the roles assigned to this key.'
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="text-muted-foreground">
+                {t('apikeyManagement.mcp.endpoint', 'Endpoint')}
+              </span>
+              <code className="bg-muted px-2 py-1 rounded text-xs break-all">
+                {mcpEndpoint}
+              </code>
+            </div>
+            <div className="relative">
+              <pre className="bg-muted p-3 rounded-md text-xs overflow-x-auto">
+                <code>{mcpConfigJson}</code>
+              </pre>
+              <Button
+                variant="outline"
+                size="sm"
+                className="absolute top-2 right-2"
+                onClick={() => copyToClipboard(mcpConfigJson)}
+              >
+                <IconCopy className="mr-1.5 h-3.5 w-3.5" />
+                {t('common.actions.copy', 'Copy')}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

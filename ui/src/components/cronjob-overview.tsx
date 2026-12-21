@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CronJob, Job } from 'kubernetes-types/batch/v1'
-import { Event as KubernetesEvent } from 'kubernetes-types/core/v1'
+import { Container, Event as KubernetesEvent } from 'kubernetes-types/core/v1'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -23,7 +23,6 @@ import {
 import { ResourceIframeDialogContent } from '@/components/resource-iframe-dialog-content'
 import {
   ContainerImagesList,
-  WorkloadInfoBlock,
   WorkloadInfoRow,
   WorkloadSummaryCard,
 } from '@/components/workload-overview-parts'
@@ -50,6 +49,7 @@ export function CronJobOverview({
   isJobsLoading,
   events,
   isEventsLoading,
+  onContainerUpdate,
 }: {
   cronjob: CronJob
   namespace: string
@@ -58,6 +58,10 @@ export function CronJobOverview({
   isJobsLoading: boolean
   events?: KubernetesEvent[]
   isEventsLoading: boolean
+  onContainerUpdate?: (
+    updatedContainer: Container,
+    init: boolean
+  ) => Promise<void> | void
 }) {
   const sortedEvents = useMemo(() => {
     return (events || []).slice().sort((a, b) => {
@@ -83,7 +87,10 @@ export function CronJobOverview({
       <div className="grid gap-3 @4xl/cronjob-overview:grid-cols-3">
         <div className="space-y-3 @4xl/cronjob-overview:col-span-2">
           <CronJobJobsCard jobs={jobs || []} isLoading={isJobsLoading} />
-          <CronJobInformationCard cronjob={cronjob} />
+          <CronJobInformationCard
+            cronjob={cronjob}
+            onContainerUpdate={onContainerUpdate}
+          />
         </div>
 
         <div className="space-y-3">
@@ -117,7 +124,7 @@ function CronJobSummaryGrid({ cronjob }: { cronjob: CronJob }) {
   const lastSuccessfulTime = cronjob.status?.lastSuccessfulTime
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 @4xl/cronjob-overview:grid-cols-6">
+    <div className="grid gap-3 md:grid-cols-2 @4xl/cronjob-overview:grid-cols-4">
       <WorkloadSummaryCard
         label={t('common.fields.status')}
         value={
@@ -125,6 +132,7 @@ function CronJobSummaryGrid({ cronjob }: { cronjob: CronJob }) {
             {formatCronJobStatus(cronJobStatus, t)}
           </Badge>
         }
+        detail={`${t('cronjobs.activeJobs', 'Active Jobs')} ${cronjob.status?.active?.length || 0}`}
       />
       <WorkloadSummaryCard
         label={t('cronjobs.schedule', 'Schedule')}
@@ -136,19 +144,29 @@ function CronJobSummaryGrid({ cronjob }: { cronjob: CronJob }) {
         mono
       />
       <WorkloadSummaryCard
-        label={t('cronjobs.activeJobs', 'Active Jobs')}
-        value={cronjob.status?.active?.length || 0}
-        detail={t('common.fields.jobs', 'Jobs')}
-      />
-      <WorkloadSummaryCard
         label={t('cronjobs.lastSchedule', 'Last Schedule')}
-        value={lastScheduleTime ? getAge(lastScheduleTime) : '-'}
-        detail={lastScheduleTime ? formatDate(lastScheduleTime) : undefined}
-      />
-      <WorkloadSummaryCard
-        label={t('cronjobs.lastSuccessful', 'Last Successful')}
-        value={lastSuccessfulTime ? getAge(lastSuccessfulTime) : '-'}
-        detail={lastSuccessfulTime ? formatDate(lastSuccessfulTime) : undefined}
+        value={
+          lastScheduleTime ? (
+            <span title={formatDate(lastScheduleTime)}>
+              {getAge(lastScheduleTime)}
+            </span>
+          ) : (
+            '-'
+          )
+        }
+        detail={
+          <>
+            {t('cronjobs.lastSuccessful', 'Last Successful')}{' '}
+            <span
+              className="font-mono"
+              title={
+                lastSuccessfulTime ? formatDate(lastSuccessfulTime) : undefined
+              }
+            >
+              {lastSuccessfulTime ? getAge(lastSuccessfulTime) : '-'}
+            </span>
+          </>
+        }
       />
       <WorkloadSummaryCard
         label={t('common.fields.created')}
@@ -160,9 +178,11 @@ function CronJobSummaryGrid({ cronjob }: { cronjob: CronJob }) {
             : '-'
         }
         detail={
-          cronjob.metadata?.creationTimestamp
-            ? formatDate(cronjob.metadata.creationTimestamp)
-            : undefined
+          cronjob.metadata?.creationTimestamp ? (
+            <span className="font-mono">
+              {formatDate(cronjob.metadata.creationTimestamp)}
+            </span>
+          ) : undefined
         }
       />
     </div>
@@ -299,7 +319,16 @@ function CronJobJobRow({ job }: { job: Job }) {
   )
 }
 
-function CronJobInformationCard({ cronjob }: { cronjob: CronJob }) {
+function CronJobInformationCard({
+  cronjob,
+  onContainerUpdate,
+}: {
+  cronjob: CronJob
+  onContainerUpdate?: (
+    updatedContainer: Container,
+    init: boolean
+  ) => Promise<void> | void
+}) {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const ownerInfo = useOwnerInfo(cronjob.metadata)
@@ -322,8 +351,8 @@ function CronJobInformationCard({ cronjob }: { cronjob: CronJob }) {
       </CardHeader>
       <CardContent className="px-3 pb-3 pt-1">
         <div className="space-y-3">
-          <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
-            <WorkloadInfoBlock
+          <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
+            <WorkloadInfoRow
               label={t('common.fields.owner', 'Owner')}
               truncate={!!ownerInfo}
             >
@@ -345,21 +374,25 @@ function CronJobInformationCard({ cronjob }: { cronjob: CronJob }) {
                   {t('common.values.none')}
                 </span>
               )}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
+            </WorkloadInfoRow>
+            <WorkloadInfoRow
               label={t('cronjobs.schedule', 'Schedule')}
               mono
               truncate={false}
             >
               {cronjob.spec?.schedule || '-'}
-            </WorkloadInfoBlock>
-            <WorkloadInfoBlock
+            </WorkloadInfoRow>
+            <WorkloadInfoRow
               label={t('common.fields.images', 'Images')}
               truncate={false}
               className="md:col-span-2"
             >
-              <ContainerImagesList containers={templateContainers} />
-            </WorkloadInfoBlock>
+              <ContainerImagesList
+                initContainers={initContainers}
+                containers={containers}
+                onContainerUpdate={onContainerUpdate}
+              />
+            </WorkloadInfoRow>
           </div>
 
           <div className="grid gap-x-8 gap-y-2 border-t border-border/60 pt-3 md:grid-cols-2">
@@ -431,7 +464,7 @@ function CronJobInformationCard({ cronjob }: { cronjob: CronJob }) {
           </div>
 
           <div className="border-t border-border/60 pt-2">
-            <WorkloadInfoRow label="UID" mono truncate={false} compact>
+            <WorkloadInfoRow label="UID" mono truncate={false}>
               <span className="break-all">{cronjob.metadata?.uid || '-'}</span>
             </WorkloadInfoRow>
           </div>

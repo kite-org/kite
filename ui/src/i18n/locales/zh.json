@@ -21,6 +21,7 @@
       "done": "完成",
       "drain": "驱逐",
       "edit": "编辑",
+      "editImage": "编辑镜像",
       "enable": "启用",
       "expand": "展开",
       "expose": "暴露",
@@ -29,6 +30,9 @@
       "jumpToBottom": "跳到底部",
       "moveDown": "下移",
       "moveUp": "上移",
+      "showLess": "收起",
+      "showMoreCount": "+{{count}} 项",
+      "moreActions": "更多操作",
       "newChat": "新对话",
       "patch": "Patch",
       "refresh": "刷新",
@@ -290,6 +294,7 @@
       "jobs": "Jobs",
       "logs": "日志",
       "monitor": "监控",
+      "more": "更多",
       "overview": "概览",
       "pods": "Pods",
       "related": "相关资源",
@@ -347,6 +352,7 @@
   },
   "sidebar": {
     "groups": {
+      "general": "通用",
       "traffic": "流量",
       "storage": "存储",
       "config": "配置",
@@ -652,22 +658,65 @@
     "warning": "警告"
   },
   "monitoring": {
-    "cpuUsage": "CPU 使用率",
-    "memoryUsage": "内存使用率",
+    "cpuUsage": "CPU 使用量",
+    "memoryUsage": "内存使用量",
+    "memoryWorkingSet": "工作集",
+    "memoryCache": "缓存",
     "networkUsage": "网络使用量",
     "diskUsage": "磁盘使用率",
+    "diskIOUsage": "磁盘 I/O",
+    "cpuThrottling": "CPU 限流率",
+    "containerRestarts": "容器重启次数",
+    "filesystemUsage": "临时文件系统使用量",
+    "networkDropsAndErrors": "网络丢包与错误",
+    "dropsIn": "入站丢包",
+    "dropsOut": "出站丢包",
+    "errorsIn": "入站错误",
+    "errorsOut": "出站错误",
+    "loadAverage": "系统负载",
+    "podCount": "运行中 Pod 数",
+    "volumeUsage": "存储卷使用量",
+    "volumeUsed": "已使用",
+    "inodesUsage": "Inode 使用量",
+    "inodesUsed": "已用 Inode",
+    "used": "已用",
+    "capacity": "容量",
+    "read": "读取",
+    "write": "写入",
+    "current": "当前",
+    "peak": "峰值",
+    "perPodBreakdown": "按 Pod 对比",
+    "allContainers": "全部容器",
     "resourceUtilization": "资源利用率",
     "usage": "使用率",
     "incoming": "流入",
     "outgoing": "流出",
     "selectTimeRange": "选择时间范围",
+    "selectRefreshInterval": "自动刷新频率",
+    "refreshOffShort": "关闭",
+    "last15Minutes": "最近 15 分钟",
     "last30Minutes": "最近 30 分钟",
     "lastHour": "最近 1 小时",
+    "last6Hours": "最近 6 小时",
     "last24Hours": "最近 24 小时",
+    "last7Days": "最近 7 天",
+    "customTimeRange": "自定义时间段",
+    "resetTimeRange": "重置",
+    "startTime": "开始时间",
+    "endTime": "结束时间",
+    "endMustBeAfterStart": "结束时间必须晚于开始时间",
+    "maxTimeRangeExceeded": "自定义时间跨度不能超过 30 天",
+    "metricsServerFallbackNotice": "当前数据来自 metrics-server，仅保留有限的历史记录。配置 Prometheus 后可查看完整的网络、磁盘、限流及更长周期监控。",
+    "noDataAvailable": "暂无监控数据",
+    "noCpuUsageData": "暂无 CPU 使用数据",
+    "noMemoryUsageData": "暂无内存使用数据",
+    "noDiskIOUsageData": "暂无磁盘 I/O 数据",
+    "noVolumeUsageData": "暂无存储卷使用数据",
     "noResourceUtilizationData": "暂无资源利用率数据",
     "noNetworkUsageData": "暂无网络使用量数据",
     "requests": "Requests",
     "limits": "Limits",
+    "toggleQuotaLines": "显示/隐藏 Requests / Limits 参考线",
     "total": "总计"
   },
   "login": {
@@ -801,6 +850,7 @@
     "tabs": {
       "clusters": "集群",
       "general": "通用",
+      "ai": "AI",
       "oauth": "认证",
       "rbac": "RBAC",
       "users": "用户",
@@ -847,6 +897,15 @@
       "title": "Plugin catalog",
       "description": "用于浏览和安装插件的 Catalog 地址。留空时使用 Kite 官方 Catalog。",
       "url": "Catalog URL"
+    },
+    "allowedImageRegistries": {
+      "title": "允许的内网镜像仓库",
+      "description": "允许在查询镜像标签时访问的内网或私有镜像仓库（每行一个，如 harbor.internal、10.0.0.5:5000、*.corp.local）。公网镜像仓库默认允许。",
+      "managedByConfig": "允许的镜像仓库由配置文件管理，在此处只读。",
+      "form": {
+        "registries": "仓库地址列表",
+        "placeholder": "harbor.internal\n10.0.0.5:5000\n*.corp.local"
+      }
     },
     "runtime": {
       "title": "运行时",
@@ -932,6 +991,7 @@
   },
   "clusterManagement": {
     "title": "集群管理",
+    "impersonateBadge": "身份模拟",
     "actions": {
       "add": "添加集群",
       "import": "导入集群",
@@ -999,7 +1059,12 @@
       "prometheusUrlPlaceholder": "https://prometheus.example.com",
       "clusterAgentDescription": "先创建集群，然后在目标集群内运行生成的命令。",
       "enabled": "启用",
-      "isDefault": "设为默认"
+      "isDefault": "设为默认",
+      "impersonate": "Kubernetes 身份模拟",
+      "impersonateDescription": "将当前 Kite 用户及用户组透传至 Kubernetes API Server，以启用原生 RBAC 鉴权与审计日志",
+      "impersonateUsernamePrefix": "用户名前缀",
+      "impersonateGroupsPrefix": "用户组前缀",
+      "impersonatePrefixPlaceholder": "例如：oidc:"
     }
   },
   "oauthManagement": {
@@ -1135,7 +1200,13 @@
     "title": "API 密钥管理",
     "description": "管理用于程序化访问的 API 密钥",
     "actions": {
-      "add": "添加 API 密钥"
+      "add": "添加 API 密钥",
+      "mcpConfig": "MCP 配置"
+    },
+    "mcp": {
+      "title": "MCP 服务器配置",
+      "description": "将以下配置添加到你的 MCP 客户端（如 Claude Code、Cursor），即可使用该 API 密钥连接 Kite。访问权限由该密钥绑定的角色控制。",
+      "endpoint": "接入地址"
     },
     "empty": {
       "title": "暂无 API 密钥",
@@ -1174,6 +1245,175 @@
     "forceDelete": "强制删除（Grace Period 设为 0）",
     "finalizerNote": "如果存在 Finalizer，资源 3 秒内未删除时将自动清理 Finalizer",
     "deleting": "删除中..."
+  },
+  "aiManagement": {
+    "form": {
+      "provider": "模型提供方"
+    },
+    "floatingChat": {
+      "title": "显示右下角 AI 悬浮窗",
+      "description": "在页面右下角显示快捷 AI 入口，关闭后仍可从左侧导航进入 AI 工作台"
+    },
+    "autoApprove": {
+      "title": "允许本会话免确认模式",
+      "description": "允许用户在会话中开启免确认自动执行模式。关闭后，前端将隐藏该模式且后端会拒绝免确认请求。"
+    },
+    "messages": {
+      "updated": "AI 设置已更新"
+    },
+    "mcp": {
+      "title": "远程 MCP 服务器",
+      "description": "通过 Streamable HTTP 或 SSE 将外部系统工具（可观测、CI/CD、工单、内部运维平台等）接入 Kite AI。",
+      "addServer": "添加服务器",
+      "empty": "暂未配置远程 MCP 服务器。",
+      "headersConfigured": "{{count}} 个请求头",
+      "disabledToolsCount": "已禁用 {{count}} 个工具",
+      "policy": {
+        "nonReadOnly": "写操作需确认",
+        "always": "全部需确认",
+        "never": "自动执行"
+      },
+      "dialog": {
+        "addTitle": "添加 MCP 服务器",
+        "editTitle": "编辑 MCP 服务器",
+        "description": "配置远程 MCP 服务器地址。启用后，该服务器提供的工具将暴露给 Kite AI。"
+      },
+      "form": {
+        "name": "服务器名称",
+        "nameHint": "仅支持小写字母、数字、- 或 _（用作工具名称前缀）。",
+        "transport": "传输协议",
+        "url": "服务器地址",
+        "confirmationPolicy": "执行确认策略",
+        "timeout": "超时时间（秒）",
+        "description": "描述",
+        "descriptionPlaceholder": "可选，说明该服务器提供的能力",
+        "headers": "HTTP 请求头",
+        "headersHint": "可选请求头（如 Authorization: Bearer ...），将加密存储。",
+        "headersExistingHint": "已配置：{{keys}}。留空将保留现有请求头，新增条目则会在保存时替换。",
+        "addHeader": "添加请求头",
+        "clearHeaders": "保存时清空已有请求头"
+      },
+      "tools": {
+        "title": "连接测试与工具发现",
+        "description": "测试连接并勾选需要暴露给 Kite AI 的工具。",
+        "testButton": "测试连接",
+        "empty": "连接成功，但该服务器未暴露任何工具。",
+        "readOnly": "只读"
+      },
+      "messages": {
+        "created": "MCP 服务器已添加",
+        "updated": "MCP 服务器已更新",
+        "deleted": "MCP 服务器已删除",
+        "testSuccess": "连接成功（发现 {{count}} 个工具）"
+      },
+      "deleteDialog": {
+        "title": "删除 MCP 服务器",
+        "description": "确定要删除 MCP 服务器 \"{{name}}\" 吗？删除后其工具将不再对 Kite AI 可用。"
+      },
+      "presets": {
+        "title": "快捷预设",
+        "noAuth": "免鉴权",
+        "deepwikiDesc": "查询公开 GitHub 仓库文档与架构",
+        "context7Desc": "获取最新开源库与框架官方文档",
+        "githubDesc": "查看 Issue、PR 与代码（需填写 Bearer Token）",
+        "grafanaDesc": "查询监控面板、告警与日志（替换为自建地址）"
+      }
+    }
+  },
+  "aiWorkspace": {
+    "title": "AI",
+    "newThread": "新建会话",
+    "openWorkspace": "全屏打开",
+    "toggleSidebar": "切换会话列表",
+    "emptyThreads": "暂无排查记录，新建会话以开始诊断集群问题。",
+    "welcomeTitle": "Kite AI",
+    "welcomeSubtitle": "排查异常 Pod、查看集群事件与监控指标，并在应用变更前审查 YAML Diff。",
+    "composerPlaceholder": "随便问点什么... 输入 @ 引用资源",
+    "modeReadonly": "只读诊断",
+    "modeOperate": "允许变更",
+    "modeAuto": "本会话免确认",
+    "readonlyTooltip": "只读诊断模式：禁用所有集群变更与容器执行操作",
+    "readwriteTooltip": "操作模式：允许变更，执行前需审查 YAML Diff 并手动确认",
+    "autoTooltip": "本会话自动执行：跳过确认弹窗直接执行变更（仍受 RBAC 权限约束）",
+    "autoConfirmDialog": {
+      "title": "确认开启本会话免确认模式？",
+      "description": "开启后，Kite AI 在当前会话中执行集群变更（包括删除资源、Pod 执行命令及外部 MCP 写操作）时将不再弹窗确认。您的 Kubernetes RBAC 权限与审计日志仍会严格生效，新建会话将自动恢复为“允许变更”模式。",
+      "confirm": "确认开启"
+    },
+    "confirmAllowSession": "确认且本会话不再询问",
+    "mentionResource": "引用资源 (@)",
+    "resource": "引用资源",
+    "searchResourcesPlaceholder": "搜索 Pod、Deployment、Service...",
+    "noMatchingResources": "未找到匹配资源",
+    "inspectOutput": "在右侧检查器中查看",
+    "newReply": "有新回复",
+    "approvalRequired": "需要确认变更",
+    "reviewDiff": "审查 YAML Diff",
+    "diffSubtitle": "集群当前状态（左）与拟应用变更（右）",
+    "diffUnavailableOnError": "由于 Dry-Run 失败，无法生成变更预览。",
+    "noDiffContent": "暂无可展示的变更内容。",
+    "confirmMutationHint": "请审查变更内容后再应用到集群",
+    "noToolSelected": "点击对话中的任意工具步骤，即可在此查看详细参数、YAML 或日志输出。",
+    "noResourcesTouched": "本次排查过程中涉及的 Kubernetes 资源将自动汇总在此处。",
+    "disabledTitle": "尚未启用 AI",
+    "disabledDescription": "请在设置中配置 OpenAI 或 Anthropic 模型提供方，即可使用 Kite AI 排查集群问题。",
+    "tabs": {
+      "diff": "YAML Diff",
+      "output": "工具输出",
+      "resources": "涉及资源"
+    },
+    "selectModel": "选择模型",
+    "searchModelsPlaceholder": "搜索模型...",
+    "noMatchingModels": "未找到匹配模型",
+    "effort": "推理强度",
+    "effortDefault": "默认",
+    "effortLow": "低",
+    "effortMedium": "中",
+    "effortHigh": "高",
+    "attachFile": "上传附件",
+    "chart": "图表",
+    "source": "源码",
+    "chartTitle": "图表",
+    "showChart": "查看图表",
+    "showSource": "查看源码",
+    "trace": {
+      "runningSummary": "正在排查（{{completed}}/{{total}}）…",
+      "completedSummary": "已完成 {{count}} 步排查",
+      "signalsFound": "发现 {{count}} 处异常",
+      "errorsFound": "{{count}} 步失败",
+      "allNamespaces": "全部命名空间",
+      "getResourceRunning": "正在获取 {{kind}} 状态…",
+      "getResourceDone": "获取 {{kind}} 状态",
+      "describeResourceRunning": "正在检查 {{kind}} 详情与事件…",
+      "describeResourceDone": "检查 {{kind}} 详情与事件",
+      "listEventsRunning": "正在检索集群 Events…",
+      "listEventsDone": "检索集群 Events",
+      "listResourcesRunning": "正在列出 {{kind}}…",
+      "listResourcesDone": "列出 {{kind}}",
+      "getPodLogsRunning": "正在拉取容器日志…",
+      "getPodLogsDone": "拉取容器日志",
+      "getPreviousLogsRunning": "正在拉取上一实例日志…",
+      "getPreviousLogsDone": "拉取上一实例日志",
+      "clusterOverviewRunning": "正在获取集群概览…",
+      "clusterOverviewDone": "获取集群概览",
+      "promMemoryRunning": "正在查询内存指标…",
+      "promMemoryDone": "查询内存指标",
+      "promCpuRunning": "正在查询 CPU 指标…",
+      "promCpuDone": "查询 CPU 指标",
+      "promNetworkRunning": "正在查询网络指标…",
+      "promNetworkDone": "查询网络指标",
+      "promGenericRunning": "正在查询监控指标…",
+      "promGenericDone": "查询监控指标"
+    },
+    "expandSidebar": "展开侧边栏",
+    "collapseSidebar": "收起侧边栏",
+    "emptyContext": "在 {{cluster}} 中提问或管理资源",
+    "threadGroups": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "previous7Days": "过去 7 天",
+      "older": "更早"
+    }
   },
   "aiChat": {
     "disclaimer": "AI 回复仅供参考，请仔细核实。",
@@ -1217,6 +1457,14 @@
         "healthCheck": "快速检查集群健康状况，列出 Top 3 风险",
         "workloadIssues": "列出异常工作负载及可能根因",
         "runbook": "给出按优先级排序的排障清单"
+      },
+      "titles": {
+        "clusterHealth": "集群健康",
+        "errorPods": "异常 Pod",
+        "namespaceSummary": "Namespace 概况",
+        "summary": "状态汇总",
+        "anomaly": "异常排查",
+        "nextSteps": "下一步建议"
       }
     }
   },
@@ -1468,7 +1716,6 @@
     "catalog": "插件目录",
     "community": "社区插件",
     "catalogListed": "插件目录收录",
-    "catalogNotice": "勾标识表示目录收录的插件。社区插件由社区用户开发，未经 Kite 审核，不保证安全性，请仅安装可信作者的插件。",
     "resultCount": "共 {{count}} 个插件",
     "pageSize": "每页插件数",
     "perPage": "每页 {{count}} 个",
@@ -1552,5 +1799,11 @@
     "newLines": "{{count}} 条新日志",
     "lines": "{{count}} 行",
     "searchHint": "⌘ / Ctrl + F 查找"
+  },
+  "namespaceSelector": {
+    "searchPlaceholder": "搜索...",
+    "enterPlaceholder": "输入命名空间名称...",
+    "useCustom": "使用命名空间 \"{{name}}\"",
+    "invalidName": "仅支持小写字母、数字和连字符（-）。"
   }
 }

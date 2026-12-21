@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	HelmReleaseAutoUpgradeTaskType = "helm_release_auto_upgrade"
+	HelmReleaseAutoUpgradeTaskType       = "helm_release_auto_upgrade"
+	defaultHelmAutoUpgradeTimeoutMinutes = 5
 )
 
 type HelmReleaseAutoUpgradePayload struct {
@@ -48,6 +49,19 @@ func (e *helmReleaseAutoUpgradeExecutor) Run(ctx context.Context, task model.Sch
 	cs, err := e.cm.GetClientSet(task.ClusterName)
 	if err != nil {
 		return err
+	}
+	if cs.Impersonate {
+		creator, err := model.GetUserByID(uint64(task.CreatorID))
+		if err != nil {
+			return fmt.Errorf("failed to load scheduled task creator: %w", err)
+		}
+		if !creator.Enabled {
+			return fmt.Errorf("scheduled task creator %s is disabled", creator.Key())
+		}
+		cs, err = cs.ForUser(*creator)
+		if err != nil {
+			return err
+		}
 	}
 	cfg, err := helmutil.NewActionConfig(cs.K8sClient.Configuration, helmutil.StorageNamespace(payload.Namespace))
 	if err != nil {
@@ -93,12 +107,17 @@ func (e *helmReleaseAutoUpgradeExecutor) Run(ctx context.Context, task model.Sch
 		)
 	}()
 
+	timeout := time.Duration(payload.TimeoutMinutes) * time.Minute
+	if timeout <= 0 {
+		timeout = defaultHelmAutoUpgradeTimeoutMinutes * time.Minute
+	}
 	next, err = helmutil.UpgradeRelease(ctx, cfg, releaseName, loadedChart, map[string]interface{}{}, helmutil.UpgradeReleaseOptions{
 		Namespace:            payload.Namespace,
-		Timeout:              time.Duration(payload.TimeoutMinutes) * time.Minute,
+		Timeout:              timeout,
 		ResetThenReuseValues: true,
 		Description:          "Auto upgrade requested from Kite",
 		RollbackOnFailure:    payload.RollbackOnFailure,
+		Wait:                 payload.RollbackOnFailure,
 	})
 	if err != nil {
 		runErr = err

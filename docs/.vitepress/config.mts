@@ -136,6 +136,7 @@ export default defineConfig({
             { text: "User Management", link: "/config/user-management" },
             { text: "OAuth Setup", link: "/config/oauth-setup" },
             { text: "RBAC Configuration", link: "/config/rbac-config" },
+            { text: "Kubernetes Impersonation", link: "/config/impersonation" },
             { text: "Prometheus Setup", link: "/config/prometheus-setup" },
             { text: "Managed K8s Auth", link: "/config/managed-k8s-auth" },
             { text: "Environment Variables", link: "/config/env" },
@@ -152,6 +153,7 @@ export default defineConfig({
             { text: "Monitor", link: "/guide/monitoring" },
             { text: "Helm Management", link: "/guide/helm-management" },
             { text: "AI Assistant", link: "/guide/ai-assistant" },
+            { text: "MCP Server", link: "/guide/mcp-server" },
             { text: "Web Terminal", link: "/guide/web-terminal" },
             { text: "Kite Cluster Agent", link: "/guide/kite-cluster-agent" },
             { text: "Resource History", link: "/guide/resource-history" },
@@ -201,6 +203,7 @@ export default defineConfig({
             { text: "用户管理", link: "/zh/config/user-management" },
             { text: "OAuth 设置", link: "/zh/config/oauth-setup" },
             { text: "RBAC 配置", link: "/zh/config/rbac-config" },
+            { text: "Kubernetes 身份模拟", link: "/zh/config/impersonation" },
             { text: "Prometheus 设置", link: "/zh/config/prometheus-setup" },
             { text: "托管 K8s 认证", link: "/zh/config/managed-k8s-auth" },
             { text: "环境变量", link: "/zh/config/env" },
@@ -217,6 +220,7 @@ export default defineConfig({
             { text: "监控", link: "/zh/guide/monitoring" },
             { text: "Helm 管理", link: "/zh/guide/helm-management" },
             { text: "AI 助手", link: "/zh/guide/ai-assistant" },
+            { text: "MCP Server", link: "/zh/guide/mcp-server" },
             { text: "Web 终端", link: "/zh/guide/web-terminal" },
             {
               text: "Kite Cluster Agent",
@@ -258,7 +262,7 @@ export default defineConfig({
         {
           text: "Getting Started",
           items: [
-            { text: "Introduction to Plugins", link: "/plugins/" },
+            { text: "Introduction to Plugins", link: "/plugins/introduction" },
             { text: "Quick Start", link: "/plugins/quick-start" },
           ],
         },
@@ -290,7 +294,7 @@ export default defineConfig({
         {
           text: "开始使用",
           items: [
-            { text: "插件简介", link: "/zh/plugins/" },
+            { text: "插件简介", link: "/zh/plugins/introduction" },
             { text: "快速开始", link: "/zh/plugins/quick-start" },
           ],
         },

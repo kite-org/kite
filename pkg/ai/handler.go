@@ -36,11 +36,15 @@ func HandleChat(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "No cluster selected"})
 		return
 	}
+	if modelOverride := strings.TrimSpace(req.Model); modelOverride != "" {
+		cfg.Model = modelOverride
+	}
 	agent, err := NewAgent(clientSet, cfg)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to create AI agent: %v", err)})
 		return
 	}
+	agent.effort = normalizeEffort(req.Effort)
 
 	sendEvent := prepareSSE(c)
 	agent.ProcessChat(c, &req, sendEvent)
@@ -50,6 +54,8 @@ func HandleChat(c *gin.Context) {
 type ContinueRequest struct {
 	SessionID string                 `json:"sessionId"`
 	Action    string                 `json:"action"`
+	Model     string                 `json:"model,omitempty"`
+	Effort    string                 `json:"effort,omitempty"`
 	Values    map[string]interface{} `json:"values,omitempty"`
 }
 
@@ -75,8 +81,8 @@ func HandleContinue(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "sessionId is required"})
 		return
 	}
-	if req.Action != continuationConfirm && req.Action != continuationSubmit && req.Action != continuationDeny {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "action must be confirm, submit, or deny"})
+	if req.Action != continuationConfirm && req.Action != continuationConfirmAll && req.Action != continuationSubmit && req.Action != continuationDeny {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "action must be confirm, confirm_all, submit, or deny"})
 		return
 	}
 
@@ -85,11 +91,15 @@ func HandleContinue(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "No cluster selected"})
 		return
 	}
+	if modelOverride := strings.TrimSpace(req.Model); modelOverride != "" {
+		cfg.Model = modelOverride
+	}
 	agent, err := NewAgent(clientSet, cfg)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to create AI agent: %v", err)})
 		return
 	}
+	agent.effort = normalizeEffort(req.Effort)
 
 	sendEvent := prepareSSE(c)
 	if err := agent.ContinuePending(c, req.SessionID, req.Action, req.Values, sendEvent); err != nil {

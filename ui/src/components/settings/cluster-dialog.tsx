@@ -41,6 +41,9 @@ function createClusterFormData(cluster?: Cluster | null) {
     isDefault: cluster?.isDefault ?? false,
     inCluster: cluster?.inCluster ?? false,
     clusterAgent: cluster?.clusterAgent ?? false,
+    impersonate: cluster?.impersonate ?? false,
+    impersonateUsernamePrefix: cluster?.impersonateUsernamePrefix || '',
+    impersonateGroupsPrefix: cluster?.impersonateGroupsPrefix || '',
   }
 }
 
@@ -87,7 +90,7 @@ function ClusterDialogContent({
   }
 
   return (
-    <DialogContent className="sm:max-w-[600px]">
+    <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           {isEditMode ? (
@@ -254,6 +257,75 @@ function ClusterDialogContent({
               onCheckedChange={(checked) => handleChange('isDefault', checked)}
             />
           </div>
+
+          {/* Kubernetes Impersonation */}
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <Label htmlFor="cluster-impersonate">
+                {t(
+                  'clusterManagement.dialog.impersonate',
+                  'Kubernetes Impersonation'
+                )}
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'clusterManagement.dialog.impersonateDescription',
+                  'Forward the current Kite user and groups to the Kubernetes API server for native RBAC and audit logging'
+                )}
+              </p>
+            </div>
+            <Switch
+              id="cluster-impersonate"
+              checked={formData.impersonate}
+              onCheckedChange={(checked) =>
+                handleChange('impersonate', checked)
+              }
+            />
+          </div>
+
+          {formData.impersonate && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="impersonate-username-prefix">
+                  {t(
+                    'clusterManagement.dialog.impersonateUsernamePrefix',
+                    'Username Prefix'
+                  )}
+                </Label>
+                <Input
+                  id="impersonate-username-prefix"
+                  value={formData.impersonateUsernamePrefix}
+                  onChange={(e) =>
+                    handleChange('impersonateUsernamePrefix', e.target.value)
+                  }
+                  placeholder={t(
+                    'clusterManagement.dialog.impersonatePrefixPlaceholder',
+                    'e.g., oidc:'
+                  )}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="impersonate-groups-prefix">
+                  {t(
+                    'clusterManagement.dialog.impersonateGroupsPrefix',
+                    'Groups Prefix'
+                  )}
+                </Label>
+                <Input
+                  id="impersonate-groups-prefix"
+                  value={formData.impersonateGroupsPrefix}
+                  onChange={(e) =>
+                    handleChange('impersonateGroupsPrefix', e.target.value)
+                  }
+                  placeholder={t(
+                    'clusterManagement.dialog.impersonatePrefixPlaceholder',
+                    'e.g., oidc:'
+                  )}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {formData.inCluster && (

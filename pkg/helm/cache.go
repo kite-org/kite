@@ -83,7 +83,7 @@ func (h *HelmChartHandler) loadChartContent(repository model.HelmRepository, ent
 	if err != nil {
 		return helmChartContent{}, err
 	}
-	values, err := chartValues(loadedChart)
+	values, err := helmutil.ChartValues(loadedChart)
 	if err != nil {
 		return helmChartContent{}, err
 	}

@@ -38,18 +38,18 @@ func clusterAgentServerURL(c *gin.Context) string {
 	return fmt.Sprintf("%s%s", strings.TrimRight(host, "/"), common.Base)
 }
 
-func (cm *ClusterManager) GetClusters(c *gin.Context) {
+func (cm *ClusterManager) ListClustersForUser(user model.User) []common.ClusterInfo {
 	clusters, errors, defaultContext := cm.snapshotState()
 	result := make([]common.ClusterInfo, 0, len(clusters))
-	user := c.MustGet("user").(model.User)
 	for name, cluster := range clusters {
 		if !rbac.CanAccessCluster(user, name) {
 			continue
 		}
 		result = append(result, common.ClusterInfo{
-			Name:      name,
-			Version:   cluster.Version,
-			IsDefault: name == defaultContext,
+			Name:        name,
+			Version:     cluster.Version,
+			IsDefault:   name == defaultContext,
+			Impersonate: cluster.Impersonate,
 		})
 	}
 	for name, errMsg := range errors {
@@ -66,7 +66,12 @@ func (cm *ClusterManager) GetClusters(c *gin.Context) {
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].Name < result[j].Name
 	})
-	c.JSON(http.StatusOK, result)
+	return result
+}
+
+func (cm *ClusterManager) GetClusters(c *gin.Context) {
+	user := c.MustGet("user").(model.User)
+	c.JSON(http.StatusOK, cm.ListClustersForUser(user))
 }
 
 func (cm *ClusterManager) GetClusterList(c *gin.Context) {
@@ -80,16 +85,19 @@ func (cm *ClusterManager) GetClusterList(c *gin.Context) {
 	result := make([]gin.H, 0, len(clusters))
 	for _, cluster := range clusters {
 		clusterInfo := gin.H{
-			"id":            cluster.ID,
-			"name":          cluster.Name,
-			"description":   cluster.Description,
-			"enabled":       cluster.Enable,
-			"inCluster":     cluster.InCluster,
-			"clusterAgent":  cluster.ClusterAgent,
-			"connected":     cluster.ClusterAgent && cm.clusterAgentManager.Connected(cluster.ID),
-			"isDefault":     cluster.IsDefault,
-			"prometheusURL": cluster.PrometheusURL,
-			"config":        "",
+			"id":                        cluster.ID,
+			"name":                      cluster.Name,
+			"description":               cluster.Description,
+			"enabled":                   cluster.Enable,
+			"inCluster":                 cluster.InCluster,
+			"clusterAgent":              cluster.ClusterAgent,
+			"connected":                 cluster.ClusterAgent && cm.clusterAgentManager.Connected(cluster.ID),
+			"impersonate":               cluster.Impersonate,
+			"impersonateUsernamePrefix": cluster.ImpersonateUsernamePrefix,
+			"impersonateGroupsPrefix":   cluster.ImpersonateGroupsPrefix,
+			"isDefault":                 cluster.IsDefault,
+			"prometheusURL":             cluster.PrometheusURL,
+			"config":                    "",
 		}
 		if cluster.ClusterAgent {
 			clusterInfo["clusterAgentVersion"] = cm.clusterAgentManager.Version(cluster.ID)
@@ -115,16 +123,25 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 	}
 
 	var req struct {
-		Name          string `json:"name" binding:"required"`
-		Description   string `json:"description"`
-		Config        string `json:"config"`
-		PrometheusURL string `json:"prometheusURL"`
-		InCluster     bool   `json:"inCluster"`
-		ClusterAgent  bool   `json:"clusterAgent"`
-		IsDefault     bool   `json:"isDefault"`
+		Name                      string `json:"name" binding:"required"`
+		Description               string `json:"description"`
+		Config                    string `json:"config"`
+		PrometheusURL             string `json:"prometheusURL"`
+		InCluster                 bool   `json:"inCluster"`
+		ClusterAgent              bool   `json:"clusterAgent"`
+		Impersonate               bool   `json:"impersonate"`
+		ImpersonateUsernamePrefix string `json:"impersonateUsernamePrefix"`
+		ImpersonateGroupsPrefix   string `json:"impersonateGroupsPrefix"`
+		IsDefault                 bool   `json:"isDefault"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	req.ImpersonateUsernamePrefix = strings.TrimSpace(req.ImpersonateUsernamePrefix)
+	req.ImpersonateGroupsPrefix = strings.TrimSpace(req.ImpersonateGroupsPrefix)
+	if err := model.ValidateImpersonationPrefixes(req.ImpersonateUsernamePrefix, req.ImpersonateGroupsPrefix); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -173,17 +190,20 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 	}
 
 	cluster := &model.Cluster{
-		Name:                   req.Name,
-		Description:            req.Description,
-		Config:                 model.SecretString(req.Config),
-		PrometheusURL:          req.PrometheusURL,
-		InCluster:              req.InCluster,
-		ClusterAgent:           req.ClusterAgent,
-		ClusterAgentTokenHash:  clusterAgentTokenHash,
-		ClusterAgentPublicKey:  clusterAgentPublicKey,
-		ClusterAgentPrivateKey: model.SecretString(clusterAgentPrivateKey),
-		IsDefault:              req.IsDefault,
-		Enable:                 true,
+		Name:                      req.Name,
+		Description:               req.Description,
+		Config:                    model.SecretString(req.Config),
+		PrometheusURL:             req.PrometheusURL,
+		InCluster:                 req.InCluster,
+		ClusterAgent:              req.ClusterAgent,
+		ClusterAgentTokenHash:     clusterAgentTokenHash,
+		ClusterAgentPublicKey:     clusterAgentPublicKey,
+		ClusterAgentPrivateKey:    model.SecretString(clusterAgentPrivateKey),
+		Impersonate:               req.Impersonate,
+		ImpersonateUsernamePrefix: req.ImpersonateUsernamePrefix,
+		ImpersonateGroupsPrefix:   req.ImpersonateGroupsPrefix,
+		IsDefault:                 req.IsDefault,
+		Enable:                    true,
 	}
 
 	if err := model.AddCluster(cluster); err != nil {
@@ -221,16 +241,25 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 	}
 
 	var req struct {
-		Name          string `json:"name"`
-		Description   string `json:"description"`
-		Config        string `json:"config"`
-		PrometheusURL string `json:"prometheusURL"`
-		InCluster     bool   `json:"inCluster"`
-		IsDefault     bool   `json:"isDefault"`
-		Enabled       bool   `json:"enabled"`
+		Name                      string `json:"name"`
+		Description               string `json:"description"`
+		Config                    string `json:"config"`
+		PrometheusURL             string `json:"prometheusURL"`
+		InCluster                 *bool  `json:"inCluster"`
+		Impersonate               *bool  `json:"impersonate"`
+		ImpersonateUsernamePrefix string `json:"impersonateUsernamePrefix"`
+		ImpersonateGroupsPrefix   string `json:"impersonateGroupsPrefix"`
+		IsDefault                 *bool  `json:"isDefault"`
+		Enabled                   *bool  `json:"enabled"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	req.ImpersonateUsernamePrefix = strings.TrimSpace(req.ImpersonateUsernamePrefix)
+	req.ImpersonateGroupsPrefix = strings.TrimSpace(req.ImpersonateGroupsPrefix)
+	if err := model.ValidateImpersonationPrefixes(req.ImpersonateUsernamePrefix, req.ImpersonateGroupsPrefix); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -245,23 +274,36 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		return
 	}
 
-	if req.IsDefault && !cluster.IsDefault {
+	if req.IsDefault != nil && *req.IsDefault && !cluster.IsDefault {
 		if err := model.ClearDefaultCluster(); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
 	}
 	if cluster.ClusterAgent {
-		req.InCluster = false
+		inCluster := false
+		req.InCluster = &inCluster
 		req.Config = ""
 	}
 
 	updates := map[string]interface{}{
-		"description":    req.Description,
-		"prometheus_url": req.PrometheusURL,
-		"in_cluster":     req.InCluster,
-		"is_default":     req.IsDefault,
-		"enable":         req.Enabled,
+		"description":                 req.Description,
+		"prometheus_url":              req.PrometheusURL,
+		"impersonate_username_prefix": req.ImpersonateUsernamePrefix,
+		"impersonate_groups_prefix":   req.ImpersonateGroupsPrefix,
+	}
+
+	if req.InCluster != nil {
+		updates["in_cluster"] = *req.InCluster
+	}
+	if req.Impersonate != nil {
+		updates["impersonate"] = *req.Impersonate
+	}
+	if req.IsDefault != nil {
+		updates["is_default"] = *req.IsDefault
+	}
+	if req.Enabled != nil {
+		updates["enable"] = *req.Enabled
 	}
 
 	if req.Name != "" && req.Name != cluster.Name {

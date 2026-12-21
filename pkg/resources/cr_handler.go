@@ -46,20 +46,41 @@ func (h *CRHandler) getCRDByName(ctx context.Context, client *kube.K8sClient, cr
 	return &crd, nil
 }
 
-// getGVRFromCRD extracts GroupVersionResource from CRD
-func (h *CRHandler) getGVRFromCRD(crd *apiextensionsv1.CustomResourceDefinition) schema.GroupVersionResource {
-	// Use the first served version as default
-	var version string
+func selectCRDVersion(crd *apiextensionsv1.CustomResourceDefinition) string {
+	var fallback string
 	for _, v := range crd.Spec.Versions {
-		if v.Served {
-			version = v.Name
-			break
+		if !v.Served {
+			continue
+		}
+		if v.Storage {
+			return v.Name
+		}
+		if fallback == "" {
+			fallback = v.Name
 		}
 	}
+	return fallback
+}
 
+func resolveCRDWriteVersion(crd *apiextensionsv1.CustomResourceDefinition, obj *unstructured.Unstructured) string {
+	if obj != nil {
+		gvk := obj.GroupVersionKind()
+		if gvk.Version != "" && (gvk.Group == "" || gvk.Group == crd.Spec.Group) {
+			for _, v := range crd.Spec.Versions {
+				if v.Served && v.Name == gvk.Version {
+					return v.Name
+				}
+			}
+		}
+	}
+	return selectCRDVersion(crd)
+}
+
+// getGVRFromCRD extracts GroupVersionResource from CRD
+func (h *CRHandler) getGVRFromCRD(crd *apiextensionsv1.CustomResourceDefinition) schema.GroupVersionResource {
 	return schema.GroupVersionResource{
 		Group:    crd.Spec.Group,
-		Version:  version,
+		Version:  selectCRDVersion(crd),
 		Resource: crd.Spec.Names.Plural,
 	}
 }
@@ -140,7 +161,7 @@ func (h *CRHandler) List(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -184,7 +205,7 @@ func (h *CRHandler) List(c *gin.Context) {
 	}
 
 	if err := cs.K8sClient.List(ctx, crList, opts); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -220,7 +241,7 @@ func (h *CRHandler) Get(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -261,7 +282,7 @@ func (h *CRHandler) Get(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Custom resource not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -290,15 +311,12 @@ func (h *CRHandler) Create(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
 		return
 	}
-
-	// Create GVR from CRD
-	gvr := h.getGVRFromCRD(crd)
 
 	// Parse the request body into unstructured object
 	var cr unstructured.Unstructured
@@ -307,10 +325,10 @@ func (h *CRHandler) Create(c *gin.Context) {
 		return
 	}
 
-	// Set correct GVK
+	// Set correct GVK while preserving a valid served apiVersion from the request
 	cr.SetGroupVersionKind(schema.GroupVersionKind{
-		Group:   gvr.Group,
-		Version: gvr.Version,
+		Group:   crd.Spec.Group,
+		Version: resolveCRDWriteVersion(crd, &cr),
 		Kind:    crd.Spec.Names.Kind,
 	})
 
@@ -336,7 +354,7 @@ func (h *CRHandler) Create(c *gin.Context) {
 
 	if err := cs.K8sClient.Create(ctx, &cr); err != nil {
 		errMsg = err.Error()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -363,7 +381,7 @@ func (h *CRHandler) Update(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -402,7 +420,7 @@ func (h *CRHandler) Update(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Custom resource not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -413,8 +431,12 @@ func (h *CRHandler) Update(c *gin.Context) {
 		return
 	}
 
-	// Preserve important metadata
-	updatedCR.SetGroupVersionKind(existingCR.GroupVersionKind())
+	// Preserve important metadata while honoring a valid served apiVersion from the request
+	updatedCR.SetGroupVersionKind(schema.GroupVersionKind{
+		Group:   crd.Spec.Group,
+		Version: resolveCRDWriteVersion(crd, &updatedCR),
+		Kind:    crd.Spec.Names.Kind,
+	})
 	updatedCR.SetName(name)
 	updatedCR.SetResourceVersion(existingCR.GetResourceVersion())
 	updatedCR.SetUID(existingCR.GetUID())
@@ -432,7 +454,7 @@ func (h *CRHandler) Update(c *gin.Context) {
 
 	if err := cs.K8sClient.Update(ctx, &updatedCR); err != nil {
 		errMsg = err.Error()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -449,7 +471,7 @@ func (h *CRHandler) Patch(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -484,7 +506,7 @@ func (h *CRHandler) Patch(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Custom resource not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	previous := cr.DeepCopy()
@@ -495,7 +517,7 @@ func (h *CRHandler) Patch(c *gin.Context) {
 	}()
 	if err := cs.K8sClient.Patch(ctx, cr, client.RawPatch(patchType, patchBytes)); err != nil {
 		errMsg = err.Error()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": errMsg})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": errMsg})
 		return
 	}
 	success = true
@@ -520,7 +542,7 @@ func (h *CRHandler) ListHistory(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -601,7 +623,7 @@ func (h *CRHandler) Delete(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "CustomResourceDefinition not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 	if !validateCRNamespace(c, crd) {
@@ -643,7 +665,7 @@ func (h *CRHandler) Delete(c *gin.Context) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Custom resource not found"})
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -666,7 +688,7 @@ func (h *CRHandler) Delete(c *gin.Context) {
 
 	if err := cs.K8sClient.Delete(ctx, cr, opts); err != nil {
 		errMsg = err.Error()
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(k8sErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 
@@ -677,10 +699,9 @@ func (h *CRHandler) Delete(c *gin.Context) {
 		}
 		err := kube.WaitForResourceDeletion(ctx, cs.K8sClient, cr, timeout)
 		if err != nil {
-			if forceDelete {
-				cr.SetFinalizers([]string{})
-				if err := cs.K8sClient.Update(ctx, cr); err != nil {
-					klog.Errorf("Failed to remove finalizers for %s/%s: %v", cr.GetNamespace(), cr.GetName(), err)
+			if forceDelete && ctx.Err() == nil {
+				if patchErr := cs.K8sClient.Patch(ctx, cr, client.RawPatch(types.MergePatchType, []byte(`{"metadata":{"finalizers":null}}`))); patchErr != nil && !errors.IsNotFound(patchErr) {
+					klog.Errorf("Failed to remove finalizers for %s/%s: %v", cr.GetNamespace(), cr.GetName(), patchErr)
 				}
 				err = kube.WaitForResourceDeletion(ctx, cs.K8sClient, cr, 1*time.Second)
 				if err == nil {

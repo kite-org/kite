@@ -11,6 +11,10 @@ Kite's RBAC system supports:
 - Flexible access control at cluster, namespace, and resource levels
 - Specifying allowed operations (verbs) for each role
 
+::: tip Native Kubernetes RBAC & Audit Logs
+If you want `kube-apiserver` to enforce native Kubernetes `RoleBinding` / `ClusterRoleBinding` permissions and record the actual Kite user in Kubernetes audit logs, see [Kubernetes Impersonation](./impersonation).
+:::
+
 ## Configuration
 
 Users with the **admin** role can access the settings entry in the upper right corner of the page.
@@ -101,4 +105,4 @@ You can select a role and set the username to `*` to assign that role. See the e
 
 ## Common Questions
 
-- The `Describe` action only checks the current user's `get` permission on the target resource. The Kubernetes describer runs queries using the cluster credentials configured in Kite, and its output may include Events and related resource summaries. Kite does not perform separate RBAC checks for this additional information.
+- The `Describe` action only checks the current user's `get` permission on the target resource in Kite. Unless [Kubernetes Impersonation](./impersonation) is enabled on the cluster, the Kubernetes describer runs queries using the cluster credentials configured in Kite, and its output may include Events and related resource summaries without separate Kite RBAC checks.

@@ -1,9 +1,12 @@
 package model
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
+	"sync"
 	"time"
 
 	expirable "github.com/hashicorp/golang-lru/v2/expirable"
@@ -117,17 +120,22 @@ func FindWithSubOrUpsertUser(user *User) error {
 	var existingUser User
 	now := time.Now()
 	user.LastLoginAt = &now
-	if err := DB.Where("sub = ?", user.Sub).First(&existingUser).Error; err != nil {
+	query := DB.Where("sub = ?", user.Sub)
+	if user.Provider != "" {
+		query = DB.Where("sub = ? AND (provider = ? OR provider = '')", user.Sub, user.Provider)
+	}
+	if err := query.First(&existingUser).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return DB.Create(user).Error
 		}
 		return err
 	}
 	user.Enabled = existingUser.Enabled
-
 	user.ID = existingUser.ID
 	user.CreatedAt = existingUser.CreatedAt
 	user.SidebarPreference = existingUser.SidebarPreference
+	user.MFAEnabled = existingUser.MFAEnabled
+	user.MFASecret = existingUser.MFASecret
 	err := DB.Save(user).Error
 	InvalidateUserCache(uint64(user.ID))
 	return err
@@ -203,6 +211,29 @@ func ListUsers(limit int, offset int, search string, sortBy string, sortOrder st
 	return users, total, nil
 }
 
+const (
+	apiKeyAlphabet         = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	apiKeyLastUsedInterval = time.Minute
+)
+
+var (
+	apiKeyLastTouchMu sync.Mutex
+	apiKeyLastTouch   = make(map[uint]time.Time)
+)
+
+func generateAPIKeySecret(length int) (string, error) {
+	max := big.NewInt(int64(len(apiKeyAlphabet)))
+	b := make([]byte, length)
+	for i := range b {
+		n, err := rand.Int(rand.Reader, max)
+		if err != nil {
+			return "", err
+		}
+		b[i] = apiKeyAlphabet[n.Int64()]
+	}
+	return string(b), nil
+}
+
 func LoginUser(u *User) error {
 	now := time.Now()
 	u.LastLoginAt = &now
@@ -211,20 +242,87 @@ func LoginUser(u *User) error {
 	return err
 }
 
+// TouchAPIKeyLastUsed updates an API key's last_login_at at most once per minute
+// without evicting the read cache.
+func TouchAPIKeyLastUsed(u *User) {
+	if u == nil {
+		return
+	}
+	now := time.Now()
+	if u.LastLoginAt != nil && now.Sub(*u.LastLoginAt) < apiKeyLastUsedInterval {
+		return
+	}
+	apiKeyLastTouchMu.Lock()
+	if last, ok := apiKeyLastTouch[u.ID]; ok && now.Sub(last) < apiKeyLastUsedInterval {
+		apiKeyLastTouchMu.Unlock()
+		return
+	}
+	apiKeyLastTouch[u.ID] = now
+	apiKeyLastTouchMu.Unlock()
+
+	u.LastLoginAt = &now
+	_ = DB.Model(&User{}).Where("id = ? AND enabled = ?", u.ID, true).Update("last_login_at", now).Error
+}
+
+func deleteUserWithCleanup(tx *gorm.DB, id uint, username string) error {
+	if tx.Migrator().HasTable(&ResourceHistory{}) {
+		if err := tx.Where("operator_id = ?", id).Delete(&ResourceHistory{}).Error; err != nil {
+			return err
+		}
+	}
+	if tx.Migrator().HasTable(&PasskeyCredential{}) {
+		if err := tx.Where("user_id = ?", id).Delete(&PasskeyCredential{}).Error; err != nil {
+			return err
+		}
+	}
+	if tx.Migrator().HasTable(&AIThread{}) {
+		if err := tx.Where("user_id = ?", id).Delete(&AIThread{}).Error; err != nil {
+			return err
+		}
+	}
+	if tx.Migrator().HasTable(&PendingSession{}) {
+		if err := tx.Where("user_id = ?", id).Delete(&PendingSession{}).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Where("subject_type = ? AND subject = ?", SubjectTypeUser, username).Delete(&RoleAssignment{}).Error; err != nil {
+		return err
+	}
+	return tx.Delete(&User{}, id).Error
+}
+
 // DeleteUserByID removes a user by ID
 func DeleteUserByID(id uint) error {
-	_ = DB.Where("operator_id = ?", id).Delete(&ResourceHistory{}).Error
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		var user User
 		if err := tx.Select("username").First(&user, id).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("subject_type = ? AND subject = ?", SubjectTypeUser, user.Username).Delete(&RoleAssignment{}).Error; err != nil {
-			return err
-		}
-		return tx.Delete(&User{}, id).Error
+		return deleteUserWithCleanup(tx, id, user.Username)
 	})
 	InvalidateUserCache(uint64(id))
+	apiKeyLastTouchMu.Lock()
+	delete(apiKeyLastTouch, id)
+	apiKeyLastTouchMu.Unlock()
+	return err
+}
+
+// DeleteAPIKeyUserByID removes an API key user by ID.
+// Returns gorm.ErrRecordNotFound if not found or not an API key.
+func DeleteAPIKeyUserByID(id uint) error {
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		var user User
+		if err := tx.Select("username").Where("id = ? AND provider = ?", id, common.APIKeyProvider).First(&user).Error; err != nil {
+			return err
+		}
+		return deleteUserWithCleanup(tx, id, user.Username)
+	})
+	if err == nil {
+		InvalidateUserCache(uint64(id))
+		apiKeyLastTouchMu.Lock()
+		delete(apiKeyLastTouch, id)
+		apiKeyLastTouchMu.Unlock()
+	}
 	return err
 }
 
@@ -261,6 +359,13 @@ func SetUserEnabled(id uint, enabled bool) error {
 // UpdateUserName updates only the display name of a user.
 func UpdateUserName(id uint, name string) error {
 	err := DB.Model(&User{}).Where("id = ?", id).Update("name", name).Error
+	InvalidateUserCache(uint64(id))
+	return err
+}
+
+// UpdateUserSidebarPreference updates only the sidebar preference of a user.
+func UpdateUserSidebarPreference(id uint, preference string) error {
+	err := DB.Model(&User{}).Where("id = ?", id).Update("sidebar_preference", preference).Error
 	InvalidateUserCache(uint64(id))
 	return err
 }
@@ -342,6 +447,8 @@ func UpsertLDAPUser(user *User) (*User, error) {
 	user.CreatedAt = existingUser.CreatedAt
 	user.Enabled = existingUser.Enabled
 	user.SidebarPreference = existingUser.SidebarPreference
+	user.MFAEnabled = existingUser.MFAEnabled
+	user.MFASecret = existingUser.MFASecret
 	user.Sub = existingUser.Sub
 	if strings.TrimSpace(user.Name) == "" {
 		user.Name = existingUser.Name
@@ -384,7 +491,10 @@ func AddSuperUser(user *User) error {
 }
 
 func NewAPIKeyUser(name string) (*User, error) {
-	apiKey := utils.RandomString(32)
+	apiKey, err := generateAPIKeySecret(32)
+	if err != nil {
+		return nil, err
+	}
 	u := &User{
 		Username: name,
 		APIKey:   SecretString(apiKey),

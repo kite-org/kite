@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 
 import {
   resizePod,
-  updateResource,
+  updateResourceFromYaml,
   useResource,
   useResourcesEvents,
 } from '@/lib/api'
@@ -29,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
 import { ContainerInfoCard } from '@/components/container-info-card'
 import { ResourceEditor } from '@/components/editors/resource-editor'
@@ -98,8 +99,8 @@ export function PodDetail(props: { namespace: string; name: string }) {
     )
   }, [pod, selectedContainerName])
 
-  const handleSaveYaml = async (content: Pod) => {
-    await updateResource('pods', name, namespace, content)
+  const handleSaveYaml = async (content: Pod, original: Pod) => {
+    await updateResourceFromYaml('pods', name, namespace, original, content)
     toast.success(t('common.messages.yamlSaved'))
     await refetch()
   }
@@ -366,18 +367,16 @@ export function PodDetail(props: { namespace: string; name: string }) {
             ),
           },
         ]}
+        menuActions={
+          debugAvailable ? (
+            <DropdownMenuItem onSelect={() => setIsDebugDialogOpen(true)}>
+              <IconBug />
+              {t('pods.debug')}
+            </DropdownMenuItem>
+          ) : null
+        }
         headerActions={
           <>
-            {debugAvailable && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsDebugDialogOpen(true)}
-              >
-                <IconBug className="size-4" />
-                {t('pods.debug')}
-              </Button>
-            )}
             {resizeAvailable && (
               <Button
                 variant="outline"

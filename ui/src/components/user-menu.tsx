@@ -37,8 +37,8 @@ import {
 import { AccountSettingsDialog } from './account-settings-dialog'
 import { SidebarCustomizer } from './sidebar-customizer'
 
-const DISPLAY_SCALE_MIN = 80
-const DISPLAY_SCALE_MAX = 120
+const DISPLAY_SCALE_MIN = 85
+const DISPLAY_SCALE_MAX = 115
 const DISPLAY_SCALE_STEP = 5
 
 export function UserMenu() {

@@ -17,12 +17,13 @@ import (
 
 // KiteConfig represents the external configuration file structure.
 type KiteConfig struct {
-	SuperUser *SuperUserConfig `yaml:"superUser"`
-	Clusters  []ClusterConfig  `yaml:"clusters"`
-	OAuth     []OAuthConfig    `yaml:"oauth"`
-	LDAP      *LDAPConfig      `yaml:"ldap"`
-	AI        *AIConfig        `yaml:"ai"`
-	RBAC      *RBACConfig      `yaml:"rbac"`
+	SuperUser              *SuperUserConfig `yaml:"superUser"`
+	Clusters               []ClusterConfig  `yaml:"clusters"`
+	OAuth                  []OAuthConfig    `yaml:"oauth"`
+	LDAP                   *LDAPConfig      `yaml:"ldap"`
+	AI                     *AIConfig        `yaml:"ai"`
+	RBAC                   *RBACConfig      `yaml:"rbac"`
+	AllowedImageRegistries []string         `yaml:"allowedImageRegistries"`
 }
 
 type AppliedSections map[string]bool
@@ -33,12 +34,15 @@ type SuperUserConfig struct {
 }
 
 type ClusterConfig struct {
-	Name          string `yaml:"name"`
-	Description   string `yaml:"description"`
-	Config        string `yaml:"config"`
-	PrometheusURL string `yaml:"prometheusURL"`
-	InCluster     bool   `yaml:"inCluster"`
-	Default       bool   `yaml:"default"`
+	Name                      string `yaml:"name"`
+	Description               string `yaml:"description"`
+	Config                    string `yaml:"config"`
+	PrometheusURL             string `yaml:"prometheusURL"`
+	InCluster                 bool   `yaml:"inCluster"`
+	Impersonate               bool   `yaml:"impersonate"`
+	ImpersonateUsernamePrefix string `yaml:"impersonateUsernamePrefix"`
+	ImpersonateGroupsPrefix   string `yaml:"impersonateGroupsPrefix"`
+	Default                   bool   `yaml:"default"`
 }
 
 type OAuthConfig struct {
@@ -175,6 +179,15 @@ func applyConfig(path string, cfg *KiteConfig) AppliedSections {
 		}
 	}
 
+	if cfg.AllowedImageRegistries != nil {
+		if err := applyAllowedImageRegistries(cfg.AllowedImageRegistries); err != nil {
+			klog.Errorf("Failed to apply allowed image registries config: %v", err)
+		} else {
+			sections["allowedImageRegistries"] = true
+			klog.Infof("Applied %d allowed image registry rule(s) from config file", len(cfg.AllowedImageRegistries))
+		}
+	}
+
 	if cfg.RBAC != nil {
 		if err := applyRBAC(cfg.RBAC); err != nil {
 			klog.Errorf("Failed to apply RBAC config: %v", err)
@@ -259,14 +272,22 @@ func applyClusters(clusters []ClusterConfig) error {
 		}
 
 		for _, c := range clusters {
+			usernamePrefix := strings.TrimSpace(c.ImpersonateUsernamePrefix)
+			groupsPrefix := strings.TrimSpace(c.ImpersonateGroupsPrefix)
+			if err := model.ValidateImpersonationPrefixes(usernamePrefix, groupsPrefix); err != nil {
+				return fmt.Errorf("cluster %q: %w", c.Name, err)
+			}
 			cluster := &model.Cluster{
-				Name:          c.Name,
-				Description:   c.Description,
-				Config:        model.SecretString(c.Config),
-				PrometheusURL: c.PrometheusURL,
-				InCluster:     c.InCluster,
-				IsDefault:     c.Default,
-				Enable:        true,
+				Name:                      c.Name,
+				Description:               c.Description,
+				Config:                    model.SecretString(c.Config),
+				PrometheusURL:             c.PrometheusURL,
+				InCluster:                 c.InCluster,
+				Impersonate:               c.Impersonate,
+				ImpersonateUsernamePrefix: usernamePrefix,
+				ImpersonateGroupsPrefix:   groupsPrefix,
+				IsDefault:                 c.Default,
+				Enable:                    true,
 			}
 			if err := tx.Create(cluster).Error; err != nil {
 				return err
@@ -359,6 +380,17 @@ func applyAI(cfg *AIConfig) error {
 		"ai_api_key":       model.SecretString(apiKey),
 		"ai_base_url":      strings.TrimSpace(cfg.BaseURL),
 		"ai_max_tokens":    maxTokens,
+	})
+	return err
+}
+
+func applyAllowedImageRegistries(entries []string) error {
+	normalized, err := common.NormalizeAllowedImageRegistries(entries)
+	if err != nil {
+		return err
+	}
+	_, err = model.UpdateGeneralSetting(map[string]interface{}{
+		"allowed_image_registries": model.SliceString(normalized),
 	})
 	return err
 }

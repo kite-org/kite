@@ -1,5 +1,12 @@
 import type { ComponentType } from 'react'
-import { IconBox, type Icon, type IconProps } from '@tabler/icons-react'
+import {
+  IconBox,
+  IconLayoutDashboard,
+  IconPuzzle,
+  IconSparkles,
+  type Icon,
+  type IconProps,
+} from '@tabler/icons-react'
 
 import {
   DefaultMenus,
@@ -14,7 +21,12 @@ import {
   sidebarGroupOrder,
 } from '@/lib/resource-catalog'
 
-const sidebarIconMap = resourceIconMap
+const sidebarIconMap = {
+  ...resourceIconMap,
+  IconLayoutDashboard,
+  IconPuzzle,
+  IconSparkles,
+}
 type CatalogResource = (typeof resourceCatalog)[number]
 type StoredSidebarItem = {
   id: string
@@ -71,7 +83,55 @@ defaultMenus['sidebar.groups.application'].push({
   icon: getResourceIconComponent('IconPackage'),
 })
 
-export const SIDEBAR_CONFIG_VERSION = 5
+export const SIDEBAR_CONFIG_VERSION = 8
+
+export const GENERAL_GROUP_ID = 'sidebar-groups-general'
+export const AI_WORKSPACE_ITEM_ID = 'sidebar-ai-workspace'
+export const PLUGINS_ITEM_ID = 'sidebar-plugins'
+
+const generalItems: SidebarItem[] = [
+  {
+    id: 'sidebar-overview',
+    type: 'link',
+    titleKey: 'nav.overview',
+    url: '/',
+    icon: 'IconLayoutDashboard',
+    visible: true,
+    pinned: false,
+    order: 0,
+  },
+  {
+    id: AI_WORKSPACE_ITEM_ID,
+    type: 'link',
+    titleKey: 'AI',
+    url: '/ai',
+    icon: 'IconSparkles',
+    visible: true,
+    pinned: false,
+    order: 1,
+  },
+  {
+    id: PLUGINS_ITEM_ID,
+    type: 'link',
+    titleKey: 'plugins.navLabel',
+    url: '/plugins',
+    icon: 'IconPuzzle',
+    visible: true,
+    pinned: false,
+    order: 2,
+  },
+]
+
+function generalGroup(items: SidebarItem[], order: number): SidebarGroup {
+  return {
+    id: GENERAL_GROUP_ID,
+    nameKey: 'sidebar.groups.general',
+    items,
+    visible: true,
+    collapsed: false,
+    order,
+  }
+}
 
 function getIconName(iconComponent: ComponentType<{ className?: string }>) {
   const entry = Object.entries(sidebarIconMap).find(
@@ -89,9 +149,9 @@ export function getSidebarIconComponent(
 }
 
 export function buildDefaultSidebarConfig(): SidebarConfig {
-  const groups: SidebarGroup[] = []
+  const groups: SidebarGroup[] = [generalGroup(generalItems, 0)]
   const hiddenItems: string[] = []
-  let groupOrder = 0
+  let groupOrder = 1
 
   Object.entries(defaultMenus).forEach(([groupKey, items]) => {
     const groupId = groupKey
@@ -152,9 +212,50 @@ export function migrateSidebarConfig(
         .map((item) => item.id)
     )
   )
+  const existingItemIds = new Set(
+    [
+      ...storedConfig.groups,
+      ...Object.values(storedConfig.pluginPreferences?.groups ?? {}),
+    ].flatMap((group) => (group.items ?? []).map((item) => item.id))
+  )
+  const missingGeneralItems = generalItems.filter(
+    (item) => !existingItemIds.has(item.id)
+  )
+  let groups = storedConfig.groups
+  let groupOrder = storedConfig.groupOrder
+  if (missingGeneralItems.length > 0) {
+    const general = groups.find((group) => group.id === GENERAL_GROUP_ID)
+    if (general) {
+      groups = groups.map((group) =>
+        group === general
+          ? {
+              ...group,
+              items: [
+                ...group.items,
+                ...missingGeneralItems.map((item, index) => ({
+                  ...item,
+                  order: group.items.length + index,
+                })),
+              ],
+            }
+          : group
+      )
+    } else {
+      groups = [
+        generalGroup(
+          missingGeneralItems,
+          Math.min(0, ...groups.map((group) => group.order)) - 1
+        ),
+        ...groups,
+      ]
+      groupOrder = [GENERAL_GROUP_ID, ...groupOrder]
+    }
+  }
+
   return {
     ...storedConfig,
     version: SIDEBAR_CONFIG_VERSION,
+    groupOrder,
     hiddenItems: storedConfig.hiddenItems.filter(
       (id) => !removedItemIds.has(id)
     ),
@@ -179,15 +280,16 @@ export function migrateSidebarConfig(
           ),
         }
       : undefined,
-    groups: storedConfig.groups.map((group) => ({
+    groups: groups.map((group) => ({
       ...group,
       items: group.items
         .filter((item) => !removedItemIds.has(item.id))
         .map((item): SidebarItem => {
           const apiGroup = item.apiGroup || item.crdGroup
+          const isAIWorkspaceItem = item.id === AI_WORKSPACE_ITEM_ID
           const baseItem = {
             id: item.id,
-            titleKey: item.titleKey,
+            titleKey: isAIWorkspaceItem ? 'AI' : item.titleKey,
             icon: item.icon,
             visible: item.visible,
             pinned: item.pinned,
@@ -209,7 +311,7 @@ export function migrateSidebarConfig(
               (!item.type && item.url?.startsWith('/crds/'))
                 ? 'customResource'
                 : 'link',
-            url: item.url!,
+            url: isAIWorkspaceItem ? '/ai' : item.url!,
           }
         }),
     })),

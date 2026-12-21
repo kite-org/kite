@@ -10,7 +10,7 @@ staticClients:
     secret: kite-e2e-secret
     name: Kite E2E
     redirectURIs:
-      - http://127.0.0.1:38080/api/auth/callback
+      - http://127.0.0.1:18080/api/auth/callback
 connectors:
   - type: ldap
     id: ldap

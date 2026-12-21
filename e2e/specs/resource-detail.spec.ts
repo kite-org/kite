@@ -138,7 +138,8 @@ spec:
     )
     await expect(page.locator('.xterm').first()).toBeVisible()
 
-    await page.getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
 
     const deleteDialog = page.getByRole('dialog').filter({ hasText: podName })
     await expect(deleteDialog).toBeVisible()

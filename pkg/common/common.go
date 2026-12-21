@@ -29,6 +29,8 @@ const (
 
 var (
 	Port            = "8080"
+	TLSCertFile     = ""
+	TLSKeyFile      = ""
 	JwtSecret       = DefaultJWTSecret
 	EnableAnalytics = false
 	Host            = ""
@@ -79,11 +81,48 @@ var (
 
 	// ManagedSections tracks which configuration sections are managed by the config file.
 	// Keys: "clusters", "oauth", "ldap", "rbac", "superUser"
-	ManagedSections = map[string]bool{}
-	managedMu       sync.RWMutex
+	ManagedSections  = map[string]bool{}
+	managedMu        sync.RWMutex
+	runtimeSettingMu sync.RWMutex
 )
 
 const ManagedSectionError = "This section is managed by configuration file and cannot be modified through the UI"
+
+func GetJWTSecret() string {
+	runtimeSettingMu.RLock()
+	defer runtimeSettingMu.RUnlock()
+	return JwtSecret
+}
+
+func SetJWTSecret(secret string) {
+	runtimeSettingMu.Lock()
+	defer runtimeSettingMu.Unlock()
+	JwtSecret = secret
+}
+
+func IsAnalyticsEnabled() bool {
+	runtimeSettingMu.RLock()
+	defer runtimeSettingMu.RUnlock()
+	return EnableAnalytics
+}
+
+func SetAnalyticsEnabled(enabled bool) {
+	runtimeSettingMu.Lock()
+	defer runtimeSettingMu.Unlock()
+	EnableAnalytics = enabled
+}
+
+func IsVersionCheckEnabled() bool {
+	runtimeSettingMu.RLock()
+	defer runtimeSettingMu.RUnlock()
+	return EnableVersionCheck
+}
+
+func SetVersionCheckEnabled(enabled bool) {
+	runtimeSettingMu.Lock()
+	defer runtimeSettingMu.Unlock()
+	EnableVersionCheck = enabled
+}
 
 func IsSectionManaged(section string) bool {
 	managedMu.RLock()
@@ -105,15 +144,21 @@ func SetManagedSections(sections map[string]bool) {
 
 func LoadEnvs() {
 	if secret := os.Getenv("JWT_SECRET"); secret != "" {
-		JwtSecret = secret
+		SetJWTSecret(secret)
 	}
 
 	if port := os.Getenv("PORT"); port != "" {
 		Port = port
 	}
 
+	TLSCertFile = os.Getenv("TLS_CERT_FILE")
+	TLSKeyFile = os.Getenv("TLS_KEY_FILE")
+	if (TLSCertFile == "") != (TLSKeyFile == "") {
+		klog.Fatalf("TLS_CERT_FILE and TLS_KEY_FILE must be set together")
+	}
+
 	if analytics := os.Getenv("ENABLE_ANALYTICS"); analytics == "true" {
-		EnableAnalytics = true
+		SetAnalyticsEnabled(true)
 	}
 	if ns := os.Getenv("NAMESPACE"); ns != "" {
 		AgentPodNamespace = ns
@@ -164,7 +209,7 @@ func LoadEnvs() {
 	}
 
 	if v := os.Getenv("DISABLE_VERSION_CHECK"); v == "true" {
-		EnableVersionCheck = false
+		SetVersionCheckEnabled(false)
 	}
 
 	if v := os.Getenv("KITE_BASE"); v != "" {

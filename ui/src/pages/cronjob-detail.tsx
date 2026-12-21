@@ -1,16 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   IconPlayerPause,
   IconPlayerPlay,
   IconPlayerPlayFilled,
 } from '@tabler/icons-react'
 import { CronJob, Job } from 'kubernetes-types/batch/v1'
+import type { Container } from 'kubernetes-types/core/v1'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import {
   createResource,
   updateResource,
+  updateResourceFromYaml,
   useResource,
   useResources,
   useResourcesEvents,
@@ -24,6 +26,7 @@ import { formatDate, getAge, translateError } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { ContainerInfoCard } from '@/components/container-info-card'
 import { CronJobJobLink, CronJobOverview } from '@/components/cronjob-overview'
 import { EventTable } from '@/components/event-table'
@@ -152,8 +155,8 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
     await Promise.all([refetchCronJob(), refetchJobs()])
   }
 
-  const handleSaveYaml = async (content: CronJob) => {
-    await updateResource('cronjobs', name, namespace, content)
+  const handleSaveYaml = async (content: CronJob, original: CronJob) => {
+    await updateResourceFromYaml('cronjobs', name, namespace, original, content)
     toast.success('CronJob YAML saved successfully')
     await refetchCronJob()
   }
@@ -230,6 +233,43 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
     }
   }
 
+  const handleContainerUpdate = useCallback(
+    async (updatedContainer: Container, init: boolean) => {
+      if (!cronjob) return
+      try {
+        const updated = JSON.parse(JSON.stringify(cronjob)) as CronJob
+        const podSpec = updated.spec?.jobTemplate?.spec?.template?.spec
+        if (!podSpec) return
+
+        if (init) {
+          podSpec.initContainers = (podSpec.initContainers || []).map(
+            (container) =>
+              container.name === updatedContainer.name
+                ? updatedContainer
+                : container
+          )
+        } else {
+          podSpec.containers = podSpec.containers.map((container) =>
+            container.name === updatedContainer.name
+              ? updatedContainer
+              : container
+          )
+        }
+
+        await updateResource('cronjobs', name, namespace, updated)
+        toast.success(
+          t('common.messages.containerUpdated', {
+            defaultValue: 'Container updated successfully',
+          })
+        )
+        await refetchCronJob()
+      } catch (err) {
+        toast.error(translateError(err, t))
+      }
+    },
+    [cronjob, name, namespace, refetchCronJob, t]
+  )
+
   const templateSpec =
     cronjob?.spec?.jobTemplate?.spec?.template?.spec || undefined
   const initContainers = useMemo(
@@ -272,6 +312,7 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
               isJobsLoading={isLoadingJobs}
               events={cronJobEvents}
               isEventsLoading={isEventsLoading}
+              onContainerUpdate={handleContainerUpdate}
             />
           ) : null,
         },
@@ -322,6 +363,9 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
                       key={container.name}
                       container={container}
                       init
+                      onContainerUpdate={(updatedContainer) =>
+                        handleContainerUpdate(updatedContainer, true)
+                      }
                     />
                   ))}
                 </div>
@@ -331,6 +375,9 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
                   <ContainerInfoCard
                     key={container.name}
                     container={container}
+                    onContainerUpdate={(updatedContainer) =>
+                      handleContainerUpdate(updatedContainer, false)
+                    }
                   />
                 ))}
               </div>
@@ -408,20 +455,16 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
             <IconPlayerPlayFilled className="w-4 h-4" />
             Run Now
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleToggleSuspend}
-            disabled={isTogglingSuspend}
-          >
-            {cronjob?.spec?.suspend ? (
-              <IconPlayerPlay className="w-4 h-4" />
-            ) : (
-              <IconPlayerPause className="w-4 h-4" />
-            )}
-            {cronjob?.spec?.suspend ? 'Resume' : 'Suspend'}
-          </Button>
         </>
+      }
+      menuActions={
+        <DropdownMenuItem
+          onSelect={handleToggleSuspend}
+          disabled={isTogglingSuspend}
+        >
+          {cronjob?.spec?.suspend ? <IconPlayerPlay /> : <IconPlayerPause />}
+          {cronjob?.spec?.suspend ? 'Resume' : 'Suspend'}
+        </DropdownMenuItem>
       }
     />
   )

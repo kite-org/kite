@@ -207,9 +207,6 @@ jobs:
             cp "$output/install.sh" "$stage/kite-linux-install.sh"
           fi
           cp "$output/update-$PLATFORM.json" "$output/kite-$version-$PLATFORM.tar.gz" "$stage/"
-          for delta in "$output"/*.delta; do
-            if [ -f "$delta" ]; then cp "$delta" "$stage/"; fi
-          done
 
       - name: Add desktop assets to the release
         env:

@@ -6,7 +6,10 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import {
+  patchResource,
+  restartWorkload,
   updateResource,
+  updateResourceFromYaml,
   useResource,
   useResourcesEvents,
   useResourcesWatch,
@@ -14,6 +17,15 @@ import {
 import { translateError } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -86,8 +98,17 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
     }
   }, [statefulset, refreshInterval])
 
-  const handleSaveYaml = async (content: StatefulSet) => {
-    await updateResource('statefulsets', name, namespace, content)
+  const handleSaveYaml = async (
+    content: StatefulSet,
+    original: StatefulSet
+  ) => {
+    await updateResourceFromYaml(
+      'statefulsets',
+      name,
+      namespace,
+      original,
+      content
+    )
     toast.success('StatefulSet YAML saved successfully')
     setRefreshInterval(1000)
   }
@@ -95,16 +116,9 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
   const handleScale = async () => {
     if (!statefulset) return
     try {
-      const updated = { ...statefulset } as StatefulSet
-      if (!updated.spec) {
-        updated.spec = {
-          selector: { matchLabels: {} },
-          template: { spec: { containers: [] } },
-          serviceName: '',
-        }
-      }
-      updated.spec.replicas = scaleReplicas
-      await updateResource('statefulsets', name, namespace, updated)
+      await patchResource('statefulsets', name, namespace, {
+        spec: { replicas: scaleReplicas },
+      })
       toast.success(`StatefulSet scaled to ${scaleReplicas} replicas`)
       setIsScalePopoverOpen(false)
       setRefreshInterval(1000)
@@ -116,27 +130,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
   const handleRestart = async () => {
     if (!statefulset) return
     try {
-      const updated = { ...statefulset } as StatefulSet
-      if (!updated.spec) {
-        updated.spec = {
-          selector: { matchLabels: {} },
-          template: { spec: { containers: [] } },
-          serviceName: '',
-        }
-      }
-      if (!updated.spec.template) {
-        updated.spec.template = { spec: { containers: [] } }
-      }
-      if (!updated.spec.template.metadata) {
-        updated.spec.template.metadata = {}
-      }
-      if (!updated.spec.template.metadata.annotations) {
-        updated.spec.template.metadata.annotations = {}
-      }
-      updated.spec.template.metadata.annotations[
-        'kite.kubernetes.io/restartedAt'
-      ] = new Date().toISOString()
-      await updateResource('statefulsets', name, namespace, updated)
+      await restartWorkload('statefulsets', name, namespace)
       toast.success('StatefulSet restart initiated')
       setIsRestartPopoverOpen(false)
       setRefreshInterval(1000)
@@ -210,6 +204,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
               isPodsLoading={isLoadingPods}
               events={statefulSetEvents}
               isEventsLoading={isEventsLoading}
+              onContainerUpdate={handleContainerUpdate}
             />
           ) : null,
         },
@@ -370,7 +365,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
               pods={pods}
               containers={containers}
               initContainers={initContainers}
-              defaultQueryName={pods[0]?.metadata?.generateName}
+              defaultQueryName={`${name}-`}
               labelSelector={labelSelector}
             />
           ),
@@ -436,32 +431,38 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
               </div>
             </PopoverContent>
           </Popover>
-          <Popover
+          <Dialog
             open={isRestartPopoverOpen}
             onOpenChange={setIsRestartPopoverOpen}
           >
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm">
-                <IconReload className="w-4 h-4" />
-                Restart
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80">
-              <div className="space-y-2">
-                <p className="text-sm">
+            <DialogContent className="sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle>Restart</DialogTitle>
+                <DialogDescription>
                   This will restart all pods managed by this StatefulSet.
-                </p>
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
                 <Button
-                  onClick={handleRestart}
-                  className="w-full"
                   variant="outline"
+                  onClick={() => setIsRestartPopoverOpen(false)}
                 >
+                  {t('common.actions.cancel')}
+                </Button>
+                <Button onClick={handleRestart}>
+                  <IconReload className="size-4" />
                   Confirm Restart
                 </Button>
-              </div>
-            </PopoverContent>
-          </Popover>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </>
+      }
+      menuActions={
+        <DropdownMenuItem onSelect={() => setIsRestartPopoverOpen(true)}>
+          <IconReload />
+          {t('common.actions.restart')}
+        </DropdownMenuItem>
       }
     />
   )

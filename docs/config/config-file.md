@@ -234,14 +234,17 @@ The super user is created on first startup if it doesn't exist. On subsequent st
 
 ### Cluster Configuration
 
-| Field           | Type    | Description                     | Required |
-| --------------- | ------- | ------------------------------- | -------- |
-| `name`          | string  | Unique cluster name             | Yes      |
-| `description`   | string  | Cluster description             | No       |
-| `config`        | string  | Kubeconfig YAML content         | No *     |
-| `prometheusURL` | string  | Prometheus endpoint URL         | No       |
-| `inCluster`     | boolean | Use in-cluster service account  | No       |
-| `default`       | boolean | Set as default cluster          | No       |
+| Field                       | Type    | Description                                                                   | Required |
+| --------------------------- | ------- | ----------------------------------------------------------------------------- | -------- |
+| `name`                      | string  | Unique cluster name                                                           | Yes      |
+| `description`               | string  | Cluster description                                                           | No       |
+| `config`                    | string  | Kubeconfig YAML content                                                       | No *     |
+| `prometheusURL`             | string  | Prometheus endpoint URL                                                       | No       |
+| `inCluster`                 | boolean | Use in-cluster service account                                                | No       |
+| `impersonate`               | boolean | Enable [Kubernetes Impersonation](./impersonation) (`false` by default)       | No       |
+| `impersonateUsernamePrefix` | string  | Optional prefix prepended to `Impersonate-User` (e.g., `oidc:`)               | No       |
+| `impersonateGroupsPrefix`   | string  | Optional prefix prepended to each `Impersonate-Group` (e.g., `oidc:`)         | No       |
+| `default`                   | boolean | Set as default cluster                                                        | No       |
 
 \* Either `config` or `inCluster: true` must be provided.
 

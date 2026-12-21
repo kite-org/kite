@@ -1,9 +1,20 @@
-import * as yaml from 'js-yaml'
-
 import { getResourceSingular } from '@/lib/resource-metadata'
 
 export function toSingularResource(resource: string) {
   return getResourceSingular(resource) || resource.toLowerCase()
+}
+
+export function parseMCPToolName(
+  toolName: string
+): { server: string; tool: string } | null {
+  if (!toolName.startsWith('mcp__')) return null
+  const rest = toolName.slice('mcp__'.length)
+  const sep = rest.indexOf('__')
+  if (sep <= 0 || sep + 2 >= rest.length) return null
+  return {
+    server: rest.slice(0, sep),
+    tool: rest.slice(sep + 2),
+  }
 }
 
 export function describeAction(
@@ -78,96 +89,31 @@ export function describeAction(
       }
       return 'Update resource'
     }
-    default:
+    case 'install_helm_release': {
+      const releaseTarget = ns ? `${ns}/${name}` : name
+      return `Install HelmRelease ${releaseTarget}`
+    }
+    case 'upgrade_helm_release': {
+      const releaseTarget = ns ? `${ns}/${name}` : name
+      return `Upgrade HelmRelease ${releaseTarget}`
+    }
+    case 'rollback_helm_release': {
+      const releaseTarget = ns ? `${ns}/${name}` : name
+      const revision = Number(args.revision)
+      return revision > 0
+        ? `Rollback HelmRelease ${releaseTarget} to revision ${revision}`
+        : `Rollback HelmRelease ${releaseTarget}`
+    }
+    case 'uninstall_helm_release': {
+      const releaseTarget = ns ? `${ns}/${name}` : name
+      return `Uninstall HelmRelease ${releaseTarget}`
+    }
+    default: {
+      const mcp = parseMCPToolName(tool)
+      if (mcp) {
+        return `Run MCP tool ${mcp.tool} on ${mcp.server}`
+      }
       return tool
-  }
-}
-
-export function buildToolPreview(
-  tool: string | undefined,
-  args: Record<string, unknown> | undefined
-): { label: string; content: string } | null {
-  if (!tool || !args) {
-    return null
-  }
-
-  switch (tool) {
-    case 'exec_in_pod':
-      return {
-        label: 'Arguments',
-        content: JSON.stringify(args, null, 2),
-      }
-    case 'create_resource':
-    case 'apply_resource':
-    case 'update_resource': {
-      const resourceYaml = args.yaml
-      if (typeof resourceYaml !== 'string' || !resourceYaml.trim()) {
-        return null
-      }
-      return { label: 'YAML', content: resourceYaml.trim() }
     }
-    case 'patch_resource': {
-      const patch = args.patch
-      if (typeof patch !== 'string' || !patch.trim()) {
-        return null
-      }
-
-      try {
-        const metadata: Record<string, string> = {}
-        if (typeof args.name === 'string' && args.name.trim()) {
-          metadata.name = args.name.trim()
-        }
-        if (typeof args.namespace === 'string' && args.namespace.trim()) {
-          metadata.namespace = args.namespace.trim()
-        }
-
-        const preview: Record<string, unknown> = {
-          patch: JSON.parse(patch),
-        }
-        if (typeof args.kind === 'string' && args.kind.trim()) {
-          preview.kind = args.kind.trim()
-        }
-        if (Object.keys(metadata).length > 0) {
-          preview.metadata = metadata
-        }
-
-        return {
-          label: 'YAML',
-          content: yaml
-            .dump(preview, {
-              indent: 2,
-              lineWidth: -1,
-              noRefs: true,
-            })
-            .trim(),
-        }
-      } catch {
-        return { label: 'Patch', content: patch.trim() }
-      }
-    }
-    default:
-      return null
   }
-}
-
-export function buildInputDefaults(
-  inputRequest:
-    | {
-        fields?: Array<{
-          name: string
-          type: 'text' | 'number' | 'textarea' | 'select' | 'switch'
-          defaultValue?: string
-        }>
-      }
-    | undefined
-): Record<string, string | boolean> {
-  const values: Record<string, string | boolean> = {}
-  for (const field of inputRequest?.fields || []) {
-    if (field.type === 'switch') {
-      values[field.name] = field.defaultValue === 'true'
-      continue
-    }
-    values[field.name] = field.defaultValue || ''
-  }
-  return values
 }

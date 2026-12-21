@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/shared"
 	"k8s.io/klog/v2"
 )
 
@@ -20,7 +21,7 @@ func (p *openAIProvider) Stream(
 	request providerRequest,
 	sendEvent func(AgentEvent),
 ) (AgentMessage, error) {
-	stream := p.client.Chat.Completions.NewStreaming(ctx, openai.ChatCompletionNewParams{
+	params := openai.ChatCompletionNewParams{
 		Model:    request.Model,
 		Messages: toOpenAIMessages(request.SystemPrompt, request.Messages),
 		Tools:    OpenAIToolDefs(request.Tools),
@@ -28,7 +29,11 @@ func (p *openAIProvider) Stream(
 			OfAuto: openai.String("auto"),
 		},
 		MaxCompletionTokens: openai.Int(int64(request.MaxTokens)),
-	})
+	}
+	if effort := normalizeEffort(request.Effort); effort != "" {
+		params.ReasoningEffort = shared.ReasoningEffort(effort)
+	}
+	stream := p.client.Chat.Completions.NewStreaming(ctx, params)
 	return consumeOpenAIStreamingResponse(stream, sendEvent)
 }
 
@@ -210,11 +215,15 @@ func messageText(message AgentMessage) string {
 }
 
 func serializedToolArguments(raw string, args map[string]interface{}) string {
-	if strings.TrimSpace(raw) != "" {
-		return raw
+	trimmed := strings.TrimSpace(raw)
+	if trimmed != "" && strings.HasPrefix(trimmed, "{") && json.Valid([]byte(trimmed)) {
+		return trimmed
+	}
+	if args == nil {
+		return "{}"
 	}
 	data, err := json.Marshal(args)
-	if err != nil || len(data) == 0 {
+	if err != nil || len(data) == 0 || string(data) == "null" {
 		return "{}"
 	}
 	return string(data)

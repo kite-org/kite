@@ -8,7 +8,9 @@ import { toast } from 'sonner'
 import {
   createResource,
   patchResource,
+  restartWorkload,
   updateResource,
+  updateResourceFromYaml,
   useRelatedResources,
   useResource,
   useResourcesEvents,
@@ -26,6 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -136,8 +139,14 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
     }
   }, [deployment, refreshInterval])
 
-  const handleSaveYaml = async (content: Deployment) => {
-    await updateResource('deployments', name, namespace, content)
+  const handleSaveYaml = async (content: Deployment, original: Deployment) => {
+    await updateResourceFromYaml(
+      'deployments',
+      name,
+      namespace,
+      original,
+      content
+    )
     toast.success(t('common.messages.yamlSaved'))
     setRefreshInterval(1000)
   }
@@ -145,14 +154,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
   const handleRestart = useCallback(async () => {
     if (!deployment) return
     try {
-      const updated = { ...deployment } as Deployment
-      if (!updated.spec!.template?.metadata?.annotations) {
-        updated.spec!.template!.metadata!.annotations = {}
-      }
-      updated.spec!.template!.metadata!.annotations![
-        'kite.kubernetes.io/restartedAt'
-      ] = new Date().toISOString()
-      await updateResource('deployments', name, namespace, updated)
+      await restartWorkload('deployments', name, namespace)
       toast.success(
         t('detail.status.restartInitiated', { resource: 'Deployment' })
       )
@@ -307,6 +309,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
               isPodsLoading={isLoadingPods}
               events={deploymentEvents}
               isEventsLoading={isEventsLoading}
+              onContainerUpdate={handleContainerUpdate}
             />
           ) : null,
         },
@@ -474,24 +477,31 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
               pods={pods}
               containers={containers}
               initContainers={initContainers}
+              defaultQueryName={`${name}-`}
               labelSelector={labelSelector}
             />
           ),
         },
       ]}
-      headerActions={
+      menuActions={
         <>
+          <DropdownMenuItem onSelect={() => setIsRestartPopoverOpen(true)}>
+            <IconReload />
+            {t('common.actions.restart')}
+          </DropdownMenuItem>
           {relatedResources && !hasRelatedService ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsExposeDialogOpen(true)}
+            <DropdownMenuItem
+              onSelect={() => setIsExposeDialogOpen(true)}
               disabled={isExposing}
             >
-              <IconNetwork className="w-4 h-4" />
+              <IconNetwork />
               {t('common.actions.expose')}
-            </Button>
+            </DropdownMenuItem>
           ) : null}
+        </>
+      }
+      headerActions={
+        <>
           <Popover
             open={isScalePopoverOpen}
             onOpenChange={setIsScalePopoverOpen}
@@ -555,48 +565,38 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
               </div>
             </PopoverContent>
           </Popover>
-          <Popover
+          <Dialog
             open={isRestartPopoverOpen}
             onOpenChange={setIsRestartPopoverOpen}
           >
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm">
-                <IconReload className="w-4 h-4" />
-                {t('common.actions.restart')}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80" align="end">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <h4 className="font-medium">
-                    {t('detail.dialogs.restartDeployment.title')}
-                  </h4>
-                  <p className="text-sm text-muted-foreground">
-                    {t('detail.dialogs.restartDeployment.description')}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setIsRestartPopoverOpen(false)}
-                    className="flex-1"
-                  >
-                    {t('common.actions.cancel')}
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      handleRestart()
-                      setIsRestartPopoverOpen(false)
-                    }}
-                    className="flex-1"
-                  >
-                    <IconReload className="w-4 h-4 mr-2" />
-                    {t('common.actions.restart')}
-                  </Button>
-                </div>
-              </div>
-            </PopoverContent>
-          </Popover>
+            <DialogContent className="sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle>
+                  {t('detail.dialogs.restartDeployment.title')}
+                </DialogTitle>
+                <DialogDescription>
+                  {t('detail.dialogs.restartDeployment.description')}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={() => setIsRestartPopoverOpen(false)}
+                >
+                  {t('common.actions.cancel')}
+                </Button>
+                <Button
+                  onClick={() => {
+                    handleRestart()
+                    setIsRestartPopoverOpen(false)
+                  }}
+                >
+                  <IconReload className="size-4" />
+                  {t('common.actions.restart')}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <Dialog
             open={isExposeDialogOpen}
             onOpenChange={setIsExposeDialogOpen}
