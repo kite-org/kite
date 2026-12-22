@@ -433,7 +433,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 		},
 		{
 			Name:        "upgrade_helm_release",
-			Description: "Upgrade an existing Helm release with a new chart version and/or updated values. Omit chart_url to upgrade values using the currently installed chart. This is a mutation and requires user confirmation.",
+			Description: "Upgrade an existing Helm release with a new chart version and/or updated values. Omit chart_url only when upgrading values on a standalone chart without subcharts; charts with subcharts/dependencies require chart_url because stored releases omit subchart templates. This is a mutation and requires user confirmation.",
 			Properties: map[string]any{
 				"name": map[string]any{
 					"type":        "string",
@@ -445,7 +445,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				},
 				"chart_url": map[string]any{
 					"type":        "string",
-					"description": "Optional chart archive URL or OCI reference. Omit to reuse the current release's chart.",
+					"description": "Optional chart archive URL or OCI reference. Omit only to reuse a standalone current release chart without subcharts; required for charts with subcharts/dependencies (find via search_helm_charts).",
 				},
 				"repository_name": map[string]any{
 					"type":        "string",

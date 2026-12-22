@@ -85,11 +85,25 @@ func helmRevisionFromArgs(args map[string]interface{}) (int, error) {
 	if !ok || raw == nil {
 		return 0, nil
 	}
-	revision, ok := raw.(float64)
-	if !ok || revision != math.Trunc(revision) || revision < 0 || revision > math.MaxInt32 {
+	switch v := raw.(type) {
+	case float64:
+		if v != math.Trunc(v) || v < 0 || v > math.MaxInt32 {
+			return 0, fmt.Errorf("revision must be a non-negative integer")
+		}
+		return int(v), nil
+	case int:
+		if v < 0 || v > math.MaxInt32 {
+			return 0, fmt.Errorf("revision must be a non-negative integer")
+		}
+		return v, nil
+	case int64:
+		if v < 0 || v > math.MaxInt32 {
+			return 0, fmt.Errorf("revision must be a non-negative integer")
+		}
+		return int(v), nil
+	default:
 		return 0, fmt.Errorf("revision must be a non-negative integer")
 	}
-	return int(revision), nil
 }
 
 func parseHelmValuesYAML(args map[string]interface{}) (map[string]interface{}, bool, error) {
@@ -1004,7 +1018,7 @@ func runHelmUpgrade(ctx context.Context, cs *cluster.ClientSet, params helmUpgra
 		// rendered output reveals subcharts vendored without a declaration.
 		meta, lock := current.Chart.Metadata, current.Chart.Lock
 		if (meta != nil && len(meta.Dependencies) > 0) || (lock != nil && len(lock.Dependencies) > 0) || releaseMayRenderSubcharts(current) {
-			return current, nil, fmt.Errorf("its chart has subcharts, or its manifest cannot rule them out, and the stored release chart does not include them, so re-rendering would leave their resources out and delete any already deployed; provide chart_url (e.g. from search_helm_charts) to upgrade with a full chart package")
+			return current, nil, fmt.Errorf("cannot upgrade without chart_url: the chart has subcharts, or its manifest cannot rule them out, and the stored release chart does not include them, so re-rendering would leave their resources out and delete any already deployed; provide chart_url (e.g. from search_helm_charts) to upgrade with a full chart package")
 		}
 		chartToUpgrade = current.Chart
 	}
@@ -1072,7 +1086,10 @@ func executeRollbackHelmRelease(_ context.Context, cs *cluster.ClientSet, user m
 	if namespace == common.AllNamespaces {
 		return "Error: namespace must be a specific namespace", true
 	}
-	revision := parseOptionalInt(args, "revision", 0)
+	revision, err := helmRevisionFromArgs(args)
+	if err != nil {
+		return "Error: " + err.Error(), true
+	}
 
 	cfg, err := helmActionConfig(cs, namespace)
 	if err != nil {

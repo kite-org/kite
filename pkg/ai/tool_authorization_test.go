@@ -223,7 +223,11 @@ func TestRequiredToolPermissionsCoverAllTools(t *testing.T) {
 	}
 	// These read Kite's own chart repositories and ArtifactHub, not the cluster,
 	// mirroring the /charts API routes that any signed-in user may call.
-	clusterIndependent := map[string]bool{"list_helm_repositories": true, "search_helm_charts": true}
+	clusterIndependent := map[string]bool{
+		"list_helm_repositories": true,
+		"search_helm_charts":     true,
+		"get_helm_chart_values":  true,
+	}
 	cs := &cluster.ClientSet{K8sClient: &kube.K8sClient{Client: fake.NewClientBuilder().Build()}}
 	for _, def := range toolDefinitions(&cluster.ClientSet{PromClient: &prometheus.Client{}}) {
 		if InteractionTools[def.Name] || clusterIndependent[def.Name] {
