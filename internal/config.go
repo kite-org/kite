@@ -128,15 +128,49 @@ func readConfigFile(path string) (*KiteConfig, [sha256.Size]byte, error) {
 	}
 	hash := sha256.Sum256(data)
 
-	// Expand ${ENV_VAR} placeholders from environment
-	expanded := os.ExpandEnv(string(data))
+	var root yaml.Node
+	if err := yaml.Unmarshal(data, &root); err != nil {
+		return nil, hash, fmt.Errorf("failed to parse config file %s: %w", path, err)
+	}
+	if root.Kind == 0 {
+		return &KiteConfig{}, hash, nil
+	}
+	expandEnvInNode(&root)
 
 	var cfg KiteConfig
-	if err := yaml.Unmarshal([]byte(expanded), &cfg); err != nil {
+	if err := root.Decode(&cfg); err != nil {
 		return nil, hash, fmt.Errorf("failed to parse config file %s: %w", path, err)
 	}
 
 	return &cfg, hash, nil
+}
+
+// expandEnvInNode expands ${ENV_VAR} placeholders after YAML parsing so values
+// containing newlines or YAML syntax stay scalar strings. Clearing the tag on
+// plain placeholders lets the decoder resolve expanded booleans and numbers.
+func expandEnvInNode(node *yaml.Node) {
+	switch node.Kind {
+	case yaml.DocumentNode, yaml.SequenceNode:
+		for _, child := range node.Content {
+			expandEnvInNode(child)
+		}
+	case yaml.MappingNode:
+		for i := 1; i < len(node.Content); i += 2 {
+			expandEnvInNode(node.Content[i])
+		}
+	case yaml.ScalarNode:
+		if node.ShortTag() != "!!str" || !strings.Contains(node.Value, "$") {
+			return
+		}
+		expanded := os.ExpandEnv(node.Value)
+		if expanded == node.Value {
+			return
+		}
+		node.Value = expanded
+		if node.Style == 0 {
+			node.Tag = ""
+		}
+	}
 }
 
 func applyConfig(path string, cfg *KiteConfig) AppliedSections {
