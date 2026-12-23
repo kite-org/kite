@@ -34,6 +34,7 @@ type mcpRequestContext struct {
 var clusterIndependentMCPTools = map[string]bool{
 	"list_helm_repositories": true,
 	"search_helm_charts":     true,
+	"get_helm_chart_values":  true,
 }
 
 const mcpServerInstructions = `Kite MCP Server provides multi-cluster Kubernetes, Helm, and Prometheus access authorized by the caller's Kite API key and RBAC roles.
@@ -70,6 +71,7 @@ func NewMCPServerHandler(cm MCPClusterProvider) gin.HandlerFunc {
 			Stateless:                    true,
 			PropagateRequestCancellation: true,
 			JSONResponse:                 true,
+			DisableLocalhostProtection:   true,
 		},
 	)
 
@@ -182,6 +184,9 @@ func registerMCPBuiltinTool(server *mcp.Server, cm MCPClusterProvider, def agent
 			case "search_helm_charts":
 				result, isErr := executeSearchHelmCharts(ctx, args)
 				return mcpToolTextResult(result, isErr), nil
+			case "get_helm_chart_values":
+				result, isErr := executeGetHelmChartValues(ctx, args)
+				return mcpToolTextResult(result, isErr), nil
 			}
 		}
 
@@ -231,7 +236,7 @@ func decodeMCPToolArguments(req *mcp.CallToolRequest) (map[string]any, error) {
 
 func mcpToolAnnotations(toolName string) *mcp.ToolAnnotations {
 	isMutation := MutationTools[toolName]
-	openWorld := toolName == "search_helm_charts"
+	openWorld := toolName == "search_helm_charts" || toolName == "get_helm_chart_values"
 	if !isMutation {
 		destructive := false
 		return &mcp.ToolAnnotations{

@@ -14,8 +14,13 @@ import (
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/prometheus"
 	"github.com/zxh326/kite/pkg/rbac"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
+	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1"
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 type Handler struct {
@@ -120,11 +125,19 @@ func (h *Handler) GetResourceUsageHistory(c *gin.Context) {
 	}
 
 	instance := c.Query("instance")
-	resourceUsageHistory, err := cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "instance")
-	if err != nil {
-		resourceUsageHistory, err = cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "node")
+	resourceUsageHistory, err := cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "node")
+	if err != nil || (instance != "" && len(resourceUsageHistory.CPU) == 0 && len(resourceUsageHistory.Memory) == 0) {
+		altHistory, altErr := cs.PromClient.GetResourceUsageHistoryWithRange(ctx, instance, duration, customRange, "instance")
+		if altErr == nil && (err != nil ||
+			len(altHistory.CPU) > 0 ||
+			len(altHistory.Memory) > 0 ||
+			(len(resourceUsageHistory.DiskRead) == 0 && len(altHistory.DiskRead) > 0) ||
+			(len(resourceUsageHistory.DiskWrite) == 0 && len(altHistory.DiskWrite) > 0)) {
+			resourceUsageHistory = altHistory
+			err = nil
+		}
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get resource usage history: %v", err)})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("Failed to get resource usage history: %v", altErr)})
 			return
 		}
 	}
@@ -173,7 +186,19 @@ func (h *Handler) GetPodMetrics(c *gin.Context) {
 	var err error
 	if cs.PromClient != nil {
 		exactPod := labelSelector == "" && !strings.HasSuffix(podName, "-")
-		promMetrics, err = cs.PromClient.GetPodMetricsWithOptions(ctx, namespace, podName, container, duration, customRange, exactPod, perPod)
+		var matchedPods []string
+		if !exactPod && labelSelector != "" && cs.K8sClient != nil && cs.K8sClient.Client != nil {
+			if sel, selErr := labels.Parse(labelSelector); selErr == nil {
+				var podList corev1.PodList
+				if listErr := cs.K8sClient.List(ctx, &podList, client.InNamespace(namespace), client.MatchingLabelsSelector{Selector: sel}); listErr == nil {
+					matchedPods = make([]string, 0, len(podList.Items))
+					for i := range podList.Items {
+						matchedPods = append(matchedPods, podList.Items[i].Name)
+					}
+				}
+			}
+		}
+		promMetrics, err = cs.PromClient.GetPodMetricsWithOptions(ctx, namespace, podName, container, duration, customRange, exactPod, perPod, matchedPods...)
 		if err == nil && promMetrics != nil && (hasPodMetricsData(promMetrics) || customRange != nil) {
 			promMetrics.Fallback = false
 			c.JSON(http.StatusOK, promMetrics)
@@ -238,7 +263,7 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 	}
 
 	var cpuSeries, memSeries []prometheus.UsageDataPoint
-	handlePodMetrics := func(podMetrics *metricsv1beta1.PodMetrics, timestamp time.Time) {
+	handlePodMetrics := func(podMetrics *metricsv1.PodMetrics, timestamp time.Time) {
 		for _, c := range podMetrics.Containers {
 			key := cs.Name + "/" + namespace + "/" + podMetrics.Name + "/" + c.Name
 			cpuUsage := float64(c.Usage.Cpu().MilliValue()) / 1000.0
@@ -253,12 +278,43 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 			}
 		}
 	}
+	convertBetaPodMetrics := func(m *metricsv1beta1.PodMetrics) *metricsv1.PodMetrics {
+		containers := make([]metricsv1.ContainerMetrics, len(m.Containers))
+		for i, ctr := range m.Containers {
+			containers[i] = metricsv1.ContainerMetrics{Name: ctr.Name, Usage: ctr.Usage}
+		}
+		return &metricsv1.PodMetrics{
+			ObjectMeta: m.ObjectMeta,
+			Timestamp:  m.Timestamp,
+			Window:     m.Window,
+			Containers: containers,
+		}
+	}
 
 	if labelSelector != "" {
 		listOpts := metav1.ListOptions{LabelSelector: labelSelector}
-		podMetricsList, err := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).List(ctx, listOpts)
-		if err != nil {
-			return nil, err
+		var podMetricsList *metricsv1.PodMetricsList
+		useBeta := cs.K8sClient.MetricsV1Unavailable()
+		if !useBeta {
+			var err error
+			podMetricsList, err = cs.K8sClient.MetricsClient.MetricsV1().PodMetricses(namespace).List(ctx, listOpts)
+			if err != nil {
+				if !apierrors.IsNotFound(err) {
+					return nil, err
+				}
+				cs.K8sClient.MarkMetricsV1Unavailable()
+				useBeta = true
+			}
+		}
+		if useBeta {
+			betaList, betaErr := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).List(ctx, listOpts)
+			if betaErr != nil {
+				return nil, betaErr
+			}
+			podMetricsList = &metricsv1.PodMetricsList{Items: make([]metricsv1.PodMetrics, len(betaList.Items))}
+			for i := range betaList.Items {
+				podMetricsList.Items[i] = *convertBetaPodMetrics(&betaList.Items[i])
+			}
 		}
 		if len(podMetricsList.Items) == 0 {
 			return nil, fmt.Errorf("no pod metrics found")
@@ -266,8 +322,8 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 		h.metricsServerCacheLock.Lock()
 		defer h.metricsServerCacheLock.Unlock()
 		timestamp := time.Now()
-		for _, podMetrics := range podMetricsList.Items {
-			handlePodMetrics(&podMetrics, timestamp)
+		for i := range podMetricsList.Items {
+			handlePodMetrics(&podMetricsList.Items[i], timestamp)
 		}
 		return &prometheus.PodMetrics{
 			CPU:      mergeUsageDataPointsSum(cpuSeries),
@@ -277,9 +333,28 @@ func (h *Handler) fetchPodMetricsFromMetricsServer(c *gin.Context, namespace, po
 	}
 
 	// single pod
-	podMetrics, err := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
-	if err != nil {
-		return nil, err
+	var podMetrics *metricsv1.PodMetrics
+	useBeta := cs.K8sClient.MetricsV1Unavailable()
+	probedV1 := !useBeta
+	if !useBeta {
+		var err error
+		podMetrics, err = cs.K8sClient.MetricsClient.MetricsV1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
+		if err != nil {
+			if !apierrors.IsNotFound(err) {
+				return nil, err
+			}
+			useBeta = true
+		}
+	}
+	if useBeta {
+		betaMetrics, betaErr := cs.K8sClient.MetricsClient.MetricsV1beta1().PodMetricses(namespace).Get(ctx, podName, metav1.GetOptions{})
+		if betaErr != nil {
+			return nil, betaErr
+		}
+		if probedV1 {
+			cs.K8sClient.MarkMetricsV1Unavailable()
+		}
+		podMetrics = convertBetaPodMetrics(betaMetrics)
 	}
 	h.metricsServerCacheLock.Lock()
 	defer h.metricsServerCacheLock.Unlock()

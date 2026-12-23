@@ -63,7 +63,7 @@ Kite's MCP server supports multi-cluster access through a single connection:
 | **Kubernetes** | `get_cluster_overview`, `list_resources`, `get_resource`, `describe_resource`, `get_pod_logs` | `apply_resource`, `patch_resource`, `delete_resource`, `exec_in_pod` |
 | **Monitoring** | `query_prometheus` | — |
 | **Helm (Cluster)** | `list_helm_releases`, `get_helm_release`, `get_helm_release_history` | `install_helm_release`, `upgrade_helm_release`, `rollback_helm_release`, `uninstall_helm_release` |
-| **Helm (Repositories)** | `list_helm_repositories`, `search_helm_charts` | — |
+| **Helm (Repositories)** | `list_helm_repositories`, `search_helm_charts`, `get_helm_chart_values` | — |
 
 ## Permissions And Safety
 

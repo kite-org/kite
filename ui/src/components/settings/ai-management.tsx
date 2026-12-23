@@ -221,19 +221,31 @@ export function AIManagement() {
                     disabled={isAIManaged}
                     value={formData.aiProvider}
                     onValueChange={(value: 'openai' | 'anthropic') =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        aiProvider: value,
-                        aiModel:
+                      setFormData((prev) => {
+                        const previousDefault =
+                          prev.aiProvider === 'anthropic'
+                            ? DEFAULT_ANTHROPIC_MODEL
+                            : DEFAULT_MODEL
+                        const nextDefault =
                           value === 'anthropic'
-                            ? prev.aiModel || DEFAULT_ANTHROPIC_MODEL
-                            : prev.aiModel || DEFAULT_MODEL,
-                        aiMaxTokens:
-                          prev.aiMaxTokens ===
-                          defaultMaxTokensForProvider(prev.aiProvider)
-                            ? defaultMaxTokensForProvider(value)
-                            : prev.aiMaxTokens,
-                      }))
+                            ? DEFAULT_ANTHROPIC_MODEL
+                            : DEFAULT_MODEL
+                        const model = prev.aiModel.trim()
+
+                        return {
+                          ...prev,
+                          aiProvider: value,
+                          aiModel:
+                            !model || model === previousDefault
+                              ? nextDefault
+                              : prev.aiModel,
+                          aiMaxTokens:
+                            prev.aiMaxTokens ===
+                            defaultMaxTokensForProvider(prev.aiProvider)
+                              ? defaultMaxTokensForProvider(value)
+                              : prev.aiMaxTokens,
+                        }
+                      })
                     }
                   >
                     <SelectTrigger id="ai-settings-provider">

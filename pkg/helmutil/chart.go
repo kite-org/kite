@@ -17,6 +17,7 @@ import (
 	"helm.sh/helm/v4/pkg/registry"
 	repo "helm.sh/helm/v4/pkg/repo/v1"
 	"oras.land/oras-go/v2/registry/remote/auth"
+	"sigs.k8s.io/yaml"
 )
 
 const archiveCacheTTL = 10 * time.Minute
@@ -157,7 +158,11 @@ func newRegistryClient(repository *model.HelmRepository, targetURL string) (*reg
 		options = append(options, registry.ClientOptPlainHTTP())
 	}
 	if repositoryCredentialsApply(repository, targetURL) {
-		options = append(options, registry.ClientOptBasicAuth(repository.Username, string(repository.Password)))
+		parsedTarget, err := url.Parse(targetURL)
+		if err != nil || parsedTarget.Host == "" {
+			return nil, fmt.Errorf("invalid registry target URL %q", targetURL)
+		}
+		options = append(options, registry.ClientOptBasicAuthForHost(parsedTarget.Host, repository.Username, string(repository.Password)))
 	} else {
 		options = append(options, registry.ClientOptAuthorizer(anonymousAuthorizer))
 	}
@@ -269,4 +274,29 @@ func ClearRepositoryArchiveCache(repository model.HelmRepository) {
 		}
 	}
 	archiveCacheMu.Unlock()
+}
+
+// ChartValues returns the raw values.yaml from a chart archive (preserving comments)
+// or falls back to marshaling loadedChart.Values when raw files are absent.
+func ChartValues(loadedChart *chart.Chart) (string, error) {
+	if loadedChart == nil {
+		return "", nil
+	}
+	for _, file := range loadedChart.Raw {
+		if file == nil {
+			continue
+		}
+		name := strings.ToLower(file.Name)
+		if name == "values.yaml" || name == "values.yml" {
+			return string(file.Data), nil
+		}
+	}
+	if len(loadedChart.Values) == 0 {
+		return "", nil
+	}
+	values, err := yaml.Marshal(loadedChart.Values)
+	if err != nil {
+		return "", err
+	}
+	return string(values), nil
 }

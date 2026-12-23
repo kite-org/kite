@@ -261,6 +261,7 @@ export function JobDetail(props: { namespace: string; name: string }) {
               pods={currentPods}
               containers={containers}
               initContainers={initContainers}
+              defaultQueryName={`${name}-`}
               labelSelector={labelSelector}
             />
           ),
