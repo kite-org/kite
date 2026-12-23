@@ -142,7 +142,9 @@ var (
 	helmSecretRefKey      = regexp.MustCompile(`(?i)(^existing|name$|ref$)`)
 	// Greedy up to the last @ on the line: an unescaped character in the password
 	// must not leave part of it visible, even if that masks some text around it.
-	unparsedURLPassword  = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\n:/?#]*:).+@`)
+	// Without one on that line, a password broken by a newline may end at an @ on
+	// the next, but not past a space, colon or equals sign, which start new config.
+	unparsedURLPassword  = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\n:/?#]*:)(?:.+|.*\n[^\s:=]*)@`)
 	errRedactedHelmValue = fmt.Errorf("values contain the redacted placeholder %q; omit those keys so existing values are kept, or ask the user for the real value", redactedHelmValue)
 )
 
@@ -169,18 +171,7 @@ func redactHelmValues(v interface{}, sensitive bool) interface{} {
 			return redactedHelmValue
 		}
 		// A connection URL carries its password whatever the key is named.
-		u, err := url.Parse(t)
-		if err != nil || u.Opaque != "" {
-			// Malformed, embedded in longer text such as a flag or a config file, or
-			// nested behind another scheme as in jdbc:mysql://.
-			return unparsedURLPassword.ReplaceAllString(t, "${1}"+redactedHelmValue+"@")
-		}
-		if u.User != nil {
-			if _, ok := u.User.Password(); ok {
-				u.User = url.UserPassword(u.User.Username(), redactedHelmValue)
-				return u.String()
-			}
-		}
+		return maskURLPasswords(t)
 	case nil, bool:
 		// Flags such as automountServiceAccountToken are config, not secrets.
 	default:
@@ -189,6 +180,23 @@ func redactHelmValues(v interface{}, sensitive bool) interface{} {
 		}
 	}
 	return v
+}
+
+// maskURLPasswords masks the password of every URL in s, which may be a URL, a
+// list of them, or text such as a flag or a config file with URLs in it.
+func maskURLPasswords(s string) string {
+	parsed := ""
+	if u, err := url.Parse(s); err == nil && u.Host != "" {
+		if _, ok := u.User.Password(); ok {
+			u.User = url.UserPassword(u.User.Username(), redactedHelmValue)
+			s = u.String()
+		}
+		// This authority is settled. Matching it again would take the port in
+		// https://registry:4873/@scope/pkg for a password.
+		i := strings.Index(s, "//") + len("//")
+		parsed, s = s[:i], s[i:]
+	}
+	return parsed + unparsedURLPassword.ReplaceAllString(s, "${1}"+redactedHelmValue+"@")
 }
 
 func containsRedactedHelmValue(v interface{}) bool {

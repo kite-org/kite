@@ -67,7 +67,7 @@ func TestRedactHelmValues(t *testing.T) {
 	}
 }
 
-func TestRedactHelmValuesMasksUnparsableURLs(t *testing.T) {
+func TestRedactHelmValuesMasksURLPasswords(t *testing.T) {
 	tests := []struct {
 		name  string
 		value string
@@ -83,6 +83,16 @@ func TestRedactHelmValuesMasksUnparsableURLs(t *testing.T) {
 		{name: "embedded in a flag", value: "--database-url=postgres://app:hunter2@db/app", want: "--database-url=postgres://app:KITE_REDACTED@db/app"},
 		{name: "embedded in a config file", value: "a: x@y\nurl: redis://u:p1@c1\nalt: redis://u:p2@c2\n", want: "a: x@y\nurl: redis://u:KITE_REDACTED@c1\nalt: redis://u:KITE_REDACTED@c2\n"},
 		{name: "jdbc", value: "jdbc:mysql://app:hunter2@db:3306/app", want: "jdbc:mysql://app:KITE_REDACTED@db:3306/app"},
+		{name: "embedded in text that parses as a path", value: "cfg/a redis://u:p@h", want: "cfg/a redis://u:KITE_REDACTED@h"},
+		{name: "embedded in a query", value: "https://proxy:8080/?target=redis://u:p@h", want: "https://proxy:8080/?target=redis://u:KITE_REDACTED@h"},
+		{name: "list with a later password", value: "http://es1,http://u:p@es2", want: "http://es1,http://u:KITE_REDACTED@es2"},
+		{name: "list of passwords", value: "http://u:p1@es1,http://u:p2@es2", want: "http://u:KITE_REDACTED@es1,http://u:KITE_REDACTED@es2"},
+		{name: "unparsable list masks what is between", value: "http://u:p1@es1:9200,http://u:p2@es2:9200", want: "http://u:KITE_REDACTED@es2:9200"},
+		{name: "no host", value: "postgres://app:hunter2@/app", want: "postgres://app:KITE_REDACTED@/app"},
+		{name: "newline in password", value: "postgres://app:hun\nter2@db:5432/app", want: "postgres://app:KITE_REDACTED@db:5432/app"},
+		{name: "newline after password", value: "postgres://app:hunter2\n@db:5432/app", want: "postgres://app:KITE_REDACTED@db:5432/app"},
+		{name: "later line with an address", value: "url: redis://h:6379\nowner: a@example.com\n", want: "url: redis://h:6379\nowner: a@example.com\n"},
+		{name: "scoped package on a registry", value: "https://registry:4873/@scope/pkg", want: "https://registry:4873/@scope/pkg"},
 		{name: "jdbc without credentials", value: "jdbc:postgresql://db:5432/app", want: "jdbc:postgresql://db:5432/app"},
 		{name: "image reference", value: "registry:5000/app@sha256:abc", want: "registry:5000/app@sha256:abc"},
 		{name: "no password", value: "postgres://app@db:port/app", want: "postgres://app@db:port/app"},
