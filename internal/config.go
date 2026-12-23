@@ -127,15 +127,16 @@ func readConfigFile(path string) (*KiteConfig, [sha256.Size]byte, error) {
 		return nil, [sha256.Size]byte{}, fmt.Errorf("failed to read config file %s: %w", path, err)
 	}
 	hash := sha256.Sum256(data)
+	tokenized, expandEnv := tokenizeEnvVars(data)
 
 	var root yaml.Node
-	if err := yaml.Unmarshal(data, &root); err != nil {
+	if err := yaml.Unmarshal(tokenized, &root); err != nil {
 		return nil, hash, fmt.Errorf("failed to parse config file %s: %w", path, err)
 	}
 	if root.Kind == 0 {
 		return &KiteConfig{}, hash, nil
 	}
-	expandEnvInNode(&root)
+	expandEnvInNode(&root, expandEnv)
 
 	var cfg KiteConfig
 	if err := root.Decode(&cfg); err != nil {
@@ -145,29 +146,42 @@ func readConfigFile(path string) (*KiteConfig, [sha256.Size]byte, error) {
 	return &cfg, hash, nil
 }
 
-// expandEnvInNode expands ${ENV_VAR} placeholders after YAML parsing so values
-// containing newlines or YAML syntax stay scalar strings. Clearing the tag on
-// plain placeholders lets the decoder resolve expanded booleans and numbers.
-func expandEnvInNode(node *yaml.Node) {
+// tokenizeEnvVars replaces environment placeholders with YAML-safe scalar
+// tokens so environment contents never become part of the YAML syntax.
+func tokenizeEnvVars(data []byte) ([]byte, *strings.Replacer) {
+	raw := string(data)
+	prefix := "__KITE_ENV_"
+	for strings.Contains(raw, prefix) {
+		prefix = "_" + prefix
+	}
+
+	var replacements []string
+	count := 0
+	tokenized := os.Expand(raw, func(name string) string {
+		token := fmt.Sprintf("%s%d_", prefix, count)
+		count++
+		replacements = append(replacements, token, os.Getenv(name))
+		return token
+	})
+	return []byte(tokenized), strings.NewReplacer(replacements...)
+}
+
+// expandEnvInNode expands scalar placeholders after YAML parsing, including
+// mapping keys and explicitly tagged values. Plain implicit strings clear their
+// tag so the decoder can resolve expanded booleans and numbers.
+func expandEnvInNode(node *yaml.Node, expandEnv *strings.Replacer) {
 	switch node.Kind {
-	case yaml.DocumentNode, yaml.SequenceNode:
+	case yaml.DocumentNode, yaml.SequenceNode, yaml.MappingNode:
 		for _, child := range node.Content {
-			expandEnvInNode(child)
-		}
-	case yaml.MappingNode:
-		for i := 1; i < len(node.Content); i += 2 {
-			expandEnvInNode(node.Content[i])
+			expandEnvInNode(child, expandEnv)
 		}
 	case yaml.ScalarNode:
-		if node.ShortTag() != "!!str" || !strings.Contains(node.Value, "$") {
-			return
-		}
-		expanded := os.ExpandEnv(node.Value)
+		expanded := expandEnv.Replace(node.Value)
 		if expanded == node.Value {
 			return
 		}
 		node.Value = expanded
-		if node.Style == 0 {
+		if node.Style == 0 && node.ShortTag() == "!!str" {
 			node.Tag = ""
 		}
 	}
