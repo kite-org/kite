@@ -38,6 +38,8 @@ type ClusterConfig struct {
 	Description               string `yaml:"description"`
 	Config                    string `yaml:"config"`
 	PrometheusURL             string `yaml:"prometheusURL"`
+	PrometheusUsername        string `yaml:"prometheusUsername"`
+	PrometheusPassword        string `yaml:"prometheusPassword"`
 	InCluster                 bool   `yaml:"inCluster"`
 	Impersonate               bool   `yaml:"impersonate"`
 	ImpersonateUsernamePrefix string `yaml:"impersonateUsernamePrefix"`
@@ -277,11 +279,17 @@ func applyClusters(clusters []ClusterConfig) error {
 			if err := model.ValidateImpersonationPrefixes(usernamePrefix, groupsPrefix); err != nil {
 				return fmt.Errorf("cluster %q: %w", c.Name, err)
 			}
+			prometheusUsername, prometheusPassword, err := model.NormalizePrometheusCredentials(c.PrometheusUsername, c.PrometheusPassword)
+			if err != nil {
+				return fmt.Errorf("cluster %q: %w", c.Name, err)
+			}
 			cluster := &model.Cluster{
 				Name:                      c.Name,
 				Description:               c.Description,
 				Config:                    model.SecretString(c.Config),
 				PrometheusURL:             c.PrometheusURL,
+				PrometheusUsername:        prometheusUsername,
+				PrometheusPassword:        model.SecretString(prometheusPassword),
 				InCluster:                 c.InCluster,
 				Impersonate:               c.Impersonate,
 				ImpersonateUsernamePrefix: usernamePrefix,

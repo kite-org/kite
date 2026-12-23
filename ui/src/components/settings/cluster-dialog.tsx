@@ -37,6 +37,8 @@ function createClusterFormData(cluster?: Cluster | null) {
     description: cluster?.description || '',
     config: cluster?.config || '',
     prometheusURL: cluster?.prometheusURL || '',
+    prometheusUsername: cluster?.prometheusUsername || '',
+    prometheusPassword: '',
     enabled: cluster?.enabled ?? true,
     isDefault: cluster?.isDefault ?? false,
     inCluster: cluster?.inCluster ?? false,
@@ -220,6 +222,54 @@ function ClusterDialogContent({
             onChange={(e) => handleChange('prometheusURL', e.target.value)}
             type="url"
           />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="prometheus-username">
+              {t(
+                'clusterManagement.dialog.prometheusUsername',
+                'Prometheus Username'
+              )}
+            </Label>
+            <Input
+              id="prometheus-username"
+              value={formData.prometheusUsername}
+              onChange={(e) =>
+                handleChange('prometheusUsername', e.target.value)
+              }
+              autoComplete="off"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="prometheus-password">
+              {t(
+                'clusterManagement.dialog.prometheusPassword',
+                'Prometheus Password'
+              )}
+            </Label>
+            <Input
+              id="prometheus-password"
+              value={formData.prometheusPassword}
+              onChange={(e) =>
+                handleChange('prometheusPassword', e.target.value)
+              }
+              type="password"
+              autoComplete="new-password"
+              required={
+                !!formData.prometheusUsername &&
+                (!isEditMode || !cluster?.prometheusUsername)
+              }
+            />
+            {isEditMode && formData.prometheusUsername && (
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'clusterManagement.dialog.prometheusPasswordHint',
+                  'Leave empty to keep the current password'
+                )}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Cluster Status Controls */}

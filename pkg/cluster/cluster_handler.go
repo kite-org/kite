@@ -14,6 +14,7 @@ import (
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/rbac"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
@@ -76,6 +77,7 @@ func (cm *ClusterManager) GetClusterList(c *gin.Context) {
 			"impersonateGroupsPrefix":   cluster.ImpersonateGroupsPrefix,
 			"isDefault":                 cluster.IsDefault,
 			"prometheusURL":             cluster.PrometheusURL,
+			"prometheusUsername":        cluster.PrometheusUsername,
 			"config":                    "",
 		}
 		if cluster.ClusterAgent {
@@ -107,6 +109,8 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 		Description               string `json:"description"`
 		Config                    string `json:"config"`
 		PrometheusURL             string `json:"prometheusURL"`
+		PrometheusUsername        string `json:"prometheusUsername"`
+		PrometheusPassword        string `json:"prometheusPassword"`
 		InCluster                 bool   `json:"inCluster"`
 		ClusterAgent              bool   `json:"clusterAgent"`
 		Impersonate               bool   `json:"impersonate"`
@@ -122,6 +126,12 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 	req.ImpersonateUsernamePrefix = strings.TrimSpace(req.ImpersonateUsernamePrefix)
 	req.ImpersonateGroupsPrefix = strings.TrimSpace(req.ImpersonateGroupsPrefix)
 	if err := model.ValidateImpersonationPrefixes(req.ImpersonateUsernamePrefix, req.ImpersonateGroupsPrefix); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	var err error
+	req.PrometheusUsername, req.PrometheusPassword, err = model.NormalizePrometheusCredentials(req.PrometheusUsername, req.PrometheusPassword)
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -174,6 +184,8 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 		Description:               req.Description,
 		Config:                    model.SecretString(req.Config),
 		PrometheusURL:             req.PrometheusURL,
+		PrometheusUsername:        req.PrometheusUsername,
+		PrometheusPassword:        model.SecretString(req.PrometheusPassword),
 		InCluster:                 req.InCluster,
 		ClusterAgent:              req.ClusterAgent,
 		ClusterAgentTokenHash:     clusterAgentTokenHash,
@@ -221,16 +233,18 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 	}
 
 	var req struct {
-		Name                      string `json:"name"`
-		Description               string `json:"description"`
-		Config                    string `json:"config"`
-		PrometheusURL             string `json:"prometheusURL"`
-		InCluster                 *bool  `json:"inCluster"`
-		Impersonate               *bool  `json:"impersonate"`
-		ImpersonateUsernamePrefix string `json:"impersonateUsernamePrefix"`
-		ImpersonateGroupsPrefix   string `json:"impersonateGroupsPrefix"`
-		IsDefault                 *bool  `json:"isDefault"`
-		Enabled                   *bool  `json:"enabled"`
+		Name                      string  `json:"name"`
+		Description               string  `json:"description"`
+		Config                    string  `json:"config"`
+		PrometheusURL             string  `json:"prometheusURL"`
+		PrometheusUsername        *string `json:"prometheusUsername"`
+		PrometheusPassword        *string `json:"prometheusPassword"`
+		InCluster                 *bool   `json:"inCluster"`
+		Impersonate               *bool   `json:"impersonate"`
+		ImpersonateUsernamePrefix string  `json:"impersonateUsernamePrefix"`
+		ImpersonateGroupsPrefix   string  `json:"impersonateGroupsPrefix"`
+		IsDefault                 *bool   `json:"isDefault"`
+		Enabled                   *bool   `json:"enabled"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -254,12 +268,6 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		return
 	}
 
-	if req.IsDefault != nil && *req.IsDefault && !cluster.IsDefault {
-		if err := model.ClearDefaultCluster(); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-	}
 	if cluster.ClusterAgent {
 		inCluster := false
 		req.InCluster = &inCluster
@@ -271,6 +279,15 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		"prometheus_url":              req.PrometheusURL,
 		"impersonate_username_prefix": req.ImpersonateUsernamePrefix,
 		"impersonate_groups_prefix":   req.ImpersonateGroupsPrefix,
+	}
+
+	credentialUpdates, passwordOnly, err := prometheusCredentialUpdates(req.PrometheusUsername, req.PrometheusPassword, cluster)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	for key, value := range credentialUpdates {
+		updates[key] = value
 	}
 
 	if req.InCluster != nil {
@@ -294,7 +311,30 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		updates["config"] = model.SecretString(req.Config)
 	}
 
-	if err := model.UpdateCluster(cluster, updates); err != nil {
+	errMissingPrometheusUsername := errors.New("prometheus username is required when password is set")
+	clearDefault := req.IsDefault != nil && *req.IsDefault && !cluster.IsDefault
+	err = model.DB.Transaction(func(tx *gorm.DB) error {
+		if clearDefault {
+			if err := tx.Model(&model.Cluster{}).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
+				return err
+			}
+		}
+		if passwordOnly {
+			var current model.Cluster
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "prometheus_username").First(&current, cluster.ID).Error; err != nil {
+				return err
+			}
+			if current.PrometheusUsername == "" {
+				return errMissingPrometheusUsername
+			}
+		}
+		return tx.Model(cluster).Updates(updates).Error
+	})
+	if err != nil {
+		if errors.Is(err, errMissingPrometheusUsername) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -302,6 +342,34 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 	cm.Sync()
 
 	c.JSON(http.StatusOK, gin.H{"message": "cluster updated successfully"})
+}
+
+func prometheusCredentialUpdates(username, password *string, cluster *model.Cluster) (map[string]interface{}, bool, error) {
+	updates := make(map[string]interface{})
+	if username != nil {
+		prometheusUsername := strings.TrimSpace(*username)
+		updates["prometheus_username"] = prometheusUsername
+		switch {
+		case prometheusUsername == "":
+			if password != nil && *password != "" {
+				return nil, false, errors.New("prometheus username is required when password is set")
+			}
+			updates["prometheus_password"] = model.SecretString("")
+		case password != nil && *password != "":
+			updates["prometheus_password"] = model.SecretString(*password)
+		case cluster.PrometheusPassword == "":
+			return nil, false, errors.New("prometheus password is required when username is set")
+		}
+		return updates, false, nil
+	}
+	if password != nil && *password != "" {
+		if cluster.PrometheusUsername == "" {
+			return nil, false, errors.New("prometheus username is required when password is set")
+		}
+		updates["prometheus_password"] = model.SecretString(*password)
+		return updates, true, nil
+	}
+	return updates, false, nil
 }
 
 func (cm *ClusterManager) DeleteCluster(c *gin.Context) {

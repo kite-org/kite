@@ -332,6 +332,39 @@ func TestLoadConfigFromFile_EnvExpansion(t *testing.T) {
 	}
 }
 
+func TestApplyClustersPrometheusCredentials(t *testing.T) {
+	setupTestDB(t)
+	existing := &model.Cluster{Name: "keep", Enable: true}
+	if err := model.AddCluster(existing); err != nil {
+		t.Fatalf("AddCluster: %v", err)
+	}
+
+	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusUsername: "user"}}); err == nil {
+		t.Fatal("applyClusters accepted a username without a password")
+	}
+	if _, err := model.GetClusterByName("keep"); err != nil {
+		t.Fatalf("failed config load did not roll back: %v", err)
+	}
+	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusPassword: "secret"}}); err == nil {
+		t.Fatal("applyClusters accepted a password without a username")
+	}
+
+	if err := applyClusters([]ClusterConfig{{
+		Name:               "configured",
+		PrometheusUsername: " user ",
+		PrometheusPassword: "secret",
+	}}); err != nil {
+		t.Fatalf("applyClusters: %v", err)
+	}
+	configured, err := model.GetClusterByName("configured")
+	if err != nil {
+		t.Fatalf("GetClusterByName: %v", err)
+	}
+	if configured.PrometheusUsername != "user" || string(configured.PrometheusPassword) != "secret" {
+		t.Fatalf("stored credentials = %q / %q", configured.PrometheusUsername, configured.PrometheusPassword)
+	}
+}
+
 // TestLoadConfigFromFile_PartialConfig tests that only configured sections become managed.
 func TestLoadConfigFromFile_PartialConfig(t *testing.T) {
 	setupTestDB(t)

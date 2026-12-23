@@ -44,6 +44,7 @@ type ClientSet struct {
 
 	DiscoveredPrometheusURL string
 	prometheusURL           string
+	prometheusAuth          PrometheusAuth
 	impersonatedClients     *expirable.LRU[string, impersonatedClientEntry]
 }
 
@@ -70,32 +71,33 @@ func getServerVersionWithTimeout(ctx context.Context, clientSet kubernetes.Inter
 	return discoveryClient.ServerVersion()
 }
 
-func createClientSetInCluster(ctx context.Context, name, prometheusURL string) (*ClientSet, error) {
+func createClientSetInCluster(ctx context.Context, name, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
 	config, err := rest.InClusterConfig()
 	if err != nil {
 		return nil, err
 	}
 
-	return newClientSet(ctx, name, config, prometheusURL)
+	return newClientSet(ctx, name, config, prometheusURL, auth)
 }
 
-func createClientSetFromConfig(ctx context.Context, name, content, prometheusURL string) (*ClientSet, error) {
+func createClientSetFromConfig(ctx context.Context, name, content, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
 	restConfig, err := clientcmd.RESTConfigFromKubeConfig([]byte(content))
 	if err != nil {
 		klog.Warningf("Failed to create REST config for cluster %s: %v", name, err)
 		return nil, err
 	}
-	return newClientSet(ctx, name, restConfig, prometheusURL)
+	return newClientSet(ctx, name, restConfig, prometheusURL, auth)
 }
 
-func newClientSet(ctx context.Context, name string, k8sConfig *rest.Config, prometheusURL string) (*ClientSet, error) {
-	return newClientSetWithOptions(ctx, name, k8sConfig, prometheusURL, kube.ClientOptions{})
+func newClientSet(ctx context.Context, name string, k8sConfig *rest.Config, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
+	return newClientSetWithOptions(ctx, name, k8sConfig, prometheusURL, auth, kube.ClientOptions{})
 }
 
-func newClientSetWithOptions(ctx context.Context, name string, k8sConfig *rest.Config, prometheusURL string, opts kube.ClientOptions) (*ClientSet, error) {
+func newClientSetWithOptions(ctx context.Context, name string, k8sConfig *rest.Config, prometheusURL string, auth PrometheusAuth, opts kube.ClientOptions) (*ClientSet, error) {
 	cs := &ClientSet{
-		Name:          name,
-		prometheusURL: prometheusURL,
+		Name:           name,
+		prometheusURL:  prometheusURL,
+		prometheusAuth: auth,
 	}
 	var err error
 	cs.K8sClient, err = kube.NewClientWithContext(ctx, k8sConfig, opts)
@@ -111,9 +113,19 @@ func newClientSetWithOptions(ctx context.Context, name string, k8sConfig *rest.C
 		}
 	}
 	if prometheusURL != "" {
-		var rt = http.DefaultTransport
+		var rt http.RoundTripper
+		rt = http.DefaultTransport
 		var err error
-		if isClusterLocalURL(prometheusURL) {
+		directForBasicAuth := auth.Username != "" && isClusterLocalURL(prometheusURL)
+		if k8sConfig.Dial != nil || directForBasicAuth {
+			transport := http.DefaultTransport.(*http.Transport).Clone()
+			transport.Proxy = nil
+			if k8sConfig.Dial != nil {
+				transport.DialContext = k8sConfig.Dial
+			}
+			rt = transport
+			klog.Infof("Using direct Prometheus connection for cluster %s", name)
+		} else if isClusterLocalURL(prometheusURL) {
 			proxyTransport, err := createK8sProxyTransport(k8sConfig, prometheusURL)
 			if err != nil {
 				klog.Warningf("Failed to create k8s proxy transport for cluster %s: %v, using direct connection", name, err)
@@ -121,14 +133,8 @@ func newClientSetWithOptions(ctx context.Context, name string, k8sConfig *rest.C
 				rt = proxyTransport
 				klog.Infof("Using k8s API proxy for Prometheus in cluster %s", name)
 			}
-		} else if k8sConfig.Dial != nil {
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.Proxy = nil
-			transport.DialContext = k8sConfig.Dial
-			rt = transport
-			klog.Infof("Using cluster agent TCP proxy for Prometheus in cluster %s", name)
 		}
-		cs.PromClient, err = prometheus.NewClientWithRoundTripper(prometheusURL, rt)
+		cs.PromClient, err = prometheus.NewClientWithRoundTripper(prometheusURL, withPrometheusAuth(rt, auth, prometheusURL))
 		if err != nil {
 			klog.Warningf("Failed to create Prometheus client for cluster %s, some features may not work as expected, err: %v", name, err)
 		}
@@ -297,7 +303,8 @@ func (cs *ClientSet) ForUser(user model.User) (*ClientSet, error) {
 		if promURL == "" {
 			promURL = cs.DiscoveredPrometheusURL
 		}
-		if promURL != "" && isClusterLocalURL(promURL) {
+		// Basic auth cannot share the Kubernetes proxy request's Authorization header.
+		if promURL != "" && isClusterLocalURL(promURL) && cs.prometheusAuth.Username == "" {
 			proxyTransport, err := createK8sProxyTransportWithRoundTripper(k8sClient.Configuration.Host, promURL, k8sClient.HTTPTransport())
 			if err != nil {
 				return nil, err
@@ -323,13 +330,14 @@ func (cs *ClientSet) ForUser(user model.User) (*ClientSet, error) {
 }
 
 func buildClientSet(ctx context.Context, cluster *model.Cluster) (*ClientSet, error) {
+	auth := prometheusAuthFromCluster(cluster)
 	if !cluster.Impersonate {
 		var cs *ClientSet
 		var err error
 		if cluster.InCluster {
-			cs, err = createClientSetInCluster(ctx, cluster.Name, cluster.PrometheusURL)
+			cs, err = createClientSetInCluster(ctx, cluster.Name, cluster.PrometheusURL, auth)
 		} else {
-			cs, err = createClientSetFromConfig(ctx, cluster.Name, string(cluster.Config), cluster.PrometheusURL)
+			cs, err = createClientSetFromConfig(ctx, cluster.Name, string(cluster.Config), cluster.PrometheusURL, auth)
 		}
 		if err != nil {
 			return nil, err
@@ -351,7 +359,7 @@ func buildClientSet(ctx context.Context, cluster *model.Cluster) (*ClientSet, er
 	if err != nil {
 		return nil, err
 	}
-	cs, err := newClientSetWithOptions(ctx, cluster.Name, restConfig, cluster.PrometheusURL, kube.ClientOptions{DisableCache: true})
+	cs, err := newClientSetWithOptions(ctx, cluster.Name, restConfig, cluster.PrometheusURL, auth, kube.ClientOptions{DisableCache: true})
 	if err != nil {
 		return nil, err
 	}
@@ -367,7 +375,7 @@ func (cm *ClusterManager) buildClientSet(ctx context.Context, cluster *model.Clu
 	if err != nil {
 		return nil, err
 	}
-	clientSet, err := newClientSetWithOptions(ctx, cluster.Name, config, cluster.PrometheusURL, kube.ClientOptions{DisableCache: cluster.Impersonate})
+	clientSet, err := newClientSetWithOptions(ctx, cluster.Name, config, cluster.PrometheusURL, prometheusAuthFromCluster(cluster), kube.ClientOptions{DisableCache: cluster.Impersonate})
 	if err != nil {
 		return nil, err
 	}
