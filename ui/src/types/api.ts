@@ -661,6 +661,7 @@ export interface Cluster {
   createdAt: string
   updatedAt: string
   prometheusURL?: string
+  prometheusUsername?: string
   error?: string
 }
 
