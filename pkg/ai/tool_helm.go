@@ -170,8 +170,9 @@ func redactHelmValues(v interface{}, sensitive bool) interface{} {
 		}
 		// A connection URL carries its password whatever the key is named.
 		u, err := url.Parse(t)
-		if err != nil {
-			// Malformed, or embedded in longer text such as a flag or a config file.
+		if err != nil || u.Opaque != "" {
+			// Malformed, embedded in longer text such as a flag or a config file, or
+			// nested behind another scheme as in jdbc:mysql://.
 			return unparsedURLPassword.ReplaceAllString(t, "${1}"+redactedHelmValue+"@")
 		}
 		if u.User != nil {

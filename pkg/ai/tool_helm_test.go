@@ -82,6 +82,9 @@ func TestRedactHelmValuesMasksUnparsableURLs(t *testing.T) {
 		{name: "non-numeric port", value: "postgres://app:hunter2@db:port/app", want: "postgres://app:KITE_REDACTED@db:port/app"},
 		{name: "embedded in a flag", value: "--database-url=postgres://app:hunter2@db/app", want: "--database-url=postgres://app:KITE_REDACTED@db/app"},
 		{name: "embedded in a config file", value: "a: x@y\nurl: redis://u:p1@c1\nalt: redis://u:p2@c2\n", want: "a: x@y\nurl: redis://u:KITE_REDACTED@c1\nalt: redis://u:KITE_REDACTED@c2\n"},
+		{name: "jdbc", value: "jdbc:mysql://app:hunter2@db:3306/app", want: "jdbc:mysql://app:KITE_REDACTED@db:3306/app"},
+		{name: "jdbc without credentials", value: "jdbc:postgresql://db:5432/app", want: "jdbc:postgresql://db:5432/app"},
+		{name: "image reference", value: "registry:5000/app@sha256:abc", want: "registry:5000/app@sha256:abc"},
 		{name: "no password", value: "postgres://app@db:port/app", want: "postgres://app@db:port/app"},
 		{name: "not a URL", value: "50% of admin@example.com", want: "50% of admin@example.com"},
 	}
