@@ -67,6 +67,33 @@ func TestRedactHelmValues(t *testing.T) {
 	}
 }
 
+func TestRedactHelmValuesMasksUnparsableURLs(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{name: "percent in password", value: "postgres://app:hun%ter2@db:5432/app", want: "postgres://app:KITE_REDACTED@db:5432/app"},
+		{name: "space in password", value: "postgres://app:hunter 2@db:5432/app", want: "postgres://app:KITE_REDACTED@db:5432/app"},
+		{name: "slash in password", value: "postgres://app:hun/ter2@db:5432/app", want: "postgres://app:KITE_REDACTED@db:5432/app"},
+		{name: "at sign in password", value: "postgres://app:h@un%ter2@db:5432/app", want: "postgres://app:KITE_REDACTED@db:5432/app"},
+		{name: "space in username", value: "postgres://my app:hunter2@db:5432/app", want: "postgres://my app:KITE_REDACTED@db:5432/app"},
+		{name: "empty username", value: "redis://:hun%ter2@cache:6379/0", want: "redis://:KITE_REDACTED@cache:6379/0"},
+		{name: "non-numeric port", value: "postgres://app:hunter2@db:port/app", want: "postgres://app:KITE_REDACTED@db:port/app"},
+		{name: "embedded in a flag", value: "--database-url=postgres://app:hunter2@db/app", want: "--database-url=postgres://app:KITE_REDACTED@db/app"},
+		{name: "embedded in a config file", value: "a: x@y\nurl: redis://u:p1@c1\nalt: redis://u:p2@c2\n", want: "a: x@y\nurl: redis://u:KITE_REDACTED@c1\nalt: redis://u:KITE_REDACTED@c2\n"},
+		{name: "no password", value: "postgres://app@db:port/app", want: "postgres://app@db:port/app"},
+		{name: "not a URL", value: "50% of admin@example.com", want: "50% of admin@example.com"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := redactHelmValues(tc.value, false); got != tc.want {
+				t.Fatalf("redactHelmValues(%q) = %q, want %q", tc.value, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestContainsRedactedHelmValue(t *testing.T) {
 	if !containsRedactedHelmValue(map[string]interface{}{"auth": map[string]interface{}{"password": redactedHelmValue}}) {
 		t.Fatalf("expected nested placeholder to be detected")

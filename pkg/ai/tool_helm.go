@@ -140,7 +140,10 @@ const redactedHelmValue = "KITE_REDACTED"
 var (
 	sensitiveHelmValueKey = regexp.MustCompile(`(?i)(password|passwd|pwd|secret|token|api[-_.]?key|access[-_.]?key|credential|private[-_.]?key|basic[-_.]?auth|dsn|connection[-_.]?string|^pass$|[-_.]pass$)`)
 	helmSecretRefKey      = regexp.MustCompile(`(?i)(^existing|name$|ref$)`)
-	errRedactedHelmValue  = fmt.Errorf("values contain the redacted placeholder %q; omit those keys so existing values are kept, or ask the user for the real value", redactedHelmValue)
+	// Greedy up to the last @ on the line: an unescaped character in the password
+	// must not leave part of it visible, even if that masks some text around it.
+	unparsedURLPassword  = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\n:/?#]*:).+@`)
+	errRedactedHelmValue = fmt.Errorf("values contain the redacted placeholder %q; omit those keys so existing values are kept, or ask the user for the real value", redactedHelmValue)
 )
 
 // redactHelmValues returns a copy of values with scalar leaves under sensitive
@@ -166,7 +169,12 @@ func redactHelmValues(v interface{}, sensitive bool) interface{} {
 			return redactedHelmValue
 		}
 		// A connection URL carries its password whatever the key is named.
-		if u, err := url.Parse(t); err == nil && u.User != nil {
+		u, err := url.Parse(t)
+		if err != nil {
+			// Malformed, or embedded in longer text such as a flag or a config file.
+			return unparsedURLPassword.ReplaceAllString(t, "${1}"+redactedHelmValue+"@")
+		}
+		if u.User != nil {
 			if _, ok := u.User.Password(); ok {
 				u.User = url.UserPassword(u.User.Username(), redactedHelmValue)
 				return u.String()
@@ -1018,7 +1026,7 @@ func runHelmUpgrade(ctx context.Context, cs *cluster.ClientSet, params helmUpgra
 		// rendered output reveals subcharts vendored without a declaration.
 		meta, lock := current.Chart.Metadata, current.Chart.Lock
 		if (meta != nil && len(meta.Dependencies) > 0) || (lock != nil && len(lock.Dependencies) > 0) || releaseMayRenderSubcharts(current) {
-			return current, nil, fmt.Errorf("cannot upgrade without chart_url: the chart has subcharts, or its manifest cannot rule them out, and the stored release chart does not include them, so re-rendering would leave their resources out and delete any already deployed; provide chart_url (e.g. from search_helm_charts) to upgrade with a full chart package")
+			return current, nil, fmt.Errorf("cannot upgrade without chart_url: the chart has subcharts, or its manifest cannot rule them out, and the stored release chart does not include them, so re-rendering would leave their resources out and delete any already deployed; provide chart_url to upgrade with a full chart package; to keep the installed chart version, use the URL get_helm_chart_values returns for that version, or ask the user for it")
 		}
 		chartToUpgrade = current.Chart
 	}

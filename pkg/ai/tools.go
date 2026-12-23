@@ -445,7 +445,7 @@ func toolDefinitions(cs *cluster.ClientSet, mode ...string) []agentToolDefinitio
 				},
 				"chart_url": map[string]any{
 					"type":        "string",
-					"description": "Optional chart archive URL or OCI reference. Omit only to reuse a standalone current release chart without subcharts; required for charts with subcharts/dependencies (find via search_helm_charts).",
+					"description": "Optional chart archive URL or OCI reference. Omit only to reuse a standalone current release chart without subcharts; required for charts with subcharts/dependencies. search_helm_charts returns only the latest version, so for a values-only change use the URL get_helm_chart_values returns for the installed chart version; if it is unavailable, ask the user for it instead of changing the chart version.",
 				},
 				"repository_name": map[string]any{
 					"type":        "string",
