@@ -477,6 +477,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
               pods={pods}
               containers={containers}
               initContainers={initContainers}
+              defaultQueryName={`${name}-`}
               labelSelector={labelSelector}
             />
           ),

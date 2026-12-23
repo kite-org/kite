@@ -8,6 +8,7 @@ import (
 	goruntime "runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-logr/logr"
@@ -27,7 +28,8 @@ import (
 	"k8s.io/klog/v2"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 
-	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
+	metricsv1 "k8s.io/metrics/pkg/apis/metrics/v1"
+	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	metricsclient "k8s.io/metrics/pkg/client/clientset/versioned"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
@@ -38,10 +40,11 @@ import (
 var runtimeScheme = runtime.NewScheme()
 
 const (
-	defaultCacheSyncTimeout = 60 * time.Second
-	defaultKubeAPIQPS       = 50
-	defaultKubeAPIBurst     = 100
-	kubectlLastAppliedAnno  = "kubectl.kubernetes.io/last-applied-configuration"
+	defaultCacheSyncTimeout   = 60 * time.Second
+	defaultKubeAPIQPS         = 50
+	defaultKubeAPIBurst       = 100
+	kubectlLastAppliedAnno    = "kubectl.kubernetes.io/last-applied-configuration"
+	metricsV1FallbackCacheTTL = 5 * time.Minute
 )
 
 // cacheSyncTimeout returns the configured cache sync timeout, overridable via
@@ -86,6 +89,7 @@ func init() {
 	_ = scheme.AddToScheme(runtimeScheme)
 	_ = apiextensionsv1.AddToScheme(runtimeScheme)
 	_ = metricsv1.AddToScheme(runtimeScheme)
+	_ = metricsv1beta1.AddToScheme(runtimeScheme)
 }
 
 func controllerRuntimeLogger(logger logr.Logger) logr.Logger {
@@ -149,10 +153,29 @@ type K8sClient struct {
 	MetricsClient *metricsclient.Clientset
 	CacheEnabled  bool // true when using controller-runtime informer cache
 
-	baseTransport http.RoundTripper
-	httpTransport http.RoundTripper
-	done          <-chan struct{}
-	cancel        context.CancelFunc
+	baseTransport             http.RoundTripper
+	httpTransport             http.RoundTripper
+	done                      <-chan struct{}
+	cancel                    context.CancelFunc
+	metricsV1UnavailableUntil atomic.Int64
+}
+
+// MetricsV1Unavailable reports whether metrics.k8s.io/v1 was recently observed
+// as unavailable on this cluster so callers can skip straight to v1beta1.
+func (c *K8sClient) MetricsV1Unavailable() bool {
+	if c == nil {
+		return false
+	}
+	return time.Now().UnixNano() < c.metricsV1UnavailableUntil.Load()
+}
+
+// MarkMetricsV1Unavailable caches metrics.k8s.io/v1 unavailability briefly to
+// avoid repeated failing probes on v1beta1-only clusters.
+func (c *K8sClient) MarkMetricsV1Unavailable() {
+	if c == nil {
+		return
+	}
+	c.metricsV1UnavailableUntil.Store(time.Now().Add(metricsV1FallbackCacheTTL).UnixNano())
 }
 
 // DirectReader returns an uncached reader when available so callers that need
@@ -284,6 +307,8 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 					DisableFor: []client.Object{
 						&metricsv1.PodMetrics{},
 						&metricsv1.NodeMetrics{},
+						&metricsv1beta1.PodMetrics{},
+						&metricsv1beta1.NodeMetrics{},
 						&corev1.Event{},
 					},
 				},
@@ -428,7 +453,7 @@ func (c *K8sClient) ForImpersonation(userName string, groups []string) (*K8sClie
 		return nil, fmt.Errorf("failed to create impersonated client: %w", err)
 	}
 
-	return &K8sClient{
+	derived := &K8sClient{
 		Client:        runtimeClient,
 		APIReader:     runtimeClient,
 		ClientSet:     clientset,
@@ -437,7 +462,9 @@ func (c *K8sClient) ForImpersonation(userName string, groups []string) (*K8sClie
 		CacheEnabled:  false,
 		httpTransport: rt,
 		cancel:        func() {},
-	}, nil
+	}
+	derived.metricsV1UnavailableUntil.Store(c.metricsV1UnavailableUntil.Load())
+	return derived, nil
 }
 
 func (c *K8sClient) Done() <-chan struct{} {

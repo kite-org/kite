@@ -20,6 +20,7 @@ export const SERIES_COLORS = [
 ]
 
 export function formatBytes(bytes: number) {
+  if (!Number.isFinite(bytes)) return '0 B/s'
   const abs = Math.abs(bytes)
   if (abs === 0) return '0 B/s'
   const k = 1024
@@ -33,6 +34,7 @@ export function formatBytes(bytes: number) {
 }
 
 export function formatStorageBytes(bytes: number) {
+  if (!Number.isFinite(bytes)) return '0 B'
   const abs = Math.abs(bytes)
   if (abs === 0) return '0 B'
   const k = 1024

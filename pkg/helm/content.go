@@ -11,10 +11,8 @@ import (
 	"github.com/zxh326/kite/pkg/helmutil"
 	"github.com/zxh326/kite/pkg/model"
 	"helm.sh/helm/v4/pkg/chart/common"
-	chart "helm.sh/helm/v4/pkg/chart/v2"
 	"helm.sh/helm/v4/pkg/registry"
 	repo "helm.sh/helm/v4/pkg/repo/v1"
-	"sigs.k8s.io/yaml"
 )
 
 func (h *HelmChartHandler) ListCharts(c *gin.Context) {
@@ -274,26 +272,6 @@ func findReadme(files []*common.File) string {
 		}
 	}
 	return ""
-}
-
-func chartValues(loadedChart *chart.Chart) (string, error) {
-	for _, file := range loadedChart.Raw {
-		if file == nil {
-			continue
-		}
-		name := strings.ToLower(file.Name)
-		if name == "values.yaml" || name == "values.yml" {
-			return string(file.Data), nil
-		}
-	}
-	if len(loadedChart.Values) == 0 {
-		return "", nil
-	}
-	values, err := yaml.Marshal(loadedChart.Values)
-	if err != nil {
-		return "", err
-	}
-	return string(values), nil
 }
 
 func chartTemplates(files []*common.File) []chartTemplate {

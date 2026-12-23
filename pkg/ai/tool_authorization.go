@@ -162,11 +162,8 @@ func requiredToolPermissions(ctx context.Context, cs *cluster.ClientSet, toolNam
 			Namespace: permissionNamespace(resource, namespace),
 		}}, nil
 	case "query_prometheus":
-		// Prometheus queries can access metrics from any namespace
-		// Require at least read permission on pods in all namespaces
-		// This ensures users can only query metrics if they have cluster-wide read access
 		return []toolPermission{{
-			Resource:  string(common.Pods),
+			Resource:  "prometheus",
 			Verb:      string(common.VerbGet),
 			Namespace: common.AllNamespaces,
 		}}, nil
@@ -274,6 +271,8 @@ func executeAuthorizedTool(ctx context.Context, user pkgmodel.User, cs *cluster.
 		return executeListHelmRepositories(ctx)
 	case "search_helm_charts":
 		return executeSearchHelmCharts(ctx, args)
+	case "get_helm_chart_values":
+		return executeGetHelmChartValues(ctx, args)
 	case "install_helm_release":
 		return executeInstallHelmRelease(ctx, cs, user, args)
 	case "upgrade_helm_release":

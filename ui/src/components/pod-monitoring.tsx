@@ -86,9 +86,7 @@ export function PodMonitoring({
   const containers = useMemo(() => {
     return toSimpleContainer(initContainers, _containers)
   }, [_containers, initContainers])
-  const [selectedPod, setSelectedPod] = useState<string | undefined>(
-    podName || undefined
-  )
+  const [selectedPod, setSelectedPod] = useState<string | undefined>(undefined)
   const [timeRange, setTimeRange] = useState('30m')
   const [customRange, setCustomRange] = useState<CustomTimeRange | undefined>(
     undefined
@@ -100,12 +98,19 @@ export function PodMonitoring({
   const [perPodMode, setPerPodMode] = useState(false)
 
   const effectiveSelectedPod = useMemo(() => {
-    if (!selectedPod) return undefined
-    if (podName || !pods) return selectedPod
+    if (podName) return podName
+    if (!selectedPod || !pods) return undefined
     return pods.some((p) => p.metadata?.name === selectedPod)
       ? selectedPod
       : undefined
   }, [selectedPod, podName, pods])
+
+  const effectiveSelectedContainer = useMemo(() => {
+    if (!selectedContainer) return undefined
+    return containers.some((c) => c.name === selectedContainer)
+      ? selectedContainer
+      : undefined
+  }, [selectedContainer, containers])
 
   const canComparePods = Boolean(
     pods && pods.length > 1 && !effectiveSelectedPod && !podName
@@ -113,13 +118,13 @@ export function PodMonitoring({
   const effectivePerPod = canComparePods && perPodMode
 
   const queryPodName = useMemo(() => {
-    return (
-      effectiveSelectedPod ||
-      podName ||
-      defaultQueryName ||
-      pods?.[0]?.metadata?.generateName?.split('-').slice(0, -2).join('-') ||
-      ''
-    )
+    if (effectiveSelectedPod) return effectiveSelectedPod
+    if (podName) return podName
+    if (defaultQueryName) return defaultQueryName
+    const gen = pods?.[0]?.metadata?.generateName
+    if (!gen) return ''
+    const parts = gen.replace(/-$/, '').split('-')
+    return parts.length > 1 ? `${parts.slice(0, -1).join('-')}-` : gen
   }, [effectiveSelectedPod, podName, defaultQueryName, pods])
 
   const { data, isLoading, error, refetch, isFetching } = usePodMetrics(
@@ -127,7 +132,7 @@ export function PodMonitoring({
     queryPodName,
     timeRange,
     {
-      container: selectedContainer,
+      container: effectiveSelectedContainer,
       refreshInterval: refreshInterval,
       labelSelector:
         effectiveSelectedPod || podName ? undefined : labelSelector,
@@ -142,9 +147,9 @@ export function PodMonitoring({
       regular: Container[],
       inits: Container[]
     ): Container[] => {
-      if (selectedContainer) {
+      if (effectiveSelectedContainer) {
         return [...regular, ...inits].filter(
-          (c) => c.name === selectedContainer
+          (c) => c.name === effectiveSelectedContainer
         )
       }
       return regular
@@ -188,7 +193,7 @@ export function PodMonitoring({
   }, [
     _containers,
     initContainers,
-    selectedContainer,
+    effectiveSelectedContainer,
     effectiveSelectedPod,
     pods,
   ])
@@ -219,7 +224,7 @@ export function PodMonitoring({
 
         <ContainerSelector
           containers={containers}
-          selectedContainer={selectedContainer}
+          selectedContainer={effectiveSelectedContainer}
           onContainerChange={setSelectedContainer}
         />
 

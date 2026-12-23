@@ -63,7 +63,7 @@ claude mcp add --transport http kite http://localhost:8080/mcp \
 | **Kubernetes** | `get_cluster_overview`、`list_resources`、`get_resource`、`describe_resource`、`get_pod_logs` | `apply_resource`、`patch_resource`、`delete_resource`、`exec_in_pod` |
 | **监控** | `query_prometheus` | — |
 | **Helm（集群内）** | `list_helm_releases`、`get_helm_release`、`get_helm_release_history` | `install_helm_release`、`upgrade_helm_release`、`rollback_helm_release`、`uninstall_helm_release` |
-| **Helm（仓库）** | `list_helm_repositories`、`search_helm_charts` | — |
+| **Helm（仓库）** | `list_helm_repositories`、`search_helm_charts`、`get_helm_chart_values` | — |
 
 ## 权限与安全
 

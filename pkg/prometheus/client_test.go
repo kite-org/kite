@@ -108,8 +108,8 @@ func TestGetResourceUsageHistory(t *testing.T) {
 	api := &fakePromAPI{queryRangeResponses: map[string]model.Value{}}
 	client := &Client{client: api}
 
-	cpuQuery := `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[2m])) / sum(kube_node_status_allocatable{resource="cpu",node="node-a"}) * 100`
-	memoryQuery := `sum(container_memory_working_set_bytes{container!="POD",container!="",node="node-a"}) / sum(kube_node_status_allocatable{resource="memory",node="node-a"}) * 100`
+	cpuQuery := `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[2m])) / clamp_min(sum(max by (node) (kube_node_status_allocatable{resource="cpu",node="node-a"})), 1e-9) * 100`
+	memoryQuery := `sum(max by (namespace, pod, container) (container_memory_working_set_bytes{container!="POD",container!="",node="node-a"})) / clamp_min(sum(max by (node) (kube_node_status_allocatable{resource="memory",node="node-a"})), 1) * 100`
 	networkInQuery := `sum(rate(container_network_receive_bytes_total{interface!="lo",node="node-a"}[2m]))`
 	networkOutQuery := `sum(rate(container_network_transmit_bytes_total{interface!="lo",node="node-a"}[2m]))`
 	for _, query := range []string{cpuQuery, memoryQuery, networkInQuery, networkOutQuery} {
@@ -150,12 +150,12 @@ func TestGetPodMetrics(t *testing.T) {
 	client := &Client{client: api}
 
 	queries := []string{
-		`sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",pod=~"web.*",container="api",namespace="default"}[1m]))`,
-		`sum(container_memory_working_set_bytes{container!="POD",container!="",pod=~"web.*",container="api",namespace="default"}) / 1024 / 1024`,
-		`sum(rate(container_network_receive_bytes_total{pod=~"web.*",container="api",namespace="default"}[1m]))`,
-		`sum(rate(container_network_transmit_bytes_total{pod=~"web.*",container="api",namespace="default"}[1m]))`,
-		`sum(rate(container_fs_reads_bytes_total{container!="POD",container!="",pod=~"web.*",container="api",namespace="default"}[1m]))`,
-		`sum(rate(container_fs_writes_bytes_total{container!="POD",container!="",pod=~"web.*",container="api",namespace="default"}[1m]))`,
+		`sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m]))`,
+		`sum(max by (namespace, pod, container) (container_memory_working_set_bytes{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"})) / 1024 / 1024`,
+		`sum(rate(container_network_receive_bytes_total{interface!="lo",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",namespace="default"}[2m]))`,
+		`sum(rate(container_network_transmit_bytes_total{interface!="lo",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",namespace="default"}[2m]))`,
+		`sum(rate(container_fs_reads_bytes_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m]))`,
+		`sum(rate(container_fs_writes_bytes_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m]))`,
 	}
 	for _, query := range queries {
 		api.queryRangeResponses[query] = matrixValue(sampleTime, 2)
@@ -203,7 +203,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetCPUUsage",
 			excludePodContainers: true,
-			queryFormat:          `sum(rate(container_cpu_usage_seconds_total{%s}[1m]))`,
+			queryFormat:          `sum(rate(container_cpu_usage_seconds_total{%s}[2m]))`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetCPUUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
@@ -211,7 +211,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetMemoryUsage",
 			excludePodContainers: true,
-			queryFormat:          `sum(container_memory_working_set_bytes{%s}) / 1024 / 1024`,
+			queryFormat:          `sum(max by (namespace, pod, container) (container_memory_working_set_bytes{%s})) / 1024 / 1024`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetMemoryUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
@@ -219,7 +219,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetNetworkInUsage",
 			excludePodContainers: false,
-			queryFormat:          `sum(rate(container_network_receive_bytes_total{%s}[1m]))`,
+			queryFormat:          `sum(rate(container_network_receive_bytes_total{%s}[2m]))`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetNetworkInUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
@@ -227,7 +227,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetNetworkOutUsage",
 			excludePodContainers: false,
-			queryFormat:          `sum(rate(container_network_transmit_bytes_total{%s}[1m]))`,
+			queryFormat:          `sum(rate(container_network_transmit_bytes_total{%s}[2m]))`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetNetworkOutUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
@@ -235,7 +235,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetDiskReadUsage",
 			excludePodContainers: true,
-			queryFormat:          `sum(rate(container_fs_reads_bytes_total{%s}[1m]))`,
+			queryFormat:          `sum(rate(container_fs_reads_bytes_total{%s}[2m]))`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetDiskReadUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
@@ -243,7 +243,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetDiskWriteUsage",
 			excludePodContainers: true,
-			queryFormat:          `sum(rate(container_fs_writes_bytes_total{%s}[1m]))`,
+			queryFormat:          `sum(rate(container_fs_writes_bytes_total{%s}[2m]))`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetDiskWriteUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
@@ -261,54 +261,54 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:              "all empty",
 			wantContainerCond: `container!="POD",container!=""`,
-			wantNetworkCond:   ``,
+			wantNetworkCond:   `interface!="lo"`,
 		},
 		{
 			name:              "namespace only",
 			namespace:         "default",
 			wantContainerCond: `container!="POD",container!="",namespace="default"`,
-			wantNetworkCond:   `namespace="default"`,
+			wantNetworkCond:   `interface!="lo",namespace="default"`,
 		},
 		{
 			name:              "pod prefix only",
 			podNamePrefix:     "web",
-			wantContainerCond: `container!="POD",container!="",pod=~"web.*"`,
-			wantNetworkCond:   `pod=~"web.*"`,
+			wantContainerCond: `container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$"`,
+			wantNetworkCond:   `interface!="lo",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$"`,
 		},
 		{
 			name:              "container only",
 			container:         "api",
 			wantContainerCond: `container!="POD",container!="",container="api"`,
-			wantNetworkCond:   `container="api"`,
+			wantNetworkCond:   `interface!="lo"`,
 		},
 		{
 			name:              "namespace and pod prefix",
 			namespace:         "prod",
 			podNamePrefix:     "worker",
-			wantContainerCond: `container!="POD",container!="",pod=~"worker.*",namespace="prod"`,
-			wantNetworkCond:   `pod=~"worker.*",namespace="prod"`,
+			wantContainerCond: `container!="POD",container!="",pod=~"^worker-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",namespace="prod"`,
+			wantNetworkCond:   `interface!="lo",pod=~"^worker-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",namespace="prod"`,
 		},
 		{
 			name:              "pod prefix and container",
 			podNamePrefix:     "worker",
 			container:         "sidecar",
-			wantContainerCond: `container!="POD",container!="",pod=~"worker.*",container="sidecar"`,
-			wantNetworkCond:   `pod=~"worker.*",container="sidecar"`,
+			wantContainerCond: `container!="POD",container!="",pod=~"^worker-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="sidecar"`,
+			wantNetworkCond:   `interface!="lo",pod=~"^worker-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$"`,
 		},
 		{
 			name:              "namespace and container",
 			namespace:         "prod",
 			container:         "sidecar",
 			wantContainerCond: `container!="POD",container!="",container="sidecar",namespace="prod"`,
-			wantNetworkCond:   `container="sidecar",namespace="prod"`,
+			wantNetworkCond:   `interface!="lo",namespace="prod"`,
 		},
 		{
 			name:              "special characters quoted",
 			namespace:         `ns"1`,
 			podNamePrefix:     `pod\a`,
 			container:         `c"2`,
-			wantContainerCond: `container!="POD",container!="",pod=~"pod\\a.*",container="c\"2",namespace="ns\"1"`,
-			wantNetworkCond:   `pod=~"pod\\a.*",container="c\"2",namespace="ns\"1"`,
+			wantContainerCond: `container!="POD",container!="",pod=~"^pod\\\\a-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="c\"2",namespace="ns\"1"`,
+			wantNetworkCond:   `interface!="lo",pod=~"^pod\\\\a-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",namespace="ns\"1"`,
 		},
 	}
 
