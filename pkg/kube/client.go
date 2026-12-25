@@ -17,6 +17,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
@@ -292,6 +293,15 @@ func NewClientWithContext(initCtx context.Context, config *rest.Config, opts Cli
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cacheEnabled := !opts.DisableCache && os.Getenv("DISABLE_CACHE") != "true"
+	if cacheEnabled {
+		checkCtx, checkCancel := context.WithTimeout(ctx, 10*time.Second)
+		_, err := clientset.CoreV1().Pods(metav1.NamespaceAll).List(checkCtx, metav1.ListOptions{Limit: 1})
+		checkCancel()
+		if errors.IsForbidden(err) {
+			klog.Warningf("Cluster-wide pod listing is forbidden; disabling informer cache for this cluster")
+			cacheEnabled = false
+		}
+	}
 
 	var c client.Client
 	var apiReader client.Reader
