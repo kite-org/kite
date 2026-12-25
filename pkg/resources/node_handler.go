@@ -208,10 +208,10 @@ func (h *NodeHandler) TaintNode(c *gin.Context) {
 		Effect: corev1.TaintEffect(taintRequest.Effect),
 	}
 
-	// Check if taint with same key already exists and update it, otherwise add new taint
+	// Check if taint with same key and effect already exists and update it, otherwise add new taint
 	found := false
 	for i, taint := range node.Spec.Taints {
-		if taint.Key == taintRequest.Key {
+		if taint.MatchTaint(&newTaint) {
 			node.Spec.Taints[i] = newTaint
 			found = true
 			break
