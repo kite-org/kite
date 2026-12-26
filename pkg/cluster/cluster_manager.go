@@ -2,234 +2,123 @@ package cluster
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
-	"net/http"
-	"net/url"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/zxh326/kite/pkg/clusteragent"
-	"github.com/zxh326/kite/pkg/kube"
+	"github.com/zxh326/kite/pkg/common"
 	"github.com/zxh326/kite/pkg/model"
-	"github.com/zxh326/kite/pkg/prometheus"
 	"gorm.io/gorm"
-	"k8s.io/apimachinery/pkg/version"
-	"k8s.io/client-go/kubernetes"
-	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 	"k8s.io/klog/v2"
 )
 
-type ClientSet struct {
-	Name       string
-	Version    string // Kubernetes version
-	K8sClient  *kube.K8sClient
-	PromClient *prometheus.Client
-
-	DiscoveredPrometheusURL string
-	config                  string
-	prometheusURL           string
-	clusterAgentGeneration  uint64
-}
-
 type ClusterManager struct {
 	mu                  sync.RWMutex
 	syncMu              sync.Mutex
-	clusters            map[string]*ClientSet
-	errors              map[string]string
+	ctx                 context.Context
+	syncNow             chan struct{}
+	clusters            map[string]*clusterState
 	defaultContext      string
 	clusterAgentManager *clusteragent.Manager
 }
 
-const (
-	clusterStartupSyncTimeout = 10 * time.Second
-	serverVersionTimeout      = 5 * time.Second
-)
-
-func getServerVersionWithTimeout(clientSet kubernetes.Interface, timeout time.Duration) (*version.Info, error) {
-	discoveryClient := clientSet.Discovery()
-	if restClient := discoveryClient.RESTClient(); restClient != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), timeout)
-		defer cancel()
-		body, err := restClient.Get().AbsPath("/version").Timeout(timeout).Do(ctx).Raw()
-		if err != nil {
-			return nil, err
-		}
-		var info version.Info
-		if err := json.Unmarshal(body, &info); err != nil {
-			return nil, fmt.Errorf("unable to parse the server version: %w", err)
-		}
-		return &info, nil
+func NewClusterManager(ctx context.Context) (*ClusterManager, error) {
+	if ctx == nil {
+		ctx = context.Background()
 	}
-	return discoveryClient.ServerVersion()
+	cm := &ClusterManager{ctx: ctx, syncNow: make(chan struct{}, 1)}
+	cm.clusterAgentManager = clusteragent.NewManager(cm.TriggerSync)
+	cm.Sync()
+	go cm.run()
+	return cm, nil
 }
 
-func createClientSetInCluster(name, prometheusURL string) (*ClientSet, error) {
-	config, err := rest.InClusterConfig()
-	if err != nil {
-		return nil, err
-	}
-
-	return newClientSet(name, config, prometheusURL)
-}
-
-func createClientSetFromConfig(name, content, prometheusURL string) (*ClientSet, error) {
-	restConfig, err := clientcmd.RESTConfigFromKubeConfig([]byte(content))
-	if err != nil {
-		klog.Warningf("Failed to create REST config for cluster %s: %v", name, err)
-		return nil, err
-	}
-	cs, err := newClientSet(name, restConfig, prometheusURL)
-	if err != nil {
-		return nil, err
-	}
-	cs.config = content
-
-	return cs, nil
-}
-
-func newClientSet(name string, k8sConfig *rest.Config, prometheusURL string) (*ClientSet, error) {
-	cs := &ClientSet{
-		Name:          name,
-		prometheusURL: prometheusURL,
-	}
-	var err error
-	cs.K8sClient, err = kube.NewClient(k8sConfig)
-	if err != nil {
-		klog.Warningf("Failed to create k8s client for cluster %s: %v", name, err)
-		return nil, err
-	}
-	if prometheusURL == "" {
-		prometheusURL = discoveryPrometheusURL(cs.K8sClient)
-		if prometheusURL != "" {
-			cs.DiscoveredPrometheusURL = prometheusURL
-			klog.Infof("Discovered Prometheus URL for cluster %s: %s", name, cs.DiscoveredPrometheusURL)
-		}
-	}
-	if prometheusURL != "" {
-		var rt = http.DefaultTransport
-		var err error
-		if isClusterLocalURL(prometheusURL) {
-			proxyTransport, err := createK8sProxyTransport(k8sConfig, prometheusURL)
-			if err != nil {
-				klog.Warningf("Failed to create k8s proxy transport for cluster %s: %v, using direct connection", name, err)
-			} else {
-				rt = proxyTransport
-				klog.Infof("Using k8s API proxy for Prometheus in cluster %s", name)
+func (cm *ClusterManager) run() {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-cm.ctx.Done():
+			cm.mu.Lock()
+			clusters := cm.clusters
+			cm.clusters = nil
+			cm.mu.Unlock()
+			for _, state := range clusters {
+				state.stop()
 			}
-		} else if k8sConfig.Dial != nil {
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.Proxy = nil
-			transport.DialContext = k8sConfig.Dial
-			rt = transport
-			klog.Infof("Using cluster agent TCP proxy for Prometheus in cluster %s", name)
+			return
+		case <-ticker.C:
+		case <-cm.syncNow:
 		}
-		cs.PromClient, err = prometheus.NewClientWithRoundTripper(prometheusURL, rt)
-		if err != nil {
-			klog.Warningf("Failed to create Prometheus client for cluster %s, some features may not work as expected, err: %v", name, err)
+		if err := cm.syncFromDB(); err != nil {
+			klog.Warningf("Failed to sync clusters: %v", err)
 		}
 	}
-	v, err := getServerVersionWithTimeout(cs.K8sClient.ClientSet, serverVersionTimeout)
-	if err != nil {
-		klog.Warningf("Failed to get server version for cluster %s: %v", name, err)
-	} else {
-		cs.Version = v.String()
-	}
-	klog.Infof("Loaded K8s client for cluster: %s, version: %s", name, cs.Version)
-	return cs, nil
 }
 
-func isClusterLocalURL(urlStr string) bool {
-	return strings.Contains(urlStr, ".svc.cluster.local") || strings.Contains(urlStr, ".svc:")
+// Sync publishes the latest cluster configuration before returning. Client builds run asynchronously.
+func (cm *ClusterManager) Sync() {
+	if err := cm.syncFromDB(); err != nil {
+		klog.Warningf("Failed to sync clusters, scheduling retry: %v", err)
+		cm.TriggerSync()
+	}
 }
 
-func createK8sProxyTransport(k8sConfig *rest.Config, prometheusURL string) (*k8sProxyTransport, error) {
-	parsedURL, err := url.Parse(prometheusURL)
-	if err != nil {
-		return nil, err
+func (cm *ClusterManager) TriggerSync() {
+	select {
+	case cm.syncNow <- struct{}{}:
+	default:
 	}
-
-	parts := strings.Split(parsedURL.Host, ".")
-	if len(parts) < 2 {
-		return nil, fmt.Errorf("invalid cluster local URL format")
-	}
-	svcName := parts[0]
-	namespace := parts[1]
-
-	transport, err := rest.TransportFor(k8sConfig)
-	if err != nil {
-		return nil, err
-	}
-
-	transportWrapper := &k8sProxyTransport{
-		transport:    transport,
-		apiServerURL: k8sConfig.Host,
-		namespace:    namespace,
-		svcName:      svcName,
-		scheme:       parsedURL.Scheme,
-	}
-	transportWrapper.port = parsedURL.Port()
-	if transportWrapper.port == "" {
-		if parsedURL.Scheme == "https" {
-			transportWrapper.port = "443"
-		} else {
-			transportWrapper.port = "80"
-		}
-	}
-
-	return transportWrapper, nil
-}
-
-type k8sProxyTransport struct {
-	transport    http.RoundTripper
-	apiServerURL string
-	namespace    string
-	svcName      string
-	scheme       string
-	port         string
-}
-
-func (t *k8sProxyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	proxyURL, err := url.Parse(t.apiServerURL)
-	if err != nil {
-		return nil, err
-	}
-	req.URL.Scheme = proxyURL.Scheme
-	req.URL.Host = proxyURL.Host
-
-	servicePath := fmt.Sprintf("/api/v1/namespaces/%s/services/%s:%s:%s/proxy", t.namespace, t.scheme, t.svcName, t.port)
-	req.URL.Path = servicePath + req.URL.Path
-
-	return t.transport.RoundTrip(req)
 }
 
 func (cm *ClusterManager) GetClientSet(clusterName string) (*ClientSet, error) {
 	cm.mu.RLock()
 	defer cm.mu.RUnlock()
 
-	if len(cm.clusters) == 0 {
+	if clusterName == "" {
+		clusterName = cm.defaultContext
+	}
+	if state := cm.clusters[clusterName]; state != nil && state.client != nil {
+		return state.client, nil
+	}
+	var first *ClientSet
+	for name, state := range cm.clusters {
+		if state.client != nil && (first == nil || name < first.Name) {
+			first = state.client
+		}
+	}
+	if first == nil {
 		return nil, fmt.Errorf("no clusters available")
 	}
 	if clusterName == "" {
-		clusterName = cm.defaultContext
-		if clusterName == "" {
-			// If no default context is set, pick the lexicographically smallest cluster name.
-			for name := range cm.clusters {
-				if clusterName == "" || name < clusterName {
-					clusterName = name
-				}
-			}
-		}
-	}
-	if cluster, ok := cm.clusters[clusterName]; ok {
-		return cluster, nil
+		return first, nil
 	}
 	return nil, fmt.Errorf("cluster not found: %s", clusterName)
+}
+
+func (cm *ClusterManager) snapshotState() map[string]common.ClusterInfo {
+	cm.mu.RLock()
+	defer cm.mu.RUnlock()
+
+	result := make(map[string]common.ClusterInfo, len(cm.clusters))
+	for name, state := range cm.clusters {
+		info := common.ClusterInfo{Name: name, IsDefault: name == cm.defaultContext}
+		switch {
+		case state.client != nil:
+			info.Version = state.client.Version
+		case state.err != nil:
+			info.IsDefault = false
+			info.Error = state.err.Error()
+		case state.build != nil:
+			info.Syncing = true
+		}
+		result[name] = info
+	}
+	return result
 }
 
 func ImportClustersFromKubeconfig(kubeconfig *clientcmdapi.Config, setDefault bool) int64 {
@@ -282,265 +171,4 @@ func ImportClustersFromKubeconfig(kubeconfig *clientcmdapi.Config, setDefault bo
 		klog.Infof("Updated cluster config success: %s", contextName)
 	}
 	return int64(importedCount)
-}
-
-var (
-	syncNow = make(chan struct{}, 1)
-)
-
-func TriggerClusterSync() {
-	select {
-	case syncNow <- struct{}{}:
-	default:
-	}
-}
-
-func syncClusters(cm *ClusterManager, readyCh chan<- struct{}) error {
-	if readyCh != nil {
-		defer func() {
-			select {
-			case readyCh <- struct{}{}:
-			default:
-			}
-		}()
-	}
-
-	clusters, err := model.ListClusters()
-	if err != nil {
-		klog.Warningf("list cluster err: %v", err)
-		time.Sleep(5 * time.Second)
-		return err
-	}
-	defaultContext := ""
-	dbClusterMap := make(map[string]interface{})
-	type buildResult struct {
-		cluster   *model.Cluster
-		clientSet *ClientSet
-		err       error
-	}
-	buildQueue := make([]*model.Cluster, 0)
-	for _, cluster := range clusters {
-		dbClusterMap[cluster.Name] = cluster
-		if cluster.IsDefault {
-			defaultContext = cluster.Name
-		}
-		cm.mu.RLock()
-		current, currentExist := cm.clusters[cluster.Name]
-		cm.mu.RUnlock()
-		if cluster.ClusterAgent && !cluster.Enable {
-			cm.clusterAgentManager.Disconnect(cluster.ID)
-		}
-		if cluster.ClusterAgent && !cm.clusterAgentManager.Connected(cluster.ID) {
-			if currentExist {
-				cm.mu.Lock()
-				delete(cm.clusters, cluster.Name)
-				cm.mu.Unlock()
-				current.K8sClient.Stop(cluster.Name)
-			}
-			cm.mu.Lock()
-			if cluster.Enable {
-				cm.errors[cluster.Name] = "waiting for cluster agent connection"
-			} else {
-				delete(cm.errors, cluster.Name)
-			}
-			cm.mu.Unlock()
-			continue
-		}
-		clusterAgentConfigChanged := cluster.ClusterAgent && currentExist && current.clusterAgentGeneration != cm.clusterAgentManager.Generation(cluster.ID)
-		if clusterAgentConfigChanged {
-			klog.Infof("Cluster Agent transport configuration changed for cluster %s, updating", cluster.Name)
-		}
-		if clusterAgentConfigChanged || shouldUpdateCluster(current, cluster) {
-			if currentExist {
-				cm.mu.Lock()
-				delete(cm.clusters, cluster.Name)
-				cm.mu.Unlock()
-				current.K8sClient.Stop(cluster.Name)
-			}
-			if cluster.Enable {
-				buildQueue = append(buildQueue, cluster)
-			} else {
-				cm.mu.Lock()
-				delete(cm.errors, cluster.Name)
-				cm.mu.Unlock()
-			}
-		}
-	}
-	results := make(chan buildResult, len(buildQueue))
-	var wg sync.WaitGroup
-	for _, cluster := range buildQueue {
-		wg.Add(1)
-		go func(cluster *model.Cluster) {
-			defer wg.Done()
-			clientSet, err := cm.buildClientSet(cluster)
-			results <- buildResult{
-				cluster:   cluster,
-				clientSet: clientSet,
-				err:       err,
-			}
-		}(cluster)
-	}
-	go func() {
-		wg.Wait()
-		close(results)
-	}()
-	for result := range results {
-		if result.err != nil {
-			klog.Errorf("Failed to build k8s client for cluster %s, in cluster: %t, err: %v", result.cluster.Name, result.cluster.InCluster, result.err)
-			cm.mu.Lock()
-			cm.errors[result.cluster.Name] = result.err.Error()
-			cm.mu.Unlock()
-			continue
-		}
-		cm.mu.Lock()
-		delete(cm.errors, result.cluster.Name)
-		cm.clusters[result.cluster.Name] = result.clientSet
-		cm.mu.Unlock()
-	}
-	cm.mu.Lock()
-	cm.defaultContext = defaultContext
-	for name, clientSet := range cm.clusters {
-		if _, ok := dbClusterMap[name]; !ok {
-			delete(cm.clusters, name)
-			clientSet.K8sClient.Stop(name)
-		}
-	}
-	for name := range cm.errors {
-		if _, ok := dbClusterMap[name]; !ok {
-			delete(cm.errors, name)
-		}
-	}
-	cm.mu.Unlock()
-
-	return nil
-}
-
-// shouldUpdateCluster decides whether the cached ClientSet needs to be updated
-// based on the desired state from the database.
-func shouldUpdateCluster(cs *ClientSet, cluster *model.Cluster) bool {
-	// enable/disable toggle
-	if (cs == nil && cluster.Enable) || (cs != nil && !cluster.Enable) {
-		klog.Infof("Cluster %s status changed, updating, enabled -> %v", cluster.Name, cluster.Enable)
-		return true
-	}
-	if cs == nil && !cluster.Enable {
-		return false
-	}
-
-	if cs == nil || cs.K8sClient == nil || cs.K8sClient.ClientSet == nil {
-		return true
-	}
-
-	// kubeconfig change
-	if cs.config != string(cluster.Config) {
-		klog.Infof("Kubeconfig changed for cluster %s, updating", cluster.Name)
-		return true
-	}
-
-	// prometheus URL change
-	if cs.prometheusURL != cluster.PrometheusURL {
-		klog.Infof("Prometheus URL changed for cluster %s, updating", cluster.Name)
-		return true
-	}
-
-	// k8s version change
-	// TODO: Replace direct ClientSet.Discovery() call with a small DiscoveryInterface.
-	// current code depends on *kubernetes.Clientset, which is hard to mock in tests.
-	version, err := getServerVersionWithTimeout(cs.K8sClient.ClientSet, serverVersionTimeout)
-	if err != nil {
-		klog.Warningf("Failed to get server version for cluster %s: %v", cluster.Name, err)
-	} else if version.String() != cs.Version {
-		klog.Infof("Server version changed for cluster %s, updating, old: %s, new: %s", cluster.Name, cs.Version, version.String())
-		return true
-	}
-
-	return false
-}
-
-func buildClientSet(cluster *model.Cluster) (*ClientSet, error) {
-	if cluster.InCluster {
-		return createClientSetInCluster(cluster.Name, cluster.PrometheusURL)
-	}
-	return createClientSetFromConfig(cluster.Name, string(cluster.Config), cluster.PrometheusURL)
-}
-
-func (cm *ClusterManager) buildClientSet(cluster *model.Cluster) (*ClientSet, error) {
-	if !cluster.ClusterAgent {
-		return buildClientSet(cluster)
-	}
-	config, generation, err := cm.clusterAgentManager.RESTConfig(cluster.ID)
-	if err != nil {
-		return nil, err
-	}
-	clientSet, err := newClientSet(cluster.Name, config, cluster.PrometheusURL)
-	if err != nil {
-		return nil, err
-	}
-	clientSet.clusterAgentGeneration = generation
-	return clientSet, nil
-}
-
-func (cm *ClusterManager) syncClusters() error {
-	cm.syncMu.Lock()
-	defer cm.syncMu.Unlock()
-
-	return syncClusters(cm, nil)
-}
-
-func (cm *ClusterManager) syncClustersUntilReady(readyCh chan<- struct{}) error {
-	cm.syncMu.Lock()
-	defer cm.syncMu.Unlock()
-
-	return syncClusters(cm, readyCh)
-}
-
-func (cm *ClusterManager) snapshotState() (map[string]*ClientSet, map[string]string, string) {
-	cm.mu.RLock()
-	defer cm.mu.RUnlock()
-
-	clusters := make(map[string]*ClientSet, len(cm.clusters))
-	maps.Copy(clusters, cm.clusters)
-
-	errors := make(map[string]string, len(cm.errors))
-	maps.Copy(errors, cm.errors)
-
-	return clusters, errors, cm.defaultContext
-}
-
-func NewClusterManager() (*ClusterManager, error) {
-	cm := new(ClusterManager)
-	cm.clusters = make(map[string]*ClientSet)
-	cm.errors = make(map[string]string)
-	cm.clusterAgentManager = clusteragent.NewManager(TriggerClusterSync)
-
-	initialReady := make(chan struct{}, 1)
-	go func() {
-		if err := cm.syncClustersUntilReady(initialReady); err != nil {
-			klog.Warningf("Failed to sync clusters: %v", err)
-		}
-	}()
-
-	go func() {
-		ticker := time.NewTicker(1 * time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-			case <-syncNow:
-			}
-			if err := cm.syncClusters(); err != nil {
-				klog.Warningf("Failed to sync clusters: %v", err)
-			}
-		}
-	}()
-
-	timer := time.NewTimer(clusterStartupSyncTimeout)
-	defer timer.Stop()
-
-	select {
-	case <-initialReady:
-	case <-timer.C:
-		klog.Warningf("Timed out waiting for cluster readiness after %s, continuing startup", clusterStartupSyncTimeout)
-	}
-	return cm, nil
 }

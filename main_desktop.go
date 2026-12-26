@@ -27,6 +27,7 @@ import (
 	updaternative "github.com/egoist/mygo/plugins/updater/native"
 	"github.com/zxh326/kite/desktoplocales"
 	"github.com/zxh326/kite/internal"
+	"github.com/zxh326/kite/pkg/cluster"
 	"github.com/zxh326/kite/pkg/common"
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/portforward"
@@ -55,6 +56,7 @@ var trayIcon []byte
 var desktopIcon []byte
 
 type DesktopService struct {
+	clusterManager *cluster.ClusterManager
 	shellEnv       []string
 	path           string
 	kubectlWindows map[string]*mygo.Window
@@ -75,8 +77,14 @@ func (*DesktopService) PickKubeconfig(ctx context.Context, title string) (Kubeco
 	return KubeconfigFile{Path: paths[0], Config: string(content)}, err
 }
 
+func (s *DesktopService) syncClusters() {
+	if s.clusterManager != nil {
+		s.clusterManager.Sync()
+	}
+}
+
 func (s *DesktopService) ImportKubeconfig(path string) (int64, error) {
-	count, err := internal.ImportKubeconfigFile(path)
+	count, err := internal.ImportKubeconfigFile(path, s.syncClusters)
 	if err == nil {
 		s.syncKubectlConfigs()
 	}
@@ -90,7 +98,7 @@ func (*DesktopService) KubeconfigSources() ([]model.KubeconfigSource, error) {
 }
 
 func (s *DesktopService) RemoveKubeconfigSource(id uint) error {
-	err := internal.RemoveKubeconfigSource(id)
+	err := internal.RemoveKubeconfigSource(id, s.syncClusters)
 	if err == nil {
 		s.syncKubectlConfigs()
 	}
@@ -255,6 +263,7 @@ func runDesktop(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	desktopService.clusterManager = cm
 	localUser := model.User{Username: "anonymous", Provider: "Anonymous", Name: "Local", Enabled: true}
 	if err := model.DB.Where("username = ? AND provider = ?", localUser.Username, localUser.Provider).FirstOrCreate(&localUser).Error; err != nil {
 		return err
@@ -264,7 +273,10 @@ func runDesktop(ctx context.Context) error {
 		return err
 	}
 	defer db.Close()
-	if err := internal.StartKubeconfigWatcher(ctx, desktopService.syncKubectlConfigs); err != nil {
+	if err := internal.StartKubeconfigWatcher(ctx, func() {
+		cm.TriggerSync()
+		desktopService.syncKubectlConfigs()
+	}); err != nil {
 		return err
 	}
 

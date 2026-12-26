@@ -828,6 +828,8 @@
   },
   "cluster": {
     "loading": "Loading clusters...",
+    "syncing": "Syncing",
+    "syncingMessage": "Syncing cluster...",
     "error": "Error loading clusters: {{error}}",
     "error403": "You do not have permission to access this cluster. Please contact your administrator for more information."
   },

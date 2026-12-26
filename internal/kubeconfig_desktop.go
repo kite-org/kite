@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
-	"github.com/zxh326/kite/pkg/cluster"
 	"github.com/zxh326/kite/pkg/common"
 	"github.com/zxh326/kite/pkg/model"
 	"gorm.io/gorm"
@@ -59,7 +58,7 @@ func loadClusters() error {
 	return nil
 }
 
-func ImportKubeconfigFile(path string) (int64, error) {
+func ImportKubeconfigFile(path string, triggerSync func()) (int64, error) {
 	if common.IsSectionManaged("clusters") {
 		return 0, fmt.Errorf("cannot import kubeconfig: %s", common.ManagedSectionError)
 	}
@@ -91,8 +90,8 @@ func ImportKubeconfigFile(path string) (int64, error) {
 		}
 	}
 	count, changed, err := syncKubeconfigSource(source, true)
-	if changed {
-		cluster.TriggerClusterSync()
+	if changed && triggerSync != nil {
+		triggerSync()
 	}
 	select {
 	case kubeconfigSourcesChanged <- struct{}{}:
@@ -101,7 +100,7 @@ func ImportKubeconfigFile(path string) (int64, error) {
 	return count, err
 }
 
-func RemoveKubeconfigSource(id uint) error {
+func RemoveKubeconfigSource(id uint, triggerSync func()) error {
 	if common.IsSectionManaged("clusters") {
 		return fmt.Errorf("cannot remove kubeconfig source: %s", common.ManagedSectionError)
 	}
@@ -118,7 +117,9 @@ func RemoveKubeconfigSource(id uint) error {
 		return tx.Model(&model.KubeconfigSource{}).Where("id = ?", id).Update("enabled", false).Error
 	})
 	if err == nil {
-		cluster.TriggerClusterSync()
+		if triggerSync != nil {
+			triggerSync()
+		}
 		select {
 		case kubeconfigSourcesChanged <- struct{}{}:
 		default:
@@ -245,7 +246,6 @@ func StartKubeconfigWatcher(ctx context.Context, onChange func()) error {
 			defer func() {
 				kubeconfigMu.Unlock()
 				if changed {
-					cluster.TriggerClusterSync()
 					onChange()
 				}
 			}()

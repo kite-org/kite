@@ -660,6 +660,7 @@ export interface Cluster {
   updatedAt: string
   prometheusURL?: string
   error?: string
+  syncing?: boolean
 }
 
 export interface OAuthProvider {

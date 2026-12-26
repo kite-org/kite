@@ -35,7 +35,7 @@ func TestGetClusterAgentManifest(t *testing.T) {
 		t.Fatalf("adding cluster: %v", err)
 	}
 
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}, clusterAgentManager: clusteragent.NewManager(func() {})}
+	manager := &ClusterManager{ctx: t.Context(), clusterAgentManager: clusteragent.NewManager(func() {})}
 	grant, err := manager.clusterAgentManager.CreateManifestGrant(token)
 	if err != nil {
 		t.Fatalf("generating manifest grant: %v", err)
@@ -65,7 +65,7 @@ func TestGetClusterAgentManifest(t *testing.T) {
 
 func TestGetClusterAgentManifestInvalidGrant(t *testing.T) {
 	setupClusterHandlerTestDB(t)
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}, clusterAgentManager: clusteragent.NewManager(func() {})}
+	manager := &ClusterManager{ctx: t.Context(), clusterAgentManager: clusteragent.NewManager(func() {})}
 	router := newClusterAgentManifestRouter(manager)
 
 	// Missing grant.
@@ -89,7 +89,7 @@ func TestGetClusterAgentManifestTokenNotAssociated(t *testing.T) {
 		t.Fatalf("generating token: %v", err)
 	}
 
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}, clusterAgentManager: clusteragent.NewManager(func() {})}
+	manager := &ClusterManager{ctx: t.Context(), clusterAgentManager: clusteragent.NewManager(func() {})}
 	grant, err := manager.clusterAgentManager.CreateManifestGrant(token)
 	if err != nil {
 		t.Fatalf("generating manifest grant: %v", err)
@@ -122,7 +122,7 @@ func TestGetClusterAgentManifestDisabledCluster(t *testing.T) {
 		t.Fatalf("disabling cluster: %v", err)
 	}
 
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}, clusterAgentManager: clusteragent.NewManager(func() {})}
+	manager := &ClusterManager{ctx: t.Context(), clusterAgentManager: clusteragent.NewManager(func() {})}
 	grant, err := manager.clusterAgentManager.CreateManifestGrant(token)
 	if err != nil {
 		t.Fatalf("generating manifest grant: %v", err)
@@ -138,7 +138,7 @@ func TestGetClusterAgentManifestDisabledCluster(t *testing.T) {
 func TestCreateClusterAgentClusterReturnsConnectionInfo(t *testing.T) {
 	setupClusterHandlerTestDB(t)
 
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}, clusterAgentManager: clusteragent.NewManager(func() {})}
+	manager := &ClusterManager{ctx: t.Context(), clusterAgentManager: clusteragent.NewManager(func() {})}
 	router := gin.New()
 	router.POST("/clusters", manager.CreateCluster)
 
@@ -194,7 +194,7 @@ func TestCreateClusterAgentClusterReturnsConnectionInfo(t *testing.T) {
 func TestCreateClusterAgentClusterIgnoresKubeconfig(t *testing.T) {
 	setupClusterHandlerTestDB(t)
 
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}, clusterAgentManager: clusteragent.NewManager(func() {})}
+	manager := &ClusterManager{ctx: t.Context(), clusterAgentManager: clusteragent.NewManager(func() {})}
 	router := gin.New()
 	router.POST("/clusters", manager.CreateCluster)
 
@@ -222,7 +222,7 @@ func TestCreateClusterAgentClusterIgnoresKubeconfig(t *testing.T) {
 func TestCreateClusterAgentClusterServerURLDerivation(t *testing.T) {
 	setupClusterHandlerTestDB(t)
 
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}, clusterAgentManager: clusteragent.NewManager(func() {})}
+	manager := &ClusterManager{ctx: t.Context(), clusterAgentManager: clusteragent.NewManager(func() {})}
 	router := gin.New()
 	router.POST("/clusters", manager.CreateCluster)
 

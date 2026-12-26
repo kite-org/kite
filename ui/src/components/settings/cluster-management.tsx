@@ -289,22 +289,19 @@ export function ClusterManagement({
 
   const createMutation = useMutation({
     mutationFn: createCluster,
-    onSuccess: async (
-      {
-        clusterAgentServer,
-        clusterAgentToken,
-        clusterAgentPublicKey,
-        clusterAgentManifestURL,
-      }: {
-        clusterAgentServer?: string
-        clusterAgentToken?: string
-        clusterAgentPublicKey?: string
-        clusterAgentManifestURL?: string
-      },
-      cluster
-    ) => {
+    onSuccess: async ({
+      clusterAgentServer,
+      clusterAgentToken,
+      clusterAgentPublicKey,
+      clusterAgentManifestURL,
+    }: {
+      clusterAgentServer?: string
+      clusterAgentToken?: string
+      clusterAgentPublicKey?: string
+      clusterAgentManifestURL?: string
+    }) => {
       queryClient.invalidateQueries({ queryKey: ['cluster-list'] })
-      void refreshClusters([cluster.name])
+      void refreshClusters()
       toast.success(
         t('clusterManagement.messages.created', 'Cluster created successfully')
       )
@@ -373,12 +370,7 @@ export function ClusterManagement({
         queryKey: ['cluster-list'],
         refetchType: 'all',
       })
-      const clusters = queryClient.getQueryData<Cluster[]>(['cluster-list'])!
-      void refreshClusters(
-        clusters
-          .filter((cluster) => cluster.enabled)
-          .map((cluster) => cluster.name)
-      )
+      void refreshClusters()
       toast.success(
         t(
           'clusterManagement.messages.imported',
@@ -396,6 +388,7 @@ export function ClusterManagement({
       updateCluster(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cluster-list'] })
+      void refreshClusters()
       toast.success(
         t('clusterManagement.messages.updated', 'Cluster updated successfully')
       )
@@ -418,6 +411,7 @@ export function ClusterManagement({
     mutationFn: deleteCluster,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cluster-list'] })
+      void refreshClusters()
       toast.success(
         t('clusterManagement.messages.deleted', 'Cluster deleted successfully')
       )

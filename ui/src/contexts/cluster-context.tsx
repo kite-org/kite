@@ -12,11 +12,13 @@ import {
 } from '@/lib/current-cluster'
 import { isDesktop } from '@/lib/desktop'
 
+const EMPTY_CLUSTERS: Cluster[] = []
+
 interface ClusterContextType {
   clusters: Cluster[]
   currentCluster: string | null
   setCurrentCluster: (clusterName: string) => void
-  refreshClusters: (clusterNames: string[]) => Promise<void>
+  refreshClusters: () => Promise<void>
   isLoading: boolean
   isSwitching?: boolean
   error: Error | null
@@ -30,132 +32,69 @@ export const ClusterProvider: React.FC<{
   children: React.ReactNode
   initialCluster?: string
 }> = ({ children, initialCluster }) => {
-  const [clusters, setClusters] = useState<Cluster[]>([])
   const [currentCluster, setCurrentClusterState] = useState<string | null>(
-    initialCluster || getCurrentCluster()
+    () => initialCluster || getCurrentCluster()
   )
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<Error | null>(null)
   const [isSwitching, setIsSwitching] = useState(false)
-  const [pendingClusterNames, setPendingClusterNames] = useState<string[]>([])
-  const isRefreshingClusters = pendingClusterNames.length > 0
   const queryClient = useQueryClient()
-  const { data: liveClusters, refetch: refetchClusters } =
-    useCurrentClusterList({
-      enabled: isDesktop,
-      refetchInterval: isDesktop ? 3000 : false,
-    })
 
-  useEffect(() => {
-    if (isDesktop && liveClusters) {
-      setClusters(liveClusters)
-      setError(null)
-    }
-  }, [liveClusters])
-
-  const refreshClusters = useCallback(
-    async (clusterNames: string[]) => {
-      setPendingClusterNames((pending) => [
-        ...new Set([...pending, ...clusterNames]),
-      ])
-      const result = await refetchClusters()
-      if (result.isSuccess) {
-        const selectedCluster = getCurrentCluster()
-        if (
-          !isDesktop &&
-          selectedCluster &&
-          !result.data.some((cluster) => cluster.name === selectedCluster)
-        ) {
-          return
+  const {
+    data,
+    isLoading,
+    error: queryError,
+    refetch: refetchClusters,
+  } = useCurrentClusterList({
+    refetchInterval: (query) => {
+      const list = query.state.data
+      if (!list?.some((cluster) => cluster.syncing)) {
+        if (isDesktop) {
+          return 3000
         }
-        setClusters(result.data)
-        setError(null)
-        setPendingClusterNames((pending) =>
-          pending.filter(
-            (name) => !result.data.some((cluster) => cluster.name === name)
-          )
-        )
+        return list?.some((cluster) => cluster.error) ? 60_000 : false
       }
+      if (query.state.status === 'error') {
+        return 5000
+      }
+      return list.some((cluster) => !cluster.syncing) ? 2500 : 1000
     },
-    [refetchClusters]
+  })
+
+  const clusters = data ?? EMPTY_CLUSTERS
+  const selectedCluster = clusters.find(
+    (cluster) => cluster.name === currentCluster
   )
+  const error = data ? null : queryError instanceof Error ? queryError : null
 
-  useEffect(() => {
-    if (pendingClusterNames.length === 0) {
-      return
+  const updateCurrentCluster = useCallback((clusterName: string | null) => {
+    if (clusterName) {
+      persistCurrentCluster(clusterName)
+    } else {
+      clearCurrentCluster()
     }
-    const interval = window.setInterval(() => {
-      void refreshClusters(pendingClusterNames)
-    }, 5000)
-    return () => window.clearInterval(interval)
-  }, [pendingClusterNames, refreshClusters])
+    setCurrentClusterState(clusterName)
+  }, [])
 
-  useEffect(() => {
-    if (!isRefreshingClusters) {
-      return
-    }
-    const timeout = window.setTimeout(
-      () => setPendingClusterNames([]),
-      5 * 60 * 1000
-    )
-    return () => window.clearTimeout(timeout)
-  }, [isRefreshingClusters])
-
-  useEffect(() => {
-    if (currentCluster) {
-      persistCurrentCluster(currentCluster)
-      return
-    }
-    clearCurrentCluster()
-  }, [currentCluster])
-
-  useEffect(() => {
-    let cancelled = false
-
-    const bootstrap = async () => {
-      setIsLoading(true)
-      const result = await refetchClusters()
-      if (cancelled) {
-        return
-      }
-
-      if (result.data) {
-        setClusters(result.data)
-        setError(null)
-      } else {
-        setClusters([])
-        setError(result.error instanceof Error ? result.error : null)
-      }
-      setIsLoading(false)
-    }
-
-    void bootstrap()
-
-    return () => {
-      cancelled = true
-    }
+  const refreshClusters = useCallback(async () => {
+    await refetchClusters()
   }, [refetchClusters])
 
   useEffect(() => {
-    if (clusters.length > 0 && !currentCluster) {
-      const defaultCluster = clusters.find((cluster) => cluster.isDefault)
-      const nextCluster = defaultCluster
-        ? defaultCluster.name
-        : clusters[0].name
-      setCurrentClusterState(nextCluster)
-      persistCurrentCluster(nextCluster)
+    if (!data || (selectedCluster && !selectedCluster.error)) {
+      return
+    }
+    if (isDesktop && currentCluster && !selectedCluster) {
+      return
     }
 
-    if (
-      !isDesktop &&
-      currentCluster &&
-      clusters.length > 0 &&
-      !clusters.some((cluster) => cluster.name === currentCluster)
-    ) {
-      setCurrentClusterState(null)
-      clearCurrentCluster()
+    const nextCluster =
+      data.find((cluster) => cluster.isDefault && !cluster.error) ??
+      data.find((cluster) => !cluster.error && !cluster.syncing)
+    const nextName =
+      nextCluster && !nextCluster.syncing ? nextCluster.name : null
+    if (nextName !== currentCluster) {
+      updateCurrentCluster(nextName)
     }
-  }, [clusters, currentCluster])
+  }, [data, currentCluster, selectedCluster, updateCurrentCluster])
 
   const setCurrentCluster = async (clusterName: string) => {
     if (clusterName === currentCluster || isSwitching) {
@@ -163,8 +102,7 @@ export const ClusterProvider: React.FC<{
     }
 
     setIsSwitching(true)
-    setCurrentClusterState(clusterName)
-    persistCurrentCluster(clusterName)
+    updateCurrentCluster(clusterName)
 
     try {
       await queryClient.invalidateQueries({
@@ -186,9 +124,17 @@ export const ClusterProvider: React.FC<{
     }
   }
 
+  const resolvedCurrentCluster = selectedCluster
+    ? !selectedCluster.syncing && !selectedCluster.error
+      ? selectedCluster.name
+      : null
+    : isDesktop
+      ? currentCluster
+      : null
+
   const value: ClusterContextType = {
     clusters,
-    currentCluster,
+    currentCluster: resolvedCurrentCluster,
     setCurrentCluster,
     refreshClusters,
     isLoading,

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type Query } from '@tanstack/react-query'
 
 import { Cluster } from '@/types/api'
 
@@ -26,15 +26,18 @@ export const fetchCurrentClusters = async (): Promise<Cluster[]> => {
 
 export const useCurrentClusterList = (options?: {
   enabled?: boolean
-  refetchInterval?: number | false
+  refetchInterval?:
+    | number
+    | false
+    | ((query: Query<Cluster[], Error>) => number | false | undefined)
 }) => {
   return useQuery({
     queryKey: ['clusters'],
     queryFn: fetchCurrentClusters,
     enabled: options?.enabled ?? true,
-    refetchInterval: options?.refetchInterval,
     retry: false,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: options?.refetchInterval ?? false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
