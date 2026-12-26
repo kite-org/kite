@@ -1771,5 +1771,13 @@
     "newLines": "{{count}} new lines",
     "lines": "{{count}} lines",
     "searchHint": "⌘ / Ctrl + F to find"
+  },
+  "userMenu": {
+    "font": {
+      "title": "Font",
+      "interface": "Interface",
+      "code": "Code",
+      "system": "System"
+    }
   }
 }

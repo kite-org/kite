@@ -22,6 +22,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useFont } from '@/components/font-provider'
 import { useTheme } from '@/components/theme-provider'
 
 import { useAIWorkspace } from './ai-runtime-provider'
@@ -36,6 +37,7 @@ interface TouchedResource {
 export function WorkspaceInspector() {
   const { t } = useTranslation()
   const { actualTheme } = useTheme()
+  const { monoFontFamily } = useFont()
   const {
     mode,
     allowAutoApprove,
@@ -154,7 +156,10 @@ export function WorkspaceInspector() {
                   )}
                 </div>
               </div>
-              <Badge variant="outline" className="uppercase text-xs">
+              <Badge
+                variant="outline"
+                className="text-2xs uppercase tracking-[0.06em]"
+              >
                 {inspectedTool.artifact.operation || 'apply'}
               </Badge>
             </div>
@@ -181,6 +186,7 @@ export function WorkspaceInspector() {
                     minimap: { enabled: false },
                     scrollBeyondLastLine: false,
                     fontSize: 12,
+                    fontFamily: monoFontFamily,
                     wordWrap: 'off',
                     maxComputationTime: 1500,
                   }}
@@ -290,7 +296,7 @@ export function WorkspaceInspector() {
               </div>
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
                 <div>
-                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="mb-1 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                     Arguments
                   </div>
                   <pre className="overflow-x-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs whitespace-pre-wrap break-all">
@@ -299,7 +305,7 @@ export function WorkspaceInspector() {
                 </div>
                 {inspectedTool.result !== undefined && (
                   <div>
-                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className="mb-1 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                       Result
                     </div>
                     <pre

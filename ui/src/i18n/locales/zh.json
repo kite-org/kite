@@ -1858,5 +1858,13 @@
     "newLines": "{{count}} 条新日志",
     "lines": "{{count}} 行",
     "searchHint": "⌘ / Ctrl + F 查找"
+  },
+  "userMenu": {
+    "font": {
+      "title": "字体",
+      "interface": "界面",
+      "code": "代码",
+      "system": "系统"
+    }
   }
 }

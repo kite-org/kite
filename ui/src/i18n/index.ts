@@ -45,6 +45,15 @@ i18n
     },
   })
 
+const syncDocumentLang = (lng?: string) => {
+  if (typeof document !== 'undefined' && lng) {
+    document.documentElement.lang = lng
+  }
+}
+
+syncDocumentLang(i18n.resolvedLanguage || i18n.language)
+i18n.on('languageChanged', syncDocumentLang)
+
 if (isDesktop) {
   onLocaleChange((language) => {
     const nextLanguage = desktopLanguage(language)
@@ -60,5 +69,4 @@ if (isDesktop) {
     void DesktopService.setLanguage(initialLanguage)
   }
 }
-
 export default i18n

@@ -11,11 +11,10 @@ test('kubectl terminal toggle updates the header button', async ({ page }) => {
   await page.goto('/settings?tab=general')
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 
-  const kubectlSection = page
-    .locator('div.rounded-lg.border')
-    .filter({ has: page.getByText('Kubectl', { exact: true }) })
-    .first()
-  const kubectlSwitch = kubectlSection.getByRole('switch').first()
+  const kubectlSwitch = page.getByRole('switch', {
+    name: 'Kubectl',
+    exact: true,
+  })
 
   await expect(kubectlSwitch).toBeChecked()
   await kubectlSwitch.click()

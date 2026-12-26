@@ -94,7 +94,7 @@ export function ClusterStatsCards({
                   </div>
                   <div>
                     <CardDescription>{stat.label}</CardDescription>
-                    <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
+                    <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums @[250px]/card:text-3xl">
                       {stat.routePath ? (
                         <Link
                           to={stat.routePath}
