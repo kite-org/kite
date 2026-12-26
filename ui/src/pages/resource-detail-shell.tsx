@@ -13,6 +13,7 @@ import type {
   ResourceDetailShellContext,
 } from '@kite-dev/plugin-sdk/ui'
 import {
+  IconAlertTriangle,
   IconClipboardText,
   IconCopy,
   IconDots,
@@ -25,8 +26,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { type ResourceType } from '@/types/api'
 import { getResourceDetailPath } from '@/lib/resource-catalog'
-import { cn } from '@/lib/utils'
+import { cn, translateError } from '@/lib/utils'
 import { usePageTitle } from '@/hooks/use-page-title'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -121,6 +123,12 @@ export function ResourceDetailShell<T>({
     () => ({ resource: data as T, refreshKey, onRefresh: handleRefresh }),
     [data, handleRefresh, refreshKey]
   )
+  const errorMessage =
+    error instanceof Error
+      ? translateError(error, t)
+      : error
+        ? t('common.messages.error')
+        : null
 
   if (isLoading) {
     return (
@@ -140,8 +148,8 @@ export function ResourceDetailShell<T>({
     )
   }
 
-  if (error || !data) {
-    if (!data && !error) {
+  if (!data) {
+    if (!error) {
       return (
         <div className="p-6">
           <Card>
@@ -185,83 +193,107 @@ export function ResourceDetailShell<T>({
           className={cn('min-h-0 flex-1', namespace ? 'gap-2' : 'gap-4')}
           contentClassName="min-h-0 flex-1 overflow-y-auto"
           stickyHeader={
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="flex min-w-0 items-center gap-3">
-                {titleIcon}
-                <div className="min-w-0">
-                  <h1 className="truncate text-lg font-semibold tracking-tight">
-                    {name}
-                  </h1>
-                  {namespace ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t('common.fields.namespace')}: {namespace}
-                    </p>
+            <>
+              {error ? (
+                <Alert variant="destructive" className="mb-2">
+                  <IconAlertTriangle className="size-4" />
+                  <AlertTitle>
+                    {t('resourceTable.errorLoading', {
+                      resourceName: resourceLabel,
+                    })}
+                  </AlertTitle>
+                  <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                    <span>{errorMessage}</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRefresh}
+                      disabled={isRefreshing}
+                    >
+                      <IconRefresh className="size-4" />
+                      {t('resourceTable.tryAgain')}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="flex min-w-0 items-center gap-3">
+                  {titleIcon}
+                  <div className="min-w-0">
+                    <h1 className="truncate text-lg font-semibold tracking-tight">
+                      {name}
+                    </h1>
+                    {namespace ? (
+                      <p className="text-xs text-muted-foreground">
+                        {t('common.fields.namespace')}: {namespace}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="flex w-full flex-wrap gap-2 md:w-auto md:justify-end">
+                  <Button
+                    disabled={isRefreshing}
+                    variant="outline"
+                    size="sm"
+                    onClick={handleRefresh}
+                  >
+                    <IconRefresh className="w-4 h-4" />
+                    {t('common.actions.refresh')}
+                  </Button>
+                  {showDescribe ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsDescribeDialogOpen(true)}
+                    >
+                      <IconClipboardText className="size-4" />
+                      {t('common.actions.describe')}
+                    </Button>
+                  ) : null}
+                  {headerActions}
+                  {menuActions || showClone || showDelete ? (
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="px-2"
+                          aria-label={t('common.actions.moreActions')}
+                          title={t('common.actions.moreActions')}
+                        >
+                          <IconDots className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="min-w-40">
+                        {menuActions}
+                        {showClone ? (
+                          <DropdownMenuItem
+                            onSelect={() => setIsCloneDialogOpen(true)}
+                          >
+                            <IconCopy />
+                            {t('common.actions.clone')}
+                          </DropdownMenuItem>
+                        ) : null}
+                        {showDelete ? (
+                          <>
+                            {menuActions || showClone ? (
+                              <DropdownMenuSeparator />
+                            ) : null}
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={() => setIsDeleteDialogOpen(true)}
+                            >
+                              <IconTrash />
+                              {t('common.actions.delete')}
+                            </DropdownMenuItem>
+                          </>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   ) : null}
                 </div>
               </div>
-              <div className="flex w-full flex-wrap gap-2 md:w-auto md:justify-end">
-                <Button
-                  disabled={isRefreshing}
-                  variant="outline"
-                  size="sm"
-                  onClick={handleRefresh}
-                >
-                  <IconRefresh className="w-4 h-4" />
-                  {t('common.actions.refresh')}
-                </Button>
-                {showDescribe ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsDescribeDialogOpen(true)}
-                  >
-                    <IconClipboardText className="size-4" />
-                    {t('common.actions.describe')}
-                  </Button>
-                ) : null}
-                {headerActions}
-                {menuActions || showClone || showDelete ? (
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="px-2"
-                        aria-label={t('common.actions.moreActions')}
-                        title={t('common.actions.moreActions')}
-                      >
-                        <IconDots className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-40">
-                      {menuActions}
-                      {showClone ? (
-                        <DropdownMenuItem
-                          onSelect={() => setIsCloneDialogOpen(true)}
-                        >
-                          <IconCopy />
-                          {t('common.actions.clone')}
-                        </DropdownMenuItem>
-                      ) : null}
-                      {showDelete ? (
-                        <>
-                          {menuActions || showClone ? (
-                            <DropdownMenuSeparator />
-                          ) : null}
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onSelect={() => setIsDeleteDialogOpen(true)}
-                          >
-                            <IconTrash />
-                            {t('common.actions.delete')}
-                          </DropdownMenuItem>
-                        </>
-                      ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </div>
-            </div>
+            </>
           }
           stickyHeaderClassName={cn(
             'sticky z-40 bg-background px-4',
