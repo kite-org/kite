@@ -127,16 +127,64 @@ func readConfigFile(path string) (*KiteConfig, [sha256.Size]byte, error) {
 		return nil, [sha256.Size]byte{}, fmt.Errorf("failed to read config file %s: %w", path, err)
 	}
 	hash := sha256.Sum256(data)
+	tokenized, expandEnv := tokenizeEnvVars(data)
 
-	// Expand ${ENV_VAR} placeholders from environment
-	expanded := os.ExpandEnv(string(data))
+	var root yaml.Node
+	if err := yaml.Unmarshal(tokenized, &root); err != nil {
+		return nil, hash, fmt.Errorf("failed to parse config file %s: %w", path, err)
+	}
+	if root.Kind == 0 {
+		return &KiteConfig{}, hash, nil
+	}
+	expandEnvInNode(&root, expandEnv)
 
 	var cfg KiteConfig
-	if err := yaml.Unmarshal([]byte(expanded), &cfg); err != nil {
+	if err := root.Decode(&cfg); err != nil {
 		return nil, hash, fmt.Errorf("failed to parse config file %s: %w", path, err)
 	}
 
 	return &cfg, hash, nil
+}
+
+// tokenizeEnvVars replaces environment placeholders with YAML-safe scalar
+// tokens so environment contents never become part of the YAML syntax.
+func tokenizeEnvVars(data []byte) ([]byte, *strings.Replacer) {
+	raw := string(data)
+	prefix := "__KITE_ENV_"
+	for strings.Contains(raw, prefix) {
+		prefix = "_" + prefix
+	}
+
+	var replacements []string
+	count := 0
+	tokenized := os.Expand(raw, func(name string) string {
+		token := fmt.Sprintf("%s%d_", prefix, count)
+		count++
+		replacements = append(replacements, token, os.Getenv(name))
+		return token
+	})
+	return []byte(tokenized), strings.NewReplacer(replacements...)
+}
+
+// expandEnvInNode expands scalar placeholders after YAML parsing, including
+// mapping keys and explicitly tagged values. Plain implicit strings clear their
+// tag so the decoder can resolve expanded booleans and numbers.
+func expandEnvInNode(node *yaml.Node, expandEnv *strings.Replacer) {
+	switch node.Kind {
+	case yaml.DocumentNode, yaml.SequenceNode, yaml.MappingNode:
+		for _, child := range node.Content {
+			expandEnvInNode(child, expandEnv)
+		}
+	case yaml.ScalarNode:
+		expanded := expandEnv.Replace(node.Value)
+		if expanded == node.Value {
+			return
+		}
+		node.Value = expanded
+		if node.Style == 0 && node.ShortTag() == "!!str" {
+			node.Tag = ""
+		}
+	}
 }
 
 func applyConfig(path string, cfg *KiteConfig) AppliedSections {
