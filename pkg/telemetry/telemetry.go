@@ -25,19 +25,36 @@ type pluginInfo struct {
 }
 
 type telemetryReport struct {
-	InstallationID     string       `json:"installationId"`
-	KiteVersion        string       `json:"kiteVersion"`
-	KubernetesVersions []string     `json:"kubernetesVersions"`
-	Plugins            []pluginInfo `json:"plugins"`
-	OS                 string       `json:"os"`
-	Arch               string       `json:"arch"`
+	InstallationID      string       `json:"installationId"`
+	KiteVersion         string       `json:"kiteVersion"`
+	KubernetesVersions  []string     `json:"kubernetesVersions"`
+	Plugins             []pluginInfo `json:"plugins"`
+	OS                  string       `json:"os"`
+	Arch                string       `json:"arch"`
+	AIEnabled           bool         `json:"aiEnabled"`
+	ClusterAgentEnabled bool         `json:"clusterAgentEnabled"`
 }
 
 func Start(ctx context.Context, cm *cluster.ClusterManager) {
 	go func() {
-		for {
+		initialTimer := time.NewTimer(10 * time.Minute)
+		defer initialTimer.Stop()
+		select {
+		case <-ctx.Done():
+			return
+		case <-initialTimer.C:
 			_ = reportIfDue(ctx, cm)
-			time.Sleep(1 * time.Hour)
+		}
+
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				_ = reportIfDue(ctx, cm)
+			}
 		}
 	}()
 }
@@ -45,7 +62,7 @@ func Start(ctx context.Context, cm *cluster.ClusterManager) {
 func reportIfDue(ctx context.Context, cm *cluster.ClusterManager) error {
 	db := model.DB.WithContext(ctx)
 	var setting model.GeneralSetting
-	if err := db.Select("id", "enable_analytics", "analytics_installation_id", "analytics_last_attempt_at").First(&setting, 1).Error; err != nil {
+	if err := db.Select("id", "enable_analytics", "analytics_installation_id", "analytics_last_attempt_at", "ai_agent_enabled").First(&setting, 1).Error; err != nil {
 		return err
 	}
 	if !setting.EnableAnalytics {
@@ -77,13 +94,20 @@ func reportIfDue(ctx context.Context, cm *cluster.ClusterManager) error {
 		return nil
 	}
 
-	var clusterNames []string
-	if err := db.Model(&model.Cluster{}).Where("enable = ?", true).Pluck("name", &clusterNames).Error; err != nil {
+	var clusters []struct {
+		Name         string
+		ClusterAgent bool
+	}
+	if err := db.Model(&model.Cluster{}).Select("name", "cluster_agent").Where("enable = ?", true).Find(&clusters).Error; err != nil {
 		return err
 	}
-	versions := make([]string, 0, len(clusterNames))
-	for _, name := range clusterNames {
-		client, err := cm.GetClientSet(name)
+	versions := make([]string, 0, len(clusters))
+	clusterAgentEnabled := false
+	for _, c := range clusters {
+		if c.ClusterAgent {
+			clusterAgentEnabled = true
+		}
+		client, err := cm.GetClientSet(c.Name)
 		if err == nil {
 			versions = append(versions, client.Version)
 		}
@@ -93,12 +117,14 @@ func reportIfDue(ctx context.Context, cm *cluster.ClusterManager) error {
 		return err
 	}
 	body, err := json.Marshal(telemetryReport{
-		InstallationID:     setting.AnalyticsInstallationID,
-		KiteVersion:        version.Version,
-		KubernetesVersions: versions,
-		Plugins:            plugins,
-		OS:                 runtime.GOOS,
-		Arch:               runtime.GOARCH,
+		InstallationID:      setting.AnalyticsInstallationID,
+		KiteVersion:         version.Version,
+		KubernetesVersions:  versions,
+		Plugins:             plugins,
+		OS:                  runtime.GOOS,
+		Arch:                runtime.GOARCH,
+		AIEnabled:           setting.AIAgentEnabled,
+		ClusterAgentEnabled: clusterAgentEnabled,
 	})
 	if err != nil {
 		return err

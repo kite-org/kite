@@ -250,6 +250,16 @@ func NewClient(config *rest.Config) (*K8sClient, error) {
 
 // NewClientWithOptions creates a K8sClient from a rest.Config and ClientOptions.
 func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, error) {
+	return NewClientWithContext(context.Background(), config, opts)
+}
+
+// NewClientWithContext creates a K8sClient from a rest.Config and ClientOptions,
+// using initCtx to cancel initial discovery and cache sync without affecting the
+// client's lifetime after initialization succeeds.
+func NewClientWithContext(initCtx context.Context, config *rest.Config, opts ClientOptions) (*K8sClient, error) {
+	if initCtx == nil {
+		initCtx = context.Background()
+	}
 	config.UserAgent = fmt.Sprintf("kite/%s (%s/%s)", version.Version, goruntime.GOOS, goruntime.GOARCH)
 
 	// Tune QPS/Burst so the initial cache sync LIST on large/remote clusters is
@@ -358,7 +368,7 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 		}
 
 		// Add field indexer for Pod spec.nodeName to enable efficient querying by node
-		if err := mgr.GetFieldIndexer().IndexField(ctx, &corev1.Pod{}, "spec.nodeName", func(rawObj client.Object) []string {
+		if err := mgr.GetFieldIndexer().IndexField(initCtx, &corev1.Pod{}, "spec.nodeName", func(rawObj client.Object) []string {
 			pod := rawObj.(*corev1.Pod)
 			if pod.Spec.NodeName == "" {
 				return nil
@@ -368,15 +378,22 @@ func NewClientWithOptions(config *rest.Config, opts ClientOptions) (*K8sClient, 
 			cancel()
 			return nil, fmt.Errorf("failed to create field indexer for spec.nodeName: %w", err)
 		}
+		if err := initCtx.Err(); err != nil {
+			cancel()
+			return nil, err
+		}
 		go func() {
 			if err := mgr.Start(ctx); err != nil {
 				fmt.Printf("Error starting manager: %v\n", err)
 			}
 		}()
-		syncCtx, syncCancel := context.WithTimeout(ctx, cacheSyncTimeout())
+		syncCtx, syncCancel := context.WithTimeout(initCtx, cacheSyncTimeout())
 		defer syncCancel()
 		if !mgr.GetCache().WaitForCacheSync(syncCtx) {
 			cancel()
+			if err := initCtx.Err(); err != nil {
+				return nil, err
+			}
 			return nil, fmt.Errorf("failed to wait for cache sync (timeout: %s); "+
 				"the cluster may be too large or the API server too slow. "+
 				"Consider increasing KITE_CACHE_SYNC_TIMEOUT or setting DISABLE_CACHE=true", cacheSyncTimeout())

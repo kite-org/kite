@@ -773,6 +773,8 @@
   },
   "cluster": {
     "loading": "加载集群中...",
+    "syncing": "同步中",
+    "syncingMessage": "正在同步集群...",
     "error": "加载集群失败：{{error}}",
     "error403": "你没有权限访问此集群，请联系管理员。"
   },

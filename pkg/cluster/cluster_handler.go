@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/clusteragent"
@@ -39,29 +38,12 @@ func clusterAgentServerURL(c *gin.Context) string {
 }
 
 func (cm *ClusterManager) ListClustersForUser(user model.User) []common.ClusterInfo {
-	clusters, errors, defaultContext := cm.snapshotState()
+	clusters := cm.snapshotState()
 	result := make([]common.ClusterInfo, 0, len(clusters))
-	for name, cluster := range clusters {
-		if !rbac.CanAccessCluster(user, name) {
-			continue
+	for name, info := range clusters {
+		if rbac.CanAccessCluster(user, name) {
+			result = append(result, info)
 		}
-		result = append(result, common.ClusterInfo{
-			Name:        name,
-			Version:     cluster.Version,
-			IsDefault:   name == defaultContext,
-			Impersonate: cluster.Impersonate,
-		})
-	}
-	for name, errMsg := range errors {
-		if !rbac.CanAccessCluster(user, name) {
-			continue
-		}
-		result = append(result, common.ClusterInfo{
-			Name:      name,
-			Version:   "",
-			IsDefault: false,
-			Error:     errMsg,
-		})
 	}
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].Name < result[j].Name
@@ -81,7 +63,7 @@ func (cm *ClusterManager) GetClusterList(c *gin.Context) {
 		return
 	}
 
-	clusterState, errorState, _ := cm.snapshotState()
+	states := cm.snapshotState()
 	result := make([]gin.H, 0, len(clusters))
 	for _, cluster := range clusters {
 		clusterInfo := gin.H{
@@ -103,11 +85,12 @@ func (cm *ClusterManager) GetClusterList(c *gin.Context) {
 			clusterInfo["clusterAgentVersion"] = cm.clusterAgentManager.Version(cluster.ID)
 		}
 
-		if clientSet, exists := clusterState[cluster.Name]; exists {
-			clusterInfo["version"] = clientSet.Version
-		}
-		if errMsg, exists := errorState[cluster.Name]; exists {
-			clusterInfo["error"] = errMsg
+		if state, ok := states[cluster.Name]; ok {
+			if state.Error != "" {
+				clusterInfo["error"] = state.Error
+			} else if !state.Syncing {
+				clusterInfo["version"] = state.Version
+			}
 		}
 
 		result = append(result, clusterInfo)
@@ -211,7 +194,7 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 		return
 	}
 
-	TriggerClusterSync()
+	cm.Sync()
 
 	result := gin.H{
 		"id":      cluster.ID,
@@ -319,7 +302,7 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		return
 	}
 
-	TriggerClusterSync()
+	cm.Sync()
 
 	c.JSON(http.StatusOK, gin.H{"message": "cluster updated successfully"})
 }
@@ -360,7 +343,7 @@ func (cm *ClusterManager) DeleteCluster(c *gin.Context) {
 		cm.clusterAgentManager.Disconnect(cluster.ID)
 	}
 
-	TriggerClusterSync()
+	cm.Sync()
 
 	c.JSON(http.StatusOK, gin.H{"message": "cluster deleted successfully"})
 }
@@ -448,9 +431,7 @@ func (cm *ClusterManager) ImportClustersFromKubeconfig(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
-		TriggerClusterSync()
-		// wait for sync to complete
-		time.Sleep(1 * time.Second)
+		cm.Sync()
 		c.JSON(http.StatusCreated, gin.H{
 			"message":       fmt.Sprintf("imported %d clusters successfully", 1),
 			"importedCount": 1,
@@ -465,9 +446,7 @@ func (cm *ClusterManager) ImportClustersFromKubeconfig(c *gin.Context) {
 	}
 
 	importedCount := ImportClustersFromKubeconfig(kubeconfig, cc == 0)
-	TriggerClusterSync()
-	// wait for sync to complete
-	time.Sleep(1 * time.Second)
+	cm.Sync()
 	c.JSON(http.StatusCreated, gin.H{
 		"message":       fmt.Sprintf("imported %d clusters successfully", importedCount),
 		"importedCount": importedCount,

@@ -12,10 +12,12 @@ import (
 	"k8s.io/client-go/kubernetes"
 )
 
-func Test_shouldUpdateCluster(t *testing.T) {
+func Test_nextClusterState(t *testing.T) {
 	type args struct {
-		cs      *ClientSet
-		cluster *model.Cluster
+		cs       *ClientSet
+		spec     clusterSpec
+		cluster  *model.Cluster
+		agentGen uint64
 	}
 	tests := []struct {
 		name string
@@ -83,8 +85,8 @@ func Test_shouldUpdateCluster(t *testing.T) {
 					K8sClient: &kube.K8sClient{
 						ClientSet: &kubernetes.Clientset{},
 					},
-					config: "test-config",
 				},
+				spec:    clusterSpec{config: "test-config"},
 				cluster: &model.Cluster{Name: "test", Enable: true, Config: model.SecretString("test-config-new")},
 			},
 			want: true,
@@ -98,25 +100,71 @@ func Test_shouldUpdateCluster(t *testing.T) {
 					K8sClient: &kube.K8sClient{
 						ClientSet: &kubernetes.Clientset{},
 					},
-					prometheusURL: "test-prometheus-url",
 				},
+				spec:    clusterSpec{prometheusURL: "test-prometheus-url"},
 				cluster: &model.Cluster{Name: "test", Enable: true, PrometheusURL: "test-prometheus-url-new"},
 			},
 			want: true,
 		},
+		{
+			name: "cluster agent generation change, need update",
+			args: args{
+				cs: &ClientSet{
+					Name:    "test",
+					Version: "v1.34.0",
+					K8sClient: &kube.K8sClient{
+						ClientSet: &kubernetes.Clientset{},
+					},
+				},
+				spec:     clusterSpec{clusterAgent: true, agentGeneration: 1},
+				cluster:  &model.Cluster{Name: "test", Enable: true, ClusterAgent: true},
+				agentGen: 2,
+			},
+			want: true,
+		},
+		{
+			name: "same config, skip update",
+			args: args{
+				cs: &ClientSet{
+					Name:    "test",
+					Version: "v1.34.0",
+					K8sClient: &kube.K8sClient{
+						ClientSet: &kubernetes.Clientset{},
+					},
+				},
+				spec: clusterSpec{config: "test-config", prometheusURL: "test-prometheus-url"},
+				cluster: &model.Cluster{
+					Name:          "test",
+					Enable:        true,
+					Config:        model.SecretString("test-config"),
+					PrometheusURL: "test-prometheus-url",
+				},
+			},
+			want: false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := shouldUpdateCluster(tt.args.cs, tt.args.cluster); got != tt.want {
-				t.Errorf("shouldUpdateCluster() = %v, want %v", got, tt.want)
+			cm := &ClusterManager{ctx: t.Context()}
+			var current *clusterState
+			if tt.args.cs != nil {
+				current = &clusterState{client: tt.args.cs, spec: tt.args.spec}
+			}
+			next := cm.nextClusterState(current, tt.args.cluster, tt.args.agentGen)
+			if got := next != current; got != tt.want {
+				t.Errorf("state changed = %v, want %v", got, tt.want)
 			}
 		})
 	}
 
-	t.Run("k8s version change, need update", func(t *testing.T) {
+	t.Run("k8s version change removes cached client", func(t *testing.T) {
 		mockey.PatchConvey("mock ServerVersion change", t, func() {
+			stopped := false
 			mockey.Mock((*discovery.DiscoveryClient).ServerVersion).
 				Return(&version.Info{GitVersion: "v1.34.0"}, nil).Build()
+			mockey.Mock((*kube.K8sClient).Stop).To(func(_ *kube.K8sClient, _ string) {
+				stopped = true
+			}).Build()
 			cs := &ClientSet{
 				Name:    "test",
 				Version: "v1.33.0",
@@ -124,34 +172,14 @@ func Test_shouldUpdateCluster(t *testing.T) {
 					ClientSet: &kubernetes.Clientset{DiscoveryClient: &discovery.DiscoveryClient{}},
 				},
 			}
-			cluster := &model.Cluster{Name: "test", Enable: true}
-
-			got := shouldUpdateCluster(cs, cluster)
-			assert.True(t, got, "expected update when k8s version changed")
-		})
-	})
-
-	t.Run("same, skip update", func(t *testing.T) {
-		mockey.PatchConvey("mock ServerVersion change", t, func() {
-			mockey.Mock((*discovery.DiscoveryClient).ServerVersion).
-				Return(&version.Info{GitVersion: "v1.34.0"}, nil).Build()
-			cs := &ClientSet{
-				Name:    "test",
-				Version: "v1.34.0",
-				K8sClient: &kube.K8sClient{
-					ClientSet: &kubernetes.Clientset{DiscoveryClient: &discovery.DiscoveryClient{}},
-				},
-				config:        "test-config",
-				prometheusURL: "test-prometheus-url",
+			cm := &ClusterManager{
+				ctx:      t.Context(),
+				syncNow:  make(chan struct{}, 1),
+				clusters: map[string]*clusterState{"test": {client: cs, checkingVersion: true}},
 			}
-			cluster := &model.Cluster{
-				Name:          "test",
-				Enable:        true,
-				Config:        model.SecretString("test-config"),
-				PrometheusURL: "test-prometheus-url",
-			}
-			got := shouldUpdateCluster(cs, cluster)
-			assert.False(t, got, "expected no update when all the same")
+			cm.checkClusterVersion(cs)
+			assert.True(t, stopped, "expected old client to be stopped on k8s version change")
+			assert.NotContains(t, cm.clusters, "test", "expected cached client to be evicted on k8s version change")
 		})
 	})
 }

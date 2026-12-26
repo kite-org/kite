@@ -48,6 +48,7 @@ type ClusterInfo struct {
 	IsDefault   bool   `json:"isDefault"`
 	Impersonate bool   `json:"impersonate,omitempty"`
 	Error       string `json:"error,omitempty"`
+	Syncing     bool   `json:"syncing,omitempty"`
 }
 
 type MetricsCell struct {

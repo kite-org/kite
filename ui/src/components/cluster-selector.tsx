@@ -1,4 +1,5 @@
 import { IconCheck, IconChevronDown, IconServer } from '@tabler/icons-react'
+import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
 import { useCluster } from '@/hooks/use-cluster'
@@ -12,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 export function ClusterSelector() {
+  const { t } = useTranslation()
   const {
     clusters,
     currentCluster,
@@ -58,7 +60,7 @@ export function ClusterSelector() {
           <DropdownMenuItem
             key={cluster.name}
             onClick={() => setCurrentCluster(cluster.name)}
-            disabled={!!cluster.error}
+            disabled={!!cluster.error || !!cluster.syncing}
             className="flex items-center justify-between"
           >
             <div className="flex flex-col overflow-hidden">
@@ -66,6 +68,11 @@ export function ClusterSelector() {
                 <span className="font-medium">{cluster.name}</span>
                 {cluster.isDefault && (
                   <Badge className="text-xs">Default</Badge>
+                )}
+                {cluster.syncing && (
+                  <Badge variant="secondary" className="text-xs">
+                    {t('cluster.syncing')}
+                  </Badge>
                 )}
                 {cluster.error && (
                   <Badge variant="destructive" className="text-xs">
@@ -82,7 +89,10 @@ export function ClusterSelector() {
                 )}
                 title={cluster.error}
               >
-                {cluster.error || cluster.version}
+                {cluster.error ||
+                  (cluster.syncing
+                    ? t('cluster.syncingMessage')
+                    : cluster.version)}
               </span>
             </div>
             {currentCluster === cluster.name && (

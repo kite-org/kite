@@ -2,6 +2,7 @@ package cluster
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +19,7 @@ import (
 
 func TestClusterConfigurationLifecyclePreservesSecretsAndDefault(t *testing.T) {
 	setupClusterHandlerTestDB(t)
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}}
+	manager := &ClusterManager{ctx: t.Context()}
 	router := gin.New()
 	router.POST("/clusters", manager.CreateCluster)
 	router.GET("/clusters", manager.GetClusterList)
@@ -54,7 +55,7 @@ func TestClusterConfigurationLifecyclePreservesSecretsAndDefault(t *testing.T) {
 	}
 
 	manager.mu.Lock()
-	manager.clusters["renamed"] = &ClientSet{Name: "renamed", Version: "v1.36.2"}
+	manager.clusters["renamed"] = &clusterState{client: &ClientSet{Name: "renamed", Version: "v1.36.2"}}
 	manager.mu.Unlock()
 	list := performClusterRequest(router, http.MethodGet, "/clusters", "")
 	if list.Code != http.StatusOK {
@@ -92,11 +93,12 @@ func TestClusterConfigurationLifecyclePreservesSecretsAndDefault(t *testing.T) {
 func TestGetClustersFiltersByAccessAndSortsFailures(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	manager := &ClusterManager{
-		clusters: map[string]*ClientSet{
-			"secret": {Name: "secret", Version: "v1.35.0"},
-			"public": {Name: "public", Version: "v1.36.0"},
+		clusters: map[string]*clusterState{
+			"secret":       {client: &ClientSet{Name: "secret", Version: "v1.35.0"}},
+			"public":       {client: &ClientSet{Name: "public", Version: "v1.36.0"}},
+			"broken":       {err: errors.New("invalid kubeconfig")},
+			"hidden-error": {err: errors.New("timeout")},
 		},
-		errors:         map[string]string{"broken": "invalid kubeconfig", "hidden-error": "timeout"},
 		defaultContext: "public",
 	}
 	recorder := httptest.NewRecorder()
@@ -127,7 +129,7 @@ func TestGetClustersFiltersByAccessAndSortsFailures(t *testing.T) {
 func TestClusterMutationsHonorManagedConfiguration(t *testing.T) {
 	setupClusterHandlerTestDB(t)
 	common.SetManagedSections(map[string]bool{"clusters": true})
-	manager := &ClusterManager{clusters: map[string]*ClientSet{}, errors: map[string]string{}}
+	manager := &ClusterManager{ctx: t.Context()}
 	router := gin.New()
 	router.POST("/clusters", manager.CreateCluster)
 
@@ -161,10 +163,6 @@ func setupClusterHandlerTestDB(t *testing.T) {
 	model.DB = db
 	gin.SetMode(gin.TestMode)
 	t.Cleanup(func() {
-		select {
-		case <-syncNow:
-		default:
-		}
 		sqlDB, err := db.DB()
 		if err == nil {
 			_ = sqlDB.Close()
