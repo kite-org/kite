@@ -171,7 +171,7 @@ func TestRequiredToolPermissions(t *testing.T) {
 		{
 			name:     "upgrade helm release",
 			toolName: "upgrade_helm_release",
-			args:     map[string]interface{}{"name": "nginx", "namespace": "default", "values": "replicaCount: 2\n"},
+			args:     map[string]interface{}{"name": "nginx", "namespace": "default", "chart_url": "https://charts.example.com/nginx-1.0.0.tgz", "values": "replicaCount: 2\n"},
 			want:     []toolPermission{{Resource: "helmrelease", Verb: "update", Namespace: "default"}},
 		},
 		{
