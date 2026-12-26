@@ -160,7 +160,10 @@ export function GeneralManagement() {
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
-              <Label className="flex items-center gap-2 text-sm font-medium">
+              <Label
+                htmlFor="general-kubectl-enabled"
+                className="flex items-center gap-2 text-sm font-medium"
+              >
                 <IconTerminal2 className="h-4 w-4" />
                 {t('generalManagement.kubectl.title', 'Kubectl')}
               </Label>
@@ -172,6 +175,7 @@ export function GeneralManagement() {
               </p>
             </div>
             <Switch
+              id="general-kubectl-enabled"
               checked={formData.kubectlEnabled}
               onCheckedChange={(checked) =>
                 setFormData((prev) => ({ ...prev, kubectlEnabled: checked }))

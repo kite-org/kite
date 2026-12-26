@@ -22,6 +22,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useFont } from '@/components/font-provider'
 import { useTheme } from '@/components/theme-provider'
 
 import { useAIWorkspace } from './ai-runtime-provider'
@@ -36,6 +37,7 @@ interface TouchedResource {
 export function WorkspaceInspector() {
   const { t } = useTranslation()
   const { actualTheme } = useTheme()
+  const { monoFontFamily } = useFont()
   const {
     mode,
     allowAutoApprove,
@@ -184,6 +186,7 @@ export function WorkspaceInspector() {
                     minimap: { enabled: false },
                     scrollBeyondLastLine: false,
                     fontSize: 12,
+                    fontFamily: monoFontFamily,
                     wordWrap: 'off',
                     maxComputationTime: 1500,
                   }}

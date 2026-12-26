@@ -1,6 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
+import { remeasureMonacoFonts } from '@/lib/monaco-runtime'
+
 export type FontOption = 'system' | 'inter' | 'maple' | 'jetbrains'
 export type MonoFontOption = 'maple' | 'jetbrains' | 'system'
 
@@ -132,6 +134,25 @@ export function FontProvider({
     const root = window.document.documentElement
     root.style.setProperty('--app-font-mono', getMonoFontStack(monoFont))
     localStorage.setItem(monoStorageKey, monoFont)
+
+    let cancelled = false
+    const fontSpec = `14px ${getEditorMonoFontFamily(monoFont)}`
+    if (document.fonts?.load && !document.fonts.check(fontSpec)) {
+      void document.fonts
+        .load(fontSpec)
+        .catch(() => undefined)
+        .finally(() => {
+          if (!cancelled) {
+            remeasureMonacoFonts()
+          }
+        })
+    } else {
+      remeasureMonacoFonts()
+    }
+
+    return () => {
+      cancelled = true
+    }
   }, [monoFont, monoStorageKey])
 
   const value = useMemo(

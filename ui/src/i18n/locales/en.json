@@ -1721,5 +1721,13 @@
     "enterPlaceholder": "Enter namespace name...",
     "useCustom": "Use namespace \"{{name}}\"",
     "invalidName": "Use lowercase letters, numbers, and '-' only."
+  },
+  "userMenu": {
+    "font": {
+      "title": "Font",
+      "interface": "Interface",
+      "code": "Code",
+      "system": "System"
+    }
   }
 }

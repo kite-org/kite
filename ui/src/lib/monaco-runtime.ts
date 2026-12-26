@@ -1,6 +1,12 @@
 type ReactMonacoModule = typeof import('@monaco-editor/react')
+type MonacoApi = typeof import('monaco-editor/esm/vs/editor/editor.api.js')
 
 let monacoSetupPromise: Promise<ReactMonacoModule> | null = null
+let loadedMonacoApi: MonacoApi | null = null
+
+export function remeasureMonacoFonts() {
+  loadedMonacoApi?.editor.remeasureFonts()
+}
 
 export function configureMonaco(): Promise<ReactMonacoModule> {
   monacoSetupPromise ??= loadMonaco().catch((error) => {
@@ -22,9 +28,9 @@ async function loadMonaco(): Promise<ReactMonacoModule> {
     getWorker: () => new workerModule.default(),
   }
 
+  loadedMonacoApi = monacoApi as MonacoApi
   reactMonaco.loader.config({
-    monaco:
-      monacoApi as typeof import('monaco-editor/esm/vs/editor/editor.api.js'),
+    monaco: loadedMonacoApi,
   })
 
   return reactMonaco

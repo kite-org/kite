@@ -104,6 +104,8 @@ export function Terminal({
   const { monoFontFamily } = useFont()
   const monoFontFamilyRef = useRef(monoFontFamily)
   monoFontFamilyRef.current = monoFontFamily
+  const fontSizeRef = useRef(fontSize)
+  fontSizeRef.current = fontSize
 
   const terminalRef = useRef<HTMLDivElement>(null)
   const xtermRef = useRef<XTerm | null>(null)
@@ -199,9 +201,25 @@ export function Terminal({
   }, [])
 
   useEffect(() => {
-    if (xtermRef.current) {
+    let cancelled = false
+    const applyFont = () => {
+      if (cancelled || !xtermRef.current) return
       xtermRef.current.options.fontFamily = monoFontFamily
       fitAddonRef.current?.fit()
+    }
+
+    const fontSpec = `${fontSizeRef.current}px ${monoFontFamily}`
+    if (document.fonts?.load && !document.fonts.check(fontSpec)) {
+      void document.fonts
+        .load(fontSpec)
+        .catch(() => undefined)
+        .finally(applyFont)
+    } else {
+      applyFont()
+    }
+
+    return () => {
+      cancelled = true
     }
   }, [monoFontFamily])
 
@@ -286,9 +304,10 @@ export function Terminal({
     if (xtermRef.current) xtermRef.current.dispose()
     if (wsRef.current) wsRef.current.close()
 
+    const initialFontFamily = monoFontFamilyRef.current
     const currentTheme = TERMINAL_THEMES[terminalTheme]
     const terminal = new XTerm({
-      fontFamily: monoFontFamilyRef.current,
+      fontFamily: initialFontFamily,
       fontSize,
       theme: {
         background: currentTheme.background,
@@ -327,6 +346,23 @@ export function Terminal({
     fitAddon.fit()
     xtermRef.current = terminal
     fitAddonRef.current = fitAddon
+
+    let disposed = false
+    const initialFontSpec = `${fontSize}px ${initialFontFamily}`
+    if (document.fonts?.load && !document.fonts.check(initialFontSpec)) {
+      void document.fonts
+        .load(initialFontSpec)
+        .catch(() => undefined)
+        .finally(() => {
+          if (disposed || monoFontFamilyRef.current !== initialFontFamily) {
+            return
+          }
+          // Toggle fontFamily synchronously so xterm remeasures loaded metrics.
+          terminal.options.fontFamily = 'monospace'
+          terminal.options.fontFamily = initialFontFamily
+          fitAddon.fit()
+        })
+    }
 
     // Apply additional styles to prevent scroll bubbling
     if (terminal.element) {
@@ -375,17 +411,17 @@ export function Terminal({
       setNetworkSpeed({ upload: 0, download: 0 })
       if (speedUpdateTimerRef.current)
         clearInterval(speedUpdateTimerRef.current)
-      if (fitAddonRef.current) {
-        const dims = fitAddonRef.current.proposeDimensions()
-        if (dims?.cols && dims?.rows) {
-          const message = JSON.stringify({
-            type: 'resize',
-            cols: dims.cols,
-            rows: dims.rows,
-          })
-          websocket.send(message)
-          updateNetworkStats(new Blob([message]).size, true)
-        }
+      const prevCols = terminal.cols
+      const prevRows = terminal.rows
+      fitAddonRef.current?.fit()
+      if (terminal.cols === prevCols && terminal.rows === prevRows) {
+        const message = JSON.stringify({
+          type: 'resize',
+          cols: terminal.cols,
+          rows: terminal.rows,
+        })
+        websocket.send(message)
+        updateNetworkStats(new Blob([message]).size, true)
       }
       speedUpdateTimerRef.current = setInterval(() => {
         const now = Date.now()
@@ -466,12 +502,20 @@ export function Terminal({
       }
     })
 
+    terminal.onResize(({ cols, rows }) => {
+      if (websocket.readyState === WebSocket.OPEN) {
+        const message = JSON.stringify({ type: 'resize', cols, rows })
+        websocket.send(message)
+        updateNetworkStats(new Blob([message]).size, true)
+      }
+    })
+
     let resizeDebounceTimer: ReturnType<typeof setTimeout> | null = null
     const handleTerminalResize = () => {
       // Debounce: wait for CSS transition to finish before fitting/resizing
       if (resizeDebounceTimer) clearTimeout(resizeDebounceTimer)
       resizeDebounceTimer = setTimeout(() => {
-        if (!fitAddonRef.current || websocket.readyState !== WebSocket.OPEN) {
+        if (!fitAddonRef.current) {
           return
         }
         const dims = fitAddonRef.current.proposeDimensions()
@@ -479,10 +523,6 @@ export function Terminal({
           return
         }
         fitAddonRef.current.fit()
-        const { cols, rows } = terminal
-        const message = JSON.stringify({ type: 'resize', cols, rows })
-        websocket.send(message)
-        updateNetworkStats(new Blob([message]).size, true)
       }, 150)
     }
 
@@ -508,6 +548,7 @@ export function Terminal({
     }
 
     return () => {
+      disposed = true
       window.removeEventListener('resize', handleResize)
       if (resizeDebounceTimer) {
         clearTimeout(resizeDebounceTimer)
