@@ -17,7 +17,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
@@ -33,9 +32,8 @@ import (
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	metricsclient "k8s.io/metrics/pkg/client/clientset/versioned"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/cluster"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
-	"sigs.k8s.io/controller-runtime/pkg/manager"
-	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
 
 var runtimeScheme = runtime.NewScheme()
@@ -293,47 +291,26 @@ func NewClientWithContext(initCtx context.Context, config *rest.Config, opts Cli
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cacheEnabled := !opts.DisableCache && os.Getenv("DISABLE_CACHE") != "true"
-	if cacheEnabled {
-		checkCtx, checkCancel := context.WithTimeout(ctx, 10*time.Second)
-		_, err := clientset.CoreV1().Pods(metav1.NamespaceAll).List(checkCtx, metav1.ListOptions{Limit: 1})
-		checkCancel()
-		if errors.IsForbidden(err) {
-			klog.Warningf("Cluster-wide pod listing is forbidden; disabling informer cache for this cluster")
-			cacheEnabled = false
-		}
-	}
 
 	var c client.Client
 	var apiReader client.Reader
-	if !cacheEnabled {
-		c, err = client.New(config, client.Options{
-			Scheme: runtimeScheme,
-		})
-		if err != nil {
-			cancel()
-			return nil, fmt.Errorf("failed to create client: %w", err)
-		}
-		apiReader = c
-	} else {
+	if cacheEnabled {
+		syncCtx, cancelSync := context.WithCancelCause(initCtx)
+		defer cancelSync(nil)
 		stripManagedFields := cache.TransformStripManagedFields()
-		mgr, err := manager.New(config, manager.Options{
-			Scheme:         runtimeScheme,
-			LeaderElection: false,
-			Metrics: metricsserver.Options{
-				BindAddress: "0", // Disable metrics server
-			},
-			Client: client.Options{
-				Cache: &client.CacheOptions{
-					DisableFor: []client.Object{
-						&metricsv1.PodMetrics{},
-						&metricsv1.NodeMetrics{},
-						&metricsv1beta1.PodMetrics{},
-						&metricsv1beta1.NodeMetrics{},
-						&corev1.Event{},
-					},
+		// Start the cache directly so we can stop it before the initial sync completes.
+		runtimeCluster, err := cluster.New(config, func(options *cluster.Options) {
+			options.Scheme = runtimeScheme
+			options.Client.Cache = &client.CacheOptions{
+				DisableFor: []client.Object{
+					&metricsv1.PodMetrics{},
+					&metricsv1.NodeMetrics{},
+					&metricsv1beta1.PodMetrics{},
+					&metricsv1beta1.NodeMetrics{},
+					&corev1.Event{},
 				},
-			},
-			Cache: cache.Options{
+			}
+			options.Cache = cache.Options{
 				DefaultTransform: stripManagedFields,
 				ByObject: map[client.Object]cache.ByObject{
 					&apiextensionsv1.CustomResourceDefinition{}: {
@@ -368,9 +345,12 @@ func NewClientWithContext(initCtx context.Context, config *rest.Config, opts Cli
 					},
 				},
 				DefaultWatchErrorHandler: func(ctx context.Context, r *toolscache.Reflector, err error) {
+					if errors.IsForbidden(err) {
+						cancelSync(err)
+					}
 					klog.V(2).Infof("informer watch error: %v", err)
 				},
-			},
+			}
 		})
 		if err != nil {
 			cancel()
@@ -378,7 +358,7 @@ func NewClientWithContext(initCtx context.Context, config *rest.Config, opts Cli
 		}
 
 		// Add field indexer for Pod spec.nodeName to enable efficient querying by node
-		if err := mgr.GetFieldIndexer().IndexField(initCtx, &corev1.Pod{}, "spec.nodeName", func(rawObj client.Object) []string {
+		if err := runtimeCluster.GetFieldIndexer().IndexField(initCtx, &corev1.Pod{}, "spec.nodeName", func(rawObj client.Object) []string {
 			pod := rawObj.(*corev1.Pod)
 			if pod.Spec.NodeName == "" {
 				return nil
@@ -392,24 +372,38 @@ func NewClientWithContext(initCtx context.Context, config *rest.Config, opts Cli
 			cancel()
 			return nil, err
 		}
-		go func() {
-			if err := mgr.Start(ctx); err != nil {
-				fmt.Printf("Error starting manager: %v\n", err)
+		go func(cacheCtx context.Context) {
+			if err := runtimeCluster.Start(cacheCtx); err != nil {
+				klog.Errorf("Failed to start informer cache: %v", err)
 			}
-		}()
-		syncCtx, syncCancel := context.WithTimeout(initCtx, cacheSyncTimeout())
-		defer syncCancel()
-		if !mgr.GetCache().WaitForCacheSync(syncCtx) {
+		}(ctx)
+		waitCtx, cancelWait := context.WithTimeout(syncCtx, cacheSyncTimeout())
+		defer cancelWait()
+		if runtimeCluster.GetCache().WaitForCacheSync(waitCtx) {
+			c = runtimeCluster.GetClient()
+			apiReader = runtimeCluster.GetAPIReader()
+		} else {
 			cancel()
 			if err := initCtx.Err(); err != nil {
 				return nil, err
 			}
-			return nil, fmt.Errorf("failed to wait for cache sync (timeout: %s); "+
-				"the cluster may be too large or the API server too slow. "+
-				"Consider increasing KITE_CACHE_SYNC_TIMEOUT or setting DISABLE_CACHE=true", cacheSyncTimeout())
+			if !errors.IsForbidden(context.Cause(waitCtx)) {
+				return nil, fmt.Errorf("failed to wait for cache sync (timeout: %s); "+
+					"the cluster may be too large or the API server too slow. "+
+					"Consider increasing KITE_CACHE_SYNC_TIMEOUT or setting DISABLE_CACHE=true", cacheSyncTimeout())
+			}
+			klog.Warning("Informer access forbidden, disabling cache for this cluster")
+			cacheEnabled = false
+			ctx, cancel = context.WithCancel(context.Background())
 		}
-		c = mgr.GetClient()
-		apiReader = mgr.GetAPIReader()
+	}
+	if !cacheEnabled {
+		c, err = client.New(config, client.Options{Scheme: runtimeScheme})
+		if err != nil {
+			cancel()
+			return nil, fmt.Errorf("failed to create client: %w", err)
+		}
+		apiReader = c
 	}
 
 	return &K8sClient{
