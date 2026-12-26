@@ -3,8 +3,10 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -20,8 +22,10 @@ import (
 	"github.com/zxh326/kite/pkg/rbac"
 	"github.com/zxh326/kite/pkg/scheduler"
 	"helm.sh/helm/v4/pkg/action"
-	chart "helm.sh/helm/v4/pkg/chart/v2"
+	"helm.sh/helm/v4/pkg/chart"
+	releasecommon "helm.sh/helm/v4/pkg/release/common"
 	release "helm.sh/helm/v4/pkg/release/v1"
+	"helm.sh/helm/v4/pkg/storage/driver"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/klog/v2"
@@ -75,6 +79,36 @@ func parseOptionalInt(args map[string]interface{}, key string, defaultVal int) i
 	}
 }
 
+// helmRevisionFromArgs rejects a revision that is not a whole number, which
+// parseOptionalInt would silently turn into "previous revision" while the
+// confirmation prompt shows the requested one. It runs at authorization, so
+// a bad revision is refused before any preview.
+func helmRevisionFromArgs(args map[string]interface{}) (int, error) {
+	raw, ok := args["revision"]
+	if !ok || raw == nil {
+		return 0, nil
+	}
+	switch v := raw.(type) {
+	case float64:
+		if v != math.Trunc(v) || v < 0 || v > math.MaxInt32 {
+			return 0, fmt.Errorf("revision must be a non-negative integer")
+		}
+		return int(v), nil
+	case int:
+		if v < 0 || v > math.MaxInt32 {
+			return 0, fmt.Errorf("revision must be a non-negative integer")
+		}
+		return v, nil
+	case int64:
+		if v < 0 || v > math.MaxInt32 {
+			return 0, fmt.Errorf("revision must be a non-negative integer")
+		}
+		return int(v), nil
+	default:
+		return 0, fmt.Errorf("revision must be a non-negative integer")
+	}
+}
+
 func parseHelmValuesYAML(args map[string]interface{}) (map[string]interface{}, bool, error) {
 	raw, ok := args["values"]
 	if !ok || raw == nil {
@@ -107,12 +141,15 @@ func parseHelmValuesYAML(args map[string]interface{}) (map[string]interface{}, b
 const redactedHelmValue = "KITE_REDACTED"
 
 var (
-	sensitiveHelmValueKey = regexp.MustCompile(`(?i)(password|passwd|secret|token|api_?key|credential|private_?key|basic_?auth|dsn|connection_?string)`)
+	sensitiveHelmValueKey = regexp.MustCompile(`(?i)(password|passwd|pwd|secret|token|api[-_.]?key|access[-_.]?key|credential|private[-_.]?key|basic[-_.]?auth|dsn|connection[-_.]?string|^pass$|[-_.]pass$)`)
 	helmSecretRefKey      = regexp.MustCompile(`(?i)(^existing|name$|ref$)`)
+	helmURLCredentials    = regexp.MustCompile(`^[^:/?#@\n]*:[^@\n]*(?:\n[^\s:=@]*)?@`)
 	errRedactedHelmValue  = fmt.Errorf("values contain the redacted placeholder %q; omit those keys so existing values are kept, or ask the user for the real value", redactedHelmValue)
 )
 
-// redactHelmValues returns a copy of values with string leaves under sensitive keys masked.
+// redactHelmValues returns a copy of values with scalar leaves under sensitive
+// keys masked. Non-string scalars are masked too: a numeric password or PIN
+// unmarshals as a number and would otherwise reach the AI provider verbatim.
 func redactHelmValues(v interface{}, sensitive bool) interface{} {
 	switch t := v.(type) {
 	case map[string]interface{}:
@@ -132,8 +169,43 @@ func redactHelmValues(v interface{}, sensitive bool) interface{} {
 		if sensitive && t != "" {
 			return redactedHelmValue
 		}
+		// A connection URL carries its password whatever the key is named.
+		return maskURLPasswords(t)
+	case nil, bool:
+		// Flags such as automountServiceAccountToken are config, not secrets.
+	default:
+		if sensitive {
+			return redactedHelmValue
+		}
 	}
 	return v
+}
+
+func maskURLPasswords(s string) string {
+	if !strings.Contains(s, "@") {
+		return s
+	}
+	parts := strings.Split(s, "://")
+	if u, err := url.Parse(s); err == nil && u.Host != "" && len(parts) <= 2 {
+		if _, ok := u.User.Password(); ok {
+			u.User = url.UserPassword(u.User.Username(), redactedHelmValue)
+			return u.String()
+		}
+		return s
+	}
+
+	// Mask the entire value when embedded or malformed credentials have ambiguous boundaries.
+	for _, part := range parts[1:] {
+		candidate := helmURLCredentials.FindString(part)
+		if candidate == "" {
+			continue
+		}
+		u, err := url.Parse("//" + candidate)
+		if err != nil || u.User != nil {
+			return redactedHelmValue
+		}
+	}
+	return s
 }
 
 func containsRedactedHelmValue(v interface{}) bool {
@@ -212,6 +284,9 @@ func requiredHelmToolPermissions(toolName string, args map[string]interface{}) (
 		}}, true, nil
 	case "rollback_helm_release":
 		if _, err := getRequiredString(args, "name"); err != nil {
+			return nil, true, err
+		}
+		if _, err := helmRevisionFromArgs(args); err != nil {
 			return nil, true, err
 		}
 		namespace, err := getRequiredString(args, "namespace")
@@ -860,7 +935,10 @@ func parseHelmUpgradeParams(args map[string]interface{}) (helmUpgradeParams, err
 	if namespace == common.AllNamespaces {
 		return helmUpgradeParams{}, fmt.Errorf("namespace must be a specific namespace")
 	}
-	chartURL, _ := args["chart_url"].(string)
+	chartURL, err := getRequiredString(args, "chart_url")
+	if err != nil {
+		return helmUpgradeParams{}, err
+	}
 	values, hasValues, err := parseHelmValuesYAML(args)
 	if err != nil {
 		return helmUpgradeParams{}, err
@@ -894,7 +972,7 @@ func parseHelmUpgradeParams(args map[string]interface{}) (helmUpgradeParams, err
 	return helmUpgradeParams{
 		Name:              name,
 		Namespace:         namespace,
-		ChartURL:          strings.TrimSpace(chartURL),
+		ChartURL:          chartURL,
 		RepositoryName:    strings.TrimSpace(repoName),
 		Source:            strings.TrimSpace(source),
 		Values:            values,
@@ -919,21 +997,34 @@ func runHelmUpgrade(ctx context.Context, cs *cluster.ClientSet, params helmUpgra
 		return nil, nil, err
 	}
 
-	var chartToUpgrade *chart.Chart
-	if params.ChartURL != "" {
-		repository, err := helmutil.ResolveChartRepository(params.RepositoryName, params.Source)
-		if err != nil {
-			return current, nil, fmt.Errorf("repository %q not found", params.RepositoryName)
+	// Helm upgrades against the deployed revision when the latest attempt failed.
+	if current.Info.Status != releasecommon.StatusDeployed && !current.Info.Status.IsPending() {
+		deployed, err := cfg.Releases.Deployed(params.Name)
+		if err != nil && !errors.Is(err, driver.ErrNoDeployedReleases) {
+			return nil, nil, err
 		}
-		chartToUpgrade, err = helmutil.LoadArchive(params.ChartURL, repository)
-		if err != nil {
-			return current, nil, err
+		if err == nil {
+			current, err = helmutil.ReleaseFromReleaser(deployed)
+			if err != nil {
+				return nil, nil, err
+			}
 		}
-	} else {
-		if current.Chart == nil {
-			return current, nil, fmt.Errorf("current release chart is missing; provide chart_url to upgrade")
-		}
-		chartToUpgrade = current.Chart
+	}
+
+	repository, err := helmutil.ResolveChartRepository(params.RepositoryName, params.Source)
+	if err != nil {
+		return current, nil, fmt.Errorf("repository %q not found", params.RepositoryName)
+	}
+	chartToUpgrade, err := helmutil.LoadArchive(params.ChartURL, repository)
+	if err != nil {
+		return current, nil, err
+	}
+	accessor, err := chart.NewAccessor(chartToUpgrade)
+	if err != nil {
+		return current, nil, err
+	}
+	if err := action.CheckDependencies(chartToUpgrade, accessor.MetaDependencies()); err != nil {
+		return current, nil, err
 	}
 
 	desc := params.Description
@@ -999,7 +1090,10 @@ func executeRollbackHelmRelease(_ context.Context, cs *cluster.ClientSet, user m
 	if namespace == common.AllNamespaces {
 		return "Error: namespace must be a specific namespace", true
 	}
-	revision := parseOptionalInt(args, "revision", 0)
+	revision, err := helmRevisionFromArgs(args)
+	if err != nil {
+		return "Error: " + err.Error(), true
+	}
 
 	cfg, err := helmActionConfig(cs, namespace)
 	if err != nil {
