@@ -97,6 +97,7 @@ func (cm *ClusterManager) GetClusterList(c *gin.Context) {
 			"impersonateGroupsPrefix":   cluster.ImpersonateGroupsPrefix,
 			"isDefault":                 cluster.IsDefault,
 			"prometheusURL":             cluster.PrometheusURL,
+			"prometheusUsername":        cluster.PrometheusUsername,
 			"config":                    "",
 		}
 		if cluster.ClusterAgent {
@@ -127,6 +128,8 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 		Description               string `json:"description"`
 		Config                    string `json:"config"`
 		PrometheusURL             string `json:"prometheusURL"`
+		PrometheusUsername        string `json:"prometheusUsername"`
+		PrometheusPassword        string `json:"prometheusPassword"`
 		InCluster                 bool   `json:"inCluster"`
 		ClusterAgent              bool   `json:"clusterAgent"`
 		Impersonate               bool   `json:"impersonate"`
@@ -143,6 +146,13 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 	req.ImpersonateGroupsPrefix = strings.TrimSpace(req.ImpersonateGroupsPrefix)
 	if err := model.ValidateImpersonationPrefixes(req.ImpersonateUsernamePrefix, req.ImpersonateGroupsPrefix); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	req.PrometheusUsername = strings.TrimSpace(req.PrometheusUsername)
+	if req.PrometheusUsername == "" {
+		req.PrometheusPassword = ""
+	} else if req.PrometheusPassword == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "prometheus password is required when username is set"})
 		return
 	}
 	if req.ClusterAgent {
@@ -194,6 +204,8 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 		Description:               req.Description,
 		Config:                    model.SecretString(req.Config),
 		PrometheusURL:             req.PrometheusURL,
+		PrometheusUsername:        req.PrometheusUsername,
+		PrometheusPassword:        model.SecretString(req.PrometheusPassword),
 		InCluster:                 req.InCluster,
 		ClusterAgent:              req.ClusterAgent,
 		ClusterAgentTokenHash:     clusterAgentTokenHash,
@@ -241,16 +253,18 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 	}
 
 	var req struct {
-		Name                      string `json:"name"`
-		Description               string `json:"description"`
-		Config                    string `json:"config"`
-		PrometheusURL             string `json:"prometheusURL"`
-		InCluster                 *bool  `json:"inCluster"`
-		Impersonate               *bool  `json:"impersonate"`
-		ImpersonateUsernamePrefix string `json:"impersonateUsernamePrefix"`
-		ImpersonateGroupsPrefix   string `json:"impersonateGroupsPrefix"`
-		IsDefault                 *bool  `json:"isDefault"`
-		Enabled                   *bool  `json:"enabled"`
+		Name                      string  `json:"name"`
+		Description               string  `json:"description"`
+		Config                    string  `json:"config"`
+		PrometheusURL             string  `json:"prometheusURL"`
+		PrometheusUsername        *string `json:"prometheusUsername"`
+		PrometheusPassword        *string `json:"prometheusPassword"`
+		InCluster                 *bool   `json:"inCluster"`
+		Impersonate               *bool   `json:"impersonate"`
+		ImpersonateUsernamePrefix string  `json:"impersonateUsernamePrefix"`
+		ImpersonateGroupsPrefix   string  `json:"impersonateGroupsPrefix"`
+		IsDefault                 *bool   `json:"isDefault"`
+		Enabled                   *bool   `json:"enabled"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -291,6 +305,26 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		"prometheus_url":              req.PrometheusURL,
 		"impersonate_username_prefix": req.ImpersonateUsernamePrefix,
 		"impersonate_groups_prefix":   req.ImpersonateGroupsPrefix,
+	}
+
+	if req.PrometheusUsername != nil {
+		prometheusUsername := strings.TrimSpace(*req.PrometheusUsername)
+		updates["prometheus_username"] = prometheusUsername
+		switch {
+		case prometheusUsername == "":
+			updates["prometheus_password"] = model.SecretString("")
+		case req.PrometheusPassword != nil && *req.PrometheusPassword != "":
+			updates["prometheus_password"] = model.SecretString(*req.PrometheusPassword)
+		case cluster.PrometheusPassword == "":
+			c.JSON(http.StatusBadRequest, gin.H{"error": "prometheus password is required when username is set"})
+			return
+		}
+	} else if req.PrometheusPassword != nil && *req.PrometheusPassword != "" {
+		if cluster.PrometheusUsername == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "prometheus username is required when password is set"})
+			return
+		}
+		updates["prometheus_password"] = model.SecretString(*req.PrometheusPassword)
 	}
 
 	if req.InCluster != nil {

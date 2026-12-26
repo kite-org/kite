@@ -323,7 +323,7 @@ func TestGetClientSet(t *testing.T) {
 func TestBuildClientSet(t *testing.T) {
 	t.Run("uses in-cluster constructor", func(t *testing.T) {
 		inClusterCalled := false
-		inClusterMock := mockey.Mock(createClientSetInCluster).To(func(name, prometheusURL string) (*ClientSet, error) {
+		inClusterMock := mockey.Mock(createClientSetInCluster).To(func(name, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
 			inClusterCalled = true
 			if name != "cluster-a" {
 				t.Fatalf("name = %q, want %q", name, "cluster-a")
@@ -331,12 +331,15 @@ func TestBuildClientSet(t *testing.T) {
 			if prometheusURL != "http://prometheus" {
 				t.Fatalf("prometheusURL = %q, want %q", prometheusURL, "http://prometheus")
 			}
+			if auth != (PrometheusAuth{}) {
+				t.Fatalf("auth = %#v, want empty", auth)
+			}
 			return &ClientSet{Name: name}, nil
 		}).Build()
 		defer inClusterMock.UnPatch()
 
-		fromConfigMock := mockey.Mock(createClientSetFromConfig).To(func(name, content, prometheusURL string) (*ClientSet, error) {
-			t.Fatalf("createClientSetFromConfig() unexpectedly called with name=%q content=%q prometheusURL=%q", name, content, prometheusURL)
+		fromConfigMock := mockey.Mock(createClientSetFromConfig).To(func(name, content, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
+			t.Fatalf("createClientSetFromConfig() unexpectedly called with name=%q content=%q prometheusURL=%q auth=%#v", name, content, prometheusURL, auth)
 			return nil, nil
 		}).Build()
 		defer fromConfigMock.UnPatch()
@@ -359,13 +362,13 @@ func TestBuildClientSet(t *testing.T) {
 
 	t.Run("uses kubeconfig constructor", func(t *testing.T) {
 		fromConfigCalled := false
-		inClusterMock := mockey.Mock(createClientSetInCluster).To(func(name, prometheusURL string) (*ClientSet, error) {
-			t.Fatalf("createClientSetInCluster() unexpectedly called with name=%q prometheusURL=%q", name, prometheusURL)
+		inClusterMock := mockey.Mock(createClientSetInCluster).To(func(name, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
+			t.Fatalf("createClientSetInCluster() unexpectedly called with name=%q prometheusURL=%q auth=%#v", name, prometheusURL, auth)
 			return nil, nil
 		}).Build()
 		defer inClusterMock.UnPatch()
 
-		fromConfigMock := mockey.Mock(createClientSetFromConfig).To(func(name, content, prometheusURL string) (*ClientSet, error) {
+		fromConfigMock := mockey.Mock(createClientSetFromConfig).To(func(name, content, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
 			fromConfigCalled = true
 			if name != "cluster-b" {
 				t.Fatalf("name = %q, want %q", name, "cluster-b")
@@ -375,6 +378,9 @@ func TestBuildClientSet(t *testing.T) {
 			}
 			if prometheusURL != "http://prometheus" {
 				t.Fatalf("prometheusURL = %q, want %q", prometheusURL, "http://prometheus")
+			}
+			if auth != (PrometheusAuth{}) {
+				t.Fatalf("auth = %#v, want empty", auth)
 			}
 			return &ClientSet{Name: name}, nil
 		}).Build()

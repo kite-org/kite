@@ -38,6 +38,8 @@ type ClusterConfig struct {
 	Description               string `yaml:"description"`
 	Config                    string `yaml:"config"`
 	PrometheusURL             string `yaml:"prometheusURL"`
+	PrometheusUsername        string `yaml:"prometheusUsername"`
+	PrometheusPassword        string `yaml:"prometheusPassword"`
 	InCluster                 bool   `yaml:"inCluster"`
 	Impersonate               bool   `yaml:"impersonate"`
 	ImpersonateUsernamePrefix string `yaml:"impersonateUsernamePrefix"`
@@ -282,6 +284,8 @@ func applyClusters(clusters []ClusterConfig) error {
 				Description:               c.Description,
 				Config:                    model.SecretString(c.Config),
 				PrometheusURL:             c.PrometheusURL,
+				PrometheusUsername:        c.PrometheusUsername,
+				PrometheusPassword:        model.SecretString(c.PrometheusPassword),
 				InCluster:                 c.InCluster,
 				Impersonate:               c.Impersonate,
 				ImpersonateUsernamePrefix: usernamePrefix,

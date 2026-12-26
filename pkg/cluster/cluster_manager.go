@@ -50,6 +50,7 @@ type ClientSet struct {
 	DiscoveredPrometheusURL string
 	config                  string
 	prometheusURL           string
+	prometheusAuth          PrometheusAuth
 	clusterAgentGeneration  uint64
 	impersonatedClients     *expirable.LRU[string, impersonatedClientEntry]
 }
@@ -86,22 +87,22 @@ func getServerVersionWithTimeout(clientSet kubernetes.Interface, timeout time.Du
 	return discoveryClient.ServerVersion()
 }
 
-func createClientSetInCluster(name, prometheusURL string) (*ClientSet, error) {
+func createClientSetInCluster(name, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
 	config, err := rest.InClusterConfig()
 	if err != nil {
 		return nil, err
 	}
 
-	return newClientSet(name, config, prometheusURL)
+	return newClientSet(name, config, prometheusURL, auth)
 }
 
-func createClientSetFromConfig(name, content, prometheusURL string) (*ClientSet, error) {
+func createClientSetFromConfig(name, content, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
 	restConfig, err := clientcmd.RESTConfigFromKubeConfig([]byte(content))
 	if err != nil {
 		klog.Warningf("Failed to create REST config for cluster %s: %v", name, err)
 		return nil, err
 	}
-	cs, err := newClientSet(name, restConfig, prometheusURL)
+	cs, err := newClientSet(name, restConfig, prometheusURL, auth)
 	if err != nil {
 		return nil, err
 	}
@@ -110,14 +111,15 @@ func createClientSetFromConfig(name, content, prometheusURL string) (*ClientSet,
 	return cs, nil
 }
 
-func newClientSet(name string, k8sConfig *rest.Config, prometheusURL string) (*ClientSet, error) {
-	return newClientSetWithOptions(name, k8sConfig, prometheusURL, kube.ClientOptions{})
+func newClientSet(name string, k8sConfig *rest.Config, prometheusURL string, auth PrometheusAuth) (*ClientSet, error) {
+	return newClientSetWithOptions(name, k8sConfig, prometheusURL, auth, kube.ClientOptions{})
 }
 
-func newClientSetWithOptions(name string, k8sConfig *rest.Config, prometheusURL string, opts kube.ClientOptions) (*ClientSet, error) {
+func newClientSetWithOptions(name string, k8sConfig *rest.Config, prometheusURL string, auth PrometheusAuth, opts kube.ClientOptions) (*ClientSet, error) {
 	cs := &ClientSet{
-		Name:          name,
-		prometheusURL: prometheusURL,
+		Name:           name,
+		prometheusURL:  prometheusURL,
+		prometheusAuth: auth,
 	}
 	var err error
 	cs.K8sClient, err = kube.NewClientWithOptions(k8sConfig, opts)
@@ -150,7 +152,7 @@ func newClientSetWithOptions(name string, k8sConfig *rest.Config, prometheusURL 
 			rt = transport
 			klog.Infof("Using cluster agent TCP proxy for Prometheus in cluster %s", name)
 		}
-		cs.PromClient, err = prometheus.NewClientWithRoundTripper(prometheusURL, rt)
+		cs.PromClient, err = prometheus.NewClientWithRoundTripper(prometheusURL, withPrometheusAuth(rt, auth))
 		if err != nil {
 			klog.Warningf("Failed to create Prometheus client for cluster %s, some features may not work as expected, err: %v", name, err)
 		}
@@ -461,9 +463,11 @@ func shouldUpdateCluster(cs *ClientSet, cluster *model.Cluster) bool {
 		return true
 	}
 
-	// prometheus URL change
-	if cs.prometheusURL != cluster.PrometheusURL {
-		klog.Infof("Prometheus URL changed for cluster %s, updating", cluster.Name)
+	// prometheus URL or authentication change
+	if cs.prometheusURL != cluster.PrometheusURL ||
+		cs.prometheusAuth.Username != cluster.PrometheusUsername ||
+		cs.prometheusAuth.Password != string(cluster.PrometheusPassword) {
+		klog.Infof("Prometheus configuration changed for cluster %s, updating", cluster.Name)
 		return true
 	}
 
@@ -581,7 +585,7 @@ func (cs *ClientSet) ForUser(user model.User) (*ClientSet, error) {
 			if err != nil {
 				return nil, err
 			}
-			promClient, err = prometheus.NewClientWithRoundTripper(promURL, proxyTransport)
+			promClient, err = prometheus.NewClientWithRoundTripper(promURL, withPrometheusAuth(proxyTransport, cs.prometheusAuth))
 			if err != nil {
 				return nil, err
 			}
@@ -602,13 +606,14 @@ func (cs *ClientSet) ForUser(user model.User) (*ClientSet, error) {
 }
 
 func buildClientSet(cluster *model.Cluster) (*ClientSet, error) {
+	auth := prometheusAuthFromCluster(cluster)
 	if !cluster.Impersonate {
 		var cs *ClientSet
 		var err error
 		if cluster.InCluster {
-			cs, err = createClientSetInCluster(cluster.Name, cluster.PrometheusURL)
+			cs, err = createClientSetInCluster(cluster.Name, cluster.PrometheusURL, auth)
 		} else {
-			cs, err = createClientSetFromConfig(cluster.Name, string(cluster.Config), cluster.PrometheusURL)
+			cs, err = createClientSetFromConfig(cluster.Name, string(cluster.Config), cluster.PrometheusURL, auth)
 		}
 		if err != nil {
 			return nil, err
@@ -630,7 +635,7 @@ func buildClientSet(cluster *model.Cluster) (*ClientSet, error) {
 	if err != nil {
 		return nil, err
 	}
-	cs, err := newClientSetWithOptions(cluster.Name, restConfig, cluster.PrometheusURL, kube.ClientOptions{DisableCache: true})
+	cs, err := newClientSetWithOptions(cluster.Name, restConfig, cluster.PrometheusURL, auth, kube.ClientOptions{DisableCache: true})
 	if err != nil {
 		return nil, err
 	}
@@ -649,7 +654,7 @@ func (cm *ClusterManager) buildClientSet(cluster *model.Cluster) (*ClientSet, er
 	if err != nil {
 		return nil, err
 	}
-	clientSet, err := newClientSetWithOptions(cluster.Name, config, cluster.PrometheusURL, kube.ClientOptions{DisableCache: cluster.Impersonate})
+	clientSet, err := newClientSetWithOptions(cluster.Name, config, cluster.PrometheusURL, prometheusAuthFromCluster(cluster), kube.ClientOptions{DisableCache: cluster.Impersonate})
 	if err != nil {
 		return nil, err
 	}

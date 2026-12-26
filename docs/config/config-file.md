@@ -240,6 +240,8 @@ The super user is created on first startup if it doesn't exist. On subsequent st
 | `description`               | string  | Cluster description                                                           | No       |
 | `config`                    | string  | Kubeconfig YAML content                                                       | No *     |
 | `prometheusURL`             | string  | Prometheus endpoint URL                                                       | No       |
+| `prometheusUsername`        | string  | Prometheus HTTP Basic Auth username                                           | No       |
+| `prometheusPassword`        | string  | Prometheus HTTP Basic Auth password                                           | No       |
 | `inCluster`                 | boolean | Use in-cluster service account                                                | No       |
 | `impersonate`               | boolean | Enable [Kubernetes Impersonation](./impersonation) (`false` by default)       | No       |
 | `impersonateUsernamePrefix` | string  | Optional prefix prepended to `Impersonate-User` (e.g., `oidc:`)               | No       |
