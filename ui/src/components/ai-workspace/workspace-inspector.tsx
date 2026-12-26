@@ -154,7 +154,10 @@ export function WorkspaceInspector() {
                   )}
                 </div>
               </div>
-              <Badge variant="outline" className="uppercase text-xs">
+              <Badge
+                variant="outline"
+                className="text-2xs uppercase tracking-[0.06em]"
+              >
                 {inspectedTool.artifact.operation || 'apply'}
               </Badge>
             </div>
@@ -290,7 +293,7 @@ export function WorkspaceInspector() {
               </div>
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
                 <div>
-                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="mb-1 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                     Arguments
                   </div>
                   <pre className="overflow-x-auto rounded-md border bg-muted/40 p-2.5 font-mono text-xs whitespace-pre-wrap break-all">
@@ -299,7 +302,7 @@ export function WorkspaceInspector() {
                 </div>
                 {inspectedTool.result !== undefined && (
                   <div>
-                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className="mb-1 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                       Result
                     </div>
                     <pre

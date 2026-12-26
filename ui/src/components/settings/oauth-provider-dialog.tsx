@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 
 interface OAuthProviderDialogProps {
@@ -159,14 +158,12 @@ function OAuthProviderDialogContent({
             : t('oauthManagement.dialog.createTitle', 'Add OAuth Provider')}
         </DialogTitle>
       </DialogHeader>
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-7">
         {/* Section 1: Name & Scopes */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <h3 className="text-lg font-medium">
-              {t('common.fields.basicInformation', 'Basic Information')}
-            </h3>
-          </div>
+        <div className="space-y-3.5">
+          <h3 className="text-sm font-semibold text-foreground">
+            {t('common.fields.basicInformation', 'Basic Information')}
+          </h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="name">
@@ -240,14 +237,11 @@ function OAuthProviderDialogContent({
             </div>
           </div>
         </div>
-        <Separator />
         {/* Section 2: URLs & Issuer */}
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <h3 className="text-lg font-medium">
-              {t('common.fields.oauthEndpoints', 'OAuth Endpoints')}
-            </h3>
-          </div>
+        <div className="space-y-3.5">
+          <h3 className="text-sm font-semibold text-foreground">
+            {t('common.fields.oauthEndpoints', 'OAuth Endpoints')}
+          </h3>
           <div className="space-y-2">
             <Label htmlFor="issuer">
               {t('oauthManagement.dialog.issuer', 'Issuer')}
@@ -310,14 +304,11 @@ function OAuthProviderDialogContent({
             </div>
           </div>
         </div>
-        <Separator />
         {/* Section 3: Advanced OIDC Details */}
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <h3 className="text-lg font-medium">
-              {t('common.fields.advancedSettings', 'Advanced Settings')}
-            </h3>
-          </div>
+        <div className="space-y-3.5">
+          <h3 className="text-sm font-semibold text-foreground">
+            {t('common.fields.advancedSettings', 'Advanced Settings')}
+          </h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="usernameClaim">
@@ -363,10 +354,9 @@ function OAuthProviderDialogContent({
             </div>
           </div>
         </div>
-        <Separator />
         {/* Section 4: Enable */}
-        <div className="space-y-4">
-          <h3 className="text-lg font-medium">
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold text-foreground">
             {t('common.fields.status', 'Status')}
           </h3>
           <div className="flex items-center space-x-2">

@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/select'
 
 import { ConnectionIndicator } from './connection-indicator'
+import { useFont } from './font-provider'
 import { NetworkSpeedIndicator } from './network-speed-indicator'
 import { ContainerSelector } from './selector/container-selector'
 import { PodSelector } from './selector/pod-selector'
@@ -100,6 +101,9 @@ export function Terminal({
     }
   )
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const { monoFontFamily } = useFont()
+  const monoFontFamilyRef = useRef(monoFontFamily)
+  monoFontFamilyRef.current = monoFontFamily
 
   const terminalRef = useRef<HTMLDivElement>(null)
   const xtermRef = useRef<XTerm | null>(null)
@@ -194,6 +198,13 @@ export function Terminal({
     }
   }, [])
 
+  useEffect(() => {
+    if (xtermRef.current) {
+      xtermRef.current.options.fontFamily = monoFontFamily
+      fitAddonRef.current?.fit()
+    }
+  }, [monoFontFamily])
+
   // Handle font size change and persist to localStorage
   const handleFontSizeChange = useCallback((size: number) => {
     setFontSize(size)
@@ -277,7 +288,7 @@ export function Terminal({
 
     const currentTheme = TERMINAL_THEMES[terminalTheme]
     const terminal = new XTerm({
-      fontFamily: '"Maple Mono", Monaco, Menlo, "Ubuntu Mono", monospace',
+      fontFamily: monoFontFamilyRef.current,
       fontSize,
       theme: {
         background: currentTheme.background,

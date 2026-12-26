@@ -97,7 +97,7 @@ export function ConfigMapDetail(props: { namespace: string; name: string }) {
               )}
               {binaryDataCount > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <p className="text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                     Binary Data
                   </p>
                   <KeyValueDataViewer

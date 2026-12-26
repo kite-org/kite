@@ -156,15 +156,15 @@ export function GeneralManagement() {
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        <div className="rounded-lg border">
-          <div className="flex items-center justify-between p-3">
+      <CardContent className="space-y-6">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-4">
             <div className="space-y-1">
               <Label className="flex items-center gap-2 text-sm font-medium">
                 <IconTerminal2 className="h-4 w-4" />
                 {t('generalManagement.kubectl.title', 'Kubectl')}
               </Label>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-pretty text-muted-foreground">
                 {t(
                   'generalManagement.kubectl.description',
                   'Enable kubectl terminal and configure runtime image.'
@@ -180,7 +180,7 @@ export function GeneralManagement() {
           </div>
 
           {formData.kubectlEnabled && (
-            <div className="space-y-2 border-t p-3">
+            <div className="space-y-1.5">
               <Label htmlFor="general-kubectl-image">
                 {t('generalManagement.kubectl.form.image', 'Image')}
               </Label>
@@ -199,13 +199,13 @@ export function GeneralManagement() {
           )}
         </div>
 
-        <div className="rounded-lg border p-3">
+        <div className="space-y-2.5">
           <div className="space-y-1">
             <Label className="flex items-center gap-2 text-sm font-medium">
               <IconTerminal2 className="h-4 w-4" />
               {t('generalManagement.nodeTerminal.title', 'Node Terminal')}
             </Label>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-pretty text-muted-foreground">
               {t(
                 'generalManagement.nodeTerminal.description',
                 'Configure runtime image used for node terminal sessions.'
@@ -213,7 +213,7 @@ export function GeneralManagement() {
             </p>
           </div>
 
-          <div className="mt-3 space-y-2">
+          <div className="space-y-1.5">
             <Label htmlFor="general-node-terminal-image">
               {t('generalManagement.nodeTerminal.form.image', 'Image')}
             </Label>
@@ -231,13 +231,13 @@ export function GeneralManagement() {
           </div>
         </div>
 
-        <div className="rounded-lg border p-3">
+        <div className="space-y-2.5">
           <div className="space-y-1">
             <Label className="flex items-center gap-2 text-sm font-medium">
               <IconLink className="h-4 w-4" />
               {t('generalManagement.clusterAgent.title', 'Cluster Agent Image')}
             </Label>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-pretty text-muted-foreground">
               {t(
                 'generalManagement.clusterAgent.description',
                 'Container image used when generating the Cluster Agent manifest for Cluster Agent clusters.'
@@ -245,7 +245,7 @@ export function GeneralManagement() {
             </p>
           </div>
 
-          <div className="mt-3 space-y-2">
+          <div className="space-y-1.5">
             <Label htmlFor="general-cluster-agent-image">
               {t('generalManagement.clusterAgent.form.image', 'Image')}
             </Label>
@@ -263,7 +263,7 @@ export function GeneralManagement() {
           </div>
         </div>
 
-        <div className="rounded-lg border p-3">
+        <div className="space-y-2.5">
           <div className="space-y-1">
             <Label className="flex items-center gap-2 text-sm font-medium">
               <IconPuzzle className="h-4 w-4" />
@@ -271,13 +271,13 @@ export function GeneralManagement() {
             </Label>
             <p
               id="general-plugin-catalog-description"
-              className="text-xs text-muted-foreground"
+              className="text-xs text-pretty text-muted-foreground"
             >
               {t('generalManagement.pluginCatalog.description')}
             </p>
           </div>
 
-          <div className="mt-3 space-y-2">
+          <div className="space-y-1.5">
             <Label htmlFor="general-plugin-catalog-url">
               {t('generalManagement.pluginCatalog.url')}
             </Label>
@@ -297,7 +297,7 @@ export function GeneralManagement() {
           </div>
         </div>
 
-        <div className="rounded-lg border p-3">
+        <div className="space-y-2.5">
           <div className="space-y-1">
             <Label className="flex items-center gap-2 text-sm font-medium">
               <IconServer className="h-4 w-4" />
@@ -306,14 +306,14 @@ export function GeneralManagement() {
                 'Allowed Private Image Registries'
               )}
             </Label>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-pretty text-muted-foreground">
               {t(
                 'generalManagement.allowedImageRegistries.description',
                 'Allow image tag lookups against private or internal registries (one per line, e.g. harbor.internal, 10.0.0.5:5000, *.corp.local). Public registries are allowed by default.'
               )}
             </p>
             {isAllowedImageRegistriesManaged && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-pretty text-muted-foreground">
                 {t(
                   'generalManagement.allowedImageRegistries.managedByConfig',
                   'Allowed image registries are managed by the configuration file and are read-only here.'
@@ -322,7 +322,7 @@ export function GeneralManagement() {
             )}
           </div>
 
-          <div className="mt-3 space-y-2">
+          <div className="space-y-1.5">
             <Label htmlFor="general-allowed-image-registries">
               {t(
                 'generalManagement.allowedImageRegistries.form.registries',
@@ -347,12 +347,12 @@ export function GeneralManagement() {
           </div>
         </div>
 
-        <div className="rounded-lg border">
-          <div className="p-3">
+        <div className="space-y-3">
+          <div className="space-y-1">
             <Label className="text-sm font-medium">
               {t('generalManagement.runtime.title', 'Runtime')}
             </Label>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="text-xs text-pretty text-muted-foreground">
               {t(
                 'generalManagement.runtime.description',
                 'Configure analytics and version checking behavior.'
@@ -360,49 +360,51 @@ export function GeneralManagement() {
             </p>
           </div>
 
-          <div className="flex items-center justify-between border-t p-3">
-            <Label htmlFor="general-enable-analytics" className="text-sm">
-              {t(
-                'generalManagement.runtime.form.enableAnalytics',
-                'Enable analytics'
-              )}
-            </Label>
-            <Switch
-              id="general-enable-analytics"
-              checked={formData.enableAnalytics}
-              onCheckedChange={(checked) =>
-                setFormData((prev) => ({ ...prev, enableAnalytics: checked }))
-              }
-            />
-          </div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="general-enable-analytics" className="text-sm">
+                {t(
+                  'generalManagement.runtime.form.enableAnalytics',
+                  'Enable analytics'
+                )}
+              </Label>
+              <Switch
+                id="general-enable-analytics"
+                checked={formData.enableAnalytics}
+                onCheckedChange={(checked) =>
+                  setFormData((prev) => ({ ...prev, enableAnalytics: checked }))
+                }
+              />
+            </div>
 
-          <div className="flex items-center justify-between border-t p-3">
-            <Label htmlFor="general-enable-version-check" className="text-sm">
-              {t(
-                'generalManagement.runtime.form.enableVersionCheck',
-                'Enable version check'
-              )}
-            </Label>
-            <Switch
-              id="general-enable-version-check"
-              checked={formData.enableVersionCheck}
-              onCheckedChange={(checked) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  enableVersionCheck: checked,
-                }))
-              }
-            />
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="general-enable-version-check" className="text-sm">
+                {t(
+                  'generalManagement.runtime.form.enableVersionCheck',
+                  'Enable version check'
+                )}
+              </Label>
+              <Switch
+                id="general-enable-version-check"
+                checked={formData.enableVersionCheck}
+                onCheckedChange={(checked) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    enableVersionCheck: checked,
+                  }))
+                }
+              />
+            </div>
           </div>
         </div>
 
-        <div className="rounded-lg border p-3">
+        <div className="space-y-2.5">
           <div className="space-y-1">
             <Label className="flex items-center gap-2 text-sm font-medium">
               <IconMessage className="h-4 w-4" />
               {t('generalManagement.loginPrompt.title', 'Login Prompt')}
             </Label>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-pretty text-muted-foreground">
               {t(
                 'generalManagement.loginPrompt.description',
                 'Show a custom message on the login page.'
@@ -410,7 +412,7 @@ export function GeneralManagement() {
             </p>
           </div>
 
-          <div className="mt-3 space-y-2">
+          <div className="space-y-1.5">
             <Label htmlFor="general-login-prompt">
               {t('generalManagement.loginPrompt.form.message', 'Message')}
             </Label>
@@ -431,7 +433,7 @@ export function GeneralManagement() {
           </div>
         </div>
 
-        <div className="flex justify-end">
+        <div className="flex justify-end pt-2">
           <Button onClick={handleSave} disabled={mutation.isPending}>
             {t('common.actions.save', 'Save')}
           </Button>

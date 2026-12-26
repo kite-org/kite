@@ -1,21 +1,79 @@
 @custom-variant dark (&:is(.dark *));
 
-/* maple-mono-latin-400-normal */
+/* inter-latin-wght-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@/assets/fonts/inter-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  ascent-override: 90.49%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+  size-adjust: 107.06%;
+}
+
+/* maple-mono-latin-400/500/600-normal */
 @font-face {
   font-family: 'Maple Mono';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src:
-    url('@/assets/fonts/maple-mono-latin-400-normal.woff2') format('woff2'),
-    url('@/assets/fonts/maple-mono-latin-400-normal.woff') format('woff');
+  src: url('@/assets/fonts/maple-mono-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Maple Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@/assets/fonts/maple-mono-latin-500-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Maple Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@/assets/fonts/maple-mono-latin-600-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Maple Mono Fallback';
+  src: local('Menlo'), local('Consolas'), local('Courier New');
+  ascent-override: 104%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+  size-adjust: 100%;
 }
 
 /* jetbrains-mono-latin-wght-normal */
 @font-face {
   font-family: 'JetBrains Mono';
   font-style: normal;
-  font-display: auto;
+  font-display: swap;
   font-weight: 100 800;
   src: url('@/assets/fonts/jetbrains-mono-latin-wght-normal.woff2')
     format('woff2-variations');
@@ -25,21 +83,41 @@
     U+2215, U+FEFF, U+FFFD;
 }
 
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('Menlo'), local('Consolas'), local('Courier New');
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+  size-adjust: 100%;
+}
+
 /*
   Font families
   - --font-sans holds the system UI font stack
-  - --font-mono enforces Maple Mono for all monospace usages
-  - --app-font-sans controls the app's primary font; defaults to --font-sans
+  - --font-mono-system holds the system monospace stack
+  - --app-font-sans controls the app's primary interface font
+  - --app-font-prose keeps long-form docs proportional even when a mono UI font is selected
+  - --app-font-mono controls code, YAML, log, and terminal monospace usages
 */
 :root {
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
     Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
     'Segoe UI Symbol', 'Noto Color Emoji';
-  --font-mono:
-    'Maple Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    'Liberation Mono', 'Courier New', monospace;
+  --font-mono-system:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
   --app-font-sans: var(--font-sans);
+  --app-font-prose: var(--font-sans);
+  --app-font-mono: 'Maple Mono', 'Maple Mono Fallback', var(--font-mono-system);
+  --font-mono: var(--app-font-mono);
+}
+
+/* Distinct lowercase 'l' and optical sizing when Inter Variable is active. */
+html[data-font='inter'] {
+  font-optical-sizing: auto;
+  font-feature-settings: 'cv05' 1;
 }
 
 /* Grayscale smoothing only in dark mode; light mode keeps native stroke weight. */
@@ -52,11 +130,19 @@ body {
   font-family: var(--app-font-sans);
 }
 
+/* Disable programming ligatures in form inputs so URLs and paths stay literal. */
+input,
+textarea {
+  font-feature-settings:
+    'liga' 0,
+    'calt' 0;
+}
+
 code,
 pre,
 kbd,
 samp {
-  font-family: var(--font-mono);
+  font-family: var(--app-font-mono);
 }
 
 /* Ensure Tailwind font utility classes respect current choice */
@@ -64,13 +150,29 @@ samp {
   font-family: var(--app-font-sans) !important;
 }
 .font-mono {
-  font-family: var(--font-mono) !important;
+  font-family: var(--app-font-mono) !important;
 }
 
 @theme inline {
-  /* Compact body size at 100% root scale; text-xs (12px) is the floor. */
+  /* Dense UI type scale: 11px / 12px / 13px / 14px / 16px, with size-tuned headings. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
   --text-sm: 0.8125rem;
   --text-sm--line-height: 1.25rem;
+  --text-md: 0.875rem;
+  --text-md--line-height: 1.375rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-lg--letter-spacing: -0.015em;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.625rem;
+  --text-xl--letter-spacing: -0.02em;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.875rem;
+  --text-2xl--letter-spacing: -0.025em;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.125rem;
+  --text-3xl--letter-spacing: -0.03em;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -204,7 +306,7 @@ body {
 }
 
 .ai-markdown {
-  line-height: 1.5;
+  line-height: 1.6;
   overflow-wrap: break-word;
 }
 
@@ -216,8 +318,13 @@ body {
   margin-bottom: 0;
 }
 
+.ai-markdown :where(p, ul, ol, blockquote, h1, h2, h3, h4) {
+  max-width: 68ch;
+}
+
 .ai-markdown p {
-  margin: 0.4em 0;
+  margin: 0.6em 0;
+  text-wrap: pretty;
 }
 
 .ai-markdown h1,
@@ -225,15 +332,18 @@ body {
 .ai-markdown h3,
 .ai-markdown h4 {
   font-weight: 600;
-  margin: 0.6em 0 0.3em;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  margin: 1.25em 0 0.4em;
 }
 
 .ai-markdown h1 {
-  font-size: 1.15em;
+  font-size: 1.2em;
 }
 
 .ai-markdown h2 {
-  font-size: 1.08em;
+  font-size: 1.1em;
 }
 
 .ai-markdown h3 {
@@ -242,7 +352,7 @@ body {
 
 .ai-markdown ul,
 .ai-markdown ol {
-  margin: 0.3em 0;
+  margin: 0.45em 0;
 }
 
 .ai-markdown ul {
@@ -256,11 +366,11 @@ body {
 }
 
 .ai-markdown li {
-  margin: 0.15em 0;
+  margin: 0.2em 0;
 }
 
 .ai-markdown code {
-  font-family: var(--font-mono);
+  font-family: var(--app-font-mono);
   font-size: 0.85em;
   background: var(--background);
   border: 1px solid var(--border);
@@ -269,39 +379,41 @@ body {
 }
 
 .ai-markdown pre {
-  margin: 0.4em 0;
-  padding: 0.6em 0.8em;
+  margin: 0.65em 0;
+  padding: 0.65em 0.85em;
   background: var(--background);
   border: 1px solid var(--border);
   border-radius: 0.375rem;
   overflow-x: auto;
+  line-height: 1.5;
 }
 
 .ai-markdown pre code {
   background: none;
   border: none;
   padding: 0;
-  font-size: 0.82em;
+  font-size: 0.84em;
 }
 
 .ai-markdown blockquote {
-  margin: 0.4em 0;
-  padding-left: 0.8em;
+  margin: 0.65em 0;
+  padding-left: 0.9em;
   border-left: 3px solid var(--border);
   color: var(--muted-foreground);
 }
 
 .ai-markdown table {
   border-collapse: collapse;
-  margin: 0.4em 0;
+  margin: 0.65em 0;
   font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
   width: 100%;
 }
 
 .ai-markdown th,
 .ai-markdown td {
   border: 1px solid var(--border);
-  padding: 0.3em 0.6em;
+  padding: 0.35em 0.65em;
   text-align: left;
 }
 
@@ -311,7 +423,7 @@ body {
 }
 
 .ai-markdown hr {
-  margin: 0.5em 0;
+  margin: 1em 0;
   border: none;
   border-top: 1px solid var(--border);
 }

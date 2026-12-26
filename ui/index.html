@@ -6,15 +6,48 @@
     <link rel="icon" type="image/svg+xml" href="/src/assets/icon.svg" />
     <title>Kite</title>
     <script>
-      // Apply the saved display scale before first paint; keep in sync with display-scale-provider.tsx.
+      // Apply saved display scale and fonts before first paint; keep in sync with display-scale-provider.tsx and font-provider.tsx.
       try {
+        var root = document.documentElement
         var scale = Number(localStorage.getItem('kite-display-scale'))
         if (scale) {
           scale = Math.min(115, Math.max(85, Math.round(scale / 5) * 5))
-          document.documentElement.style.setProperty(
-            '--app-display-scale',
-            scale + '%'
+          root.style.setProperty('--app-display-scale', scale + '%')
+        }
+
+        var font = localStorage.getItem('vite-ui-font')
+        if (font === 'inter') {
+          root.dataset.font = 'inter'
+          root.style.setProperty(
+            '--app-font-sans',
+            "'Inter', 'Inter Fallback', var(--font-sans)"
           )
+          root.style.setProperty(
+            '--app-font-prose',
+            "'Inter', 'Inter Fallback', var(--font-sans)"
+          )
+        } else if (font === 'maple') {
+          root.dataset.font = 'maple'
+          root.style.setProperty(
+            '--app-font-sans',
+            "'Maple Mono', 'Maple Mono Fallback', var(--font-sans)"
+          )
+        } else if (font === 'jetbrains') {
+          root.dataset.font = 'jetbrains'
+          root.style.setProperty(
+            '--app-font-sans',
+            "'JetBrains Mono', 'JetBrains Mono Fallback', var(--font-sans)"
+          )
+        }
+
+        var mono = localStorage.getItem('kite-mono-font')
+        if (mono === 'jetbrains') {
+          root.style.setProperty(
+            '--app-font-mono',
+            "'JetBrains Mono', 'JetBrains Mono Fallback', var(--font-mono-system)"
+          )
+        } else if (mono === 'system') {
+          root.style.setProperty('--app-font-mono', 'var(--font-mono-system)')
         }
       } catch (e) {}
     </script>
