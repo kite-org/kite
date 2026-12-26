@@ -109,8 +109,8 @@ func NewClientWithRoundTripper(prometheusURL string, rt http.RoundTripper) (*Cli
 
 const (
 	virtualNetDevicePattern   = `lo|veth.*|docker.*|flannel.*|cali.*|cbr.*|cni.*|cilium.*|lxc.*|virbr.*|br-.*|tunl.*|kube-ipvs.*`
-	physicalDiskDevicePattern = `(/dev/)?(mmcblk.p.+|nvme.+|rbd.+|sd.+|vd.+|xvd.+|dm-.+|md.+|dasd.+)`
-	excludedNodeFstypes       = `tmpfs|ramfs|overlay|squashfs|nsfs|autofs|cgroup2?|devtmpfs|proc|sysfs|tracefs`
+	physicalDiskDevicePattern = `(/dev/)?(mmcblk[0-9]+|nvme[0-9]+n[0-9]+|rbd[0-9]+|sd[a-z]+|vd[a-z]+|xvd[a-z]+|dm-[0-9]+|md[0-9]+|dasd[a-z]+)`
+	excludedNodeFstypes       = `tmpfs|ramfs|overlay|squashfs|nsfs|autofs|cgroup2?|devtmpfs|proc|sysfs|tracefs|fuse(\..*)?|nfs4?|cifs|smb3|ceph|glusterfs|lustre|9p|virtiofs`
 	workloadPodSuffixPattern  = `([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)`
 )
 
@@ -236,23 +236,28 @@ func (c *Client) GetResourceUsageHistoryWithRange(ctx context.Context, instance 
 	}
 
 	containerCond := strings.Join(conditions, ",")
-	// Query CPU usage percentage - deduplicate kube_node_status_allocatable across HA kube-state-metrics replicas
-	cpuQuery := fmt.Sprintf(`sum(rate(container_cpu_usage_seconds_total{%s}[%s])) / clamp_min(sum(max by (node) (kube_node_status_allocatable{%s})), 1e-9) * 100`, containerCond, rateWindow, strings.Join(cpuConditions, ","))
-	cpuData, err := c.queryRange(ctx, cpuQuery, start, now, step)
-	if err != nil {
-		return nil, fmt.Errorf("error querying CPU usage: %w", err)
-	}
-
-	// Query Memory usage percentage - deduplicate restarting container instances and HA kube-state-metrics replicas
-	memoryQuery := fmt.Sprintf(`sum(max by (namespace, pod, container) (container_memory_working_set_bytes{%s})) / clamp_min(sum(max by (node) (kube_node_status_allocatable{%s})), 1) * 100`, containerCond, strings.Join(memoryConditions, ","))
-	memoryData, err := c.queryRange(ctx, memoryQuery, start, now, step)
-	if err != nil {
-		return nil, fmt.Errorf("error querying Memory usage: %w", err)
-	}
-
 	nodeJoin := ""
 	if instance != "" {
 		nodeJoin = fmt.Sprintf(` * on(instance) group_left() max by (instance) (node_uname_info{nodename=%q} or node_uname_info{node=%q} or node_uname_info{instance=%q})`, instance, instance, instance)
+	}
+
+	// Prefer node-exporter CPU/memory utilization (node-mixin), falling back to cAdvisor + kube-state-metrics when absent
+	cpuData := c.queryRangeOptional(ctx, fmt.Sprintf(`(1 - avg(sum by (instance, cpu) (max by (instance, cpu, mode) (rate(node_cpu_seconds_total{mode=~"idle|iowait|steal"}[%s])))%s)) * 100`, rateWindow, nodeJoin), start, now, step)
+	if len(cpuData) == 0 {
+		cpuQuery := fmt.Sprintf(`sum(max by (namespace, pod, container, cpu) (rate(container_cpu_usage_seconds_total{%s}[%s]))) / clamp_min(sum(max by (node) (kube_node_status_allocatable{%s})), 1e-9) * 100`, containerCond, rateWindow, strings.Join(cpuConditions, ","))
+		cpuData, err = c.queryRange(ctx, cpuQuery, start, now, step)
+		if err != nil {
+			return nil, fmt.Errorf("error querying CPU usage: %w", err)
+		}
+	}
+
+	memoryData := c.queryRangeOptional(ctx, fmt.Sprintf(`(1 - sum(max by (instance) (node_memory_MemAvailable_bytes)%s) / clamp_min(sum(max by (instance) (node_memory_MemTotal_bytes)%s), 1)) * 100`, nodeJoin, nodeJoin), start, now, step)
+	if len(memoryData) == 0 {
+		memoryQuery := fmt.Sprintf(`sum(max by (namespace, pod, container) (container_memory_working_set_bytes{%s})) / clamp_min(sum(max by (node) (kube_node_status_allocatable{%s})), 1) * 100`, containerCond, strings.Join(memoryConditions, ","))
+		memoryData, err = c.queryRange(ctx, memoryQuery, start, now, step)
+		if err != nil {
+			return nil, fmt.Errorf("error querying Memory usage: %w", err)
+		}
 	}
 
 	// Prefer node-exporter physical interface traffic (node-mixin), falling back to cAdvisor container_network_* when node-exporter is absent
@@ -284,8 +289,8 @@ func (c *Client) GetResourceUsageHistoryWithRange(ctx context.Context, instance 
 	diskReadData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(node_disk_read_bytes_total{device=~%q}[%s])%s)`, physicalDiskDevicePattern, rateWindow, nodeJoin), start, now, step)
 	diskWriteData := c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(node_disk_written_bytes_total{device=~%q}[%s])%s)`, physicalDiskDevicePattern, rateWindow, nodeJoin), start, now, step)
 	if len(diskReadData) == 0 && len(diskWriteData) == 0 {
-		diskReadData = c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_fs_reads_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
-		diskWriteData = c.queryRangeOptional(ctx, fmt.Sprintf(`sum(rate(container_fs_writes_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
+		diskReadData = c.queryRangeOptional(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container, device) (rate(container_fs_reads_bytes_total{%s}[%s])))`, containerCond, rateWindow), start, now, step)
+		diskWriteData = c.queryRangeOptional(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container, device) (rate(container_fs_writes_bytes_total{%s}[%s])))`, containerCond, rateWindow), start, now, step)
 	}
 
 	var diskUsageData, load1Data, load5Data, load15Data, podCountData []UsageDataPoint
@@ -511,7 +516,7 @@ func (c *Client) queryPodMetricRange(ctx context.Context, queryFormat string, ex
 }
 
 func (c *Client) GetCPUUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_cpu_usage_seconds_total{%s}[2m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(max by (namespace, pod, container, cpu) (rate(container_cpu_usage_seconds_total{%s}[2m])))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetMemoryUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
@@ -527,11 +532,11 @@ func (c *Client) GetNetworkOutUsage(ctx context.Context, namespace, podNamePrefi
 }
 
 func (c *Client) GetDiskReadUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_reads_bytes_total{%s}[2m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(max by (namespace, pod, container, device) (rate(container_fs_reads_bytes_total{%s}[2m])))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func (c *Client) GetDiskWriteUsage(ctx context.Context, namespace, podNamePrefix, container string, start, end time.Time, step time.Duration) ([]UsageDataPoint, error) {
-	return c.queryPodMetricRange(ctx, `sum(rate(container_fs_writes_bytes_total{%s}[2m]))`, true, namespace, podNamePrefix, container, start, end, step)
+	return c.queryPodMetricRange(ctx, `sum(max by (namespace, pod, container, device) (rate(container_fs_writes_bytes_total{%s}[2m])))`, true, namespace, podNamePrefix, container, start, end, step)
 }
 
 func FillMissingDataPoints(startTime time.Time, step time.Duration, existing []UsageDataPoint) []UsageDataPoint {
@@ -581,7 +586,7 @@ func (c *Client) getPodMetrics(ctx context.Context, namespace, podName, containe
 	networkCond := buildPodNetworkConditions(exactPod, namespace, podName, matchedPods)
 	ksmContainerCond := buildKSMContainerConditions(exactPod, namespace, podName, container, matchedPods)
 
-	cpuData, err := c.queryRange(ctx, fmt.Sprintf(`sum(rate(container_cpu_usage_seconds_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
+	cpuData, err := c.queryRange(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container, cpu) (rate(container_cpu_usage_seconds_total{%s}[%s])))`, containerCond, rateWindow), start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod CPU usage: %w", err)
 	}
@@ -600,12 +605,12 @@ func (c *Client) getPodMetrics(ctx context.Context, namespace, podName, containe
 		return nil, fmt.Errorf("error querying pod Network outgoing usage: %w", err)
 	}
 
-	diskReadData, err := c.queryRange(ctx, fmt.Sprintf(`sum(rate(container_fs_reads_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
+	diskReadData, err := c.queryRange(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container, device) (rate(container_fs_reads_bytes_total{%s}[%s])))`, containerCond, rateWindow), start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod Disk read usage: %w", err)
 	}
 
-	diskWriteData, err := c.queryRange(ctx, fmt.Sprintf(`sum(rate(container_fs_writes_bytes_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
+	diskWriteData, err := c.queryRange(ctx, fmt.Sprintf(`sum(max by (namespace, pod, container, device) (rate(container_fs_writes_bytes_total{%s}[%s])))`, containerCond, rateWindow), start, now, step)
 	if err != nil {
 		return nil, fmt.Errorf("error querying pod Disk write usage: %w", err)
 	}
@@ -623,7 +628,7 @@ func (c *Client) getPodMetrics(ctx context.Context, namespace, podName, containe
 
 	var cpuByPod, memoryByPod []NamedSeries
 	if perPod && !exactPod {
-		cpuByPod = c.queryRangeByPod(ctx, fmt.Sprintf(`sum by (pod) (rate(container_cpu_usage_seconds_total{%s}[%s]))`, containerCond, rateWindow), start, now, step)
+		cpuByPod = c.queryRangeByPod(ctx, fmt.Sprintf(`sum by (pod) (max by (namespace, pod, container, cpu) (rate(container_cpu_usage_seconds_total{%s}[%s])))`, containerCond, rateWindow), start, now, step)
 		memoryByPod = c.queryRangeByPod(ctx, fmt.Sprintf(`sum by (pod) (max by (namespace, pod, container) (container_memory_working_set_bytes{%s})) / 1024 / 1024`, containerCond), start, now, step)
 	}
 
@@ -641,7 +646,7 @@ func (c *Client) getPodMetrics(ctx context.Context, namespace, podName, containe
 		NetworkDropsOut:  FillMissingDataPoints(start, step, networkDropsOutData),
 		NetworkErrorsIn:  FillMissingDataPoints(start, step, networkErrorsInData),
 		NetworkErrorsOut: FillMissingDataPoints(start, step, networkErrorsOutData),
-		Restarts:         FillMissingDataPoints(start, step, restartsData),
+		Restarts:         restartsData,
 		FilesystemUsage:  FillMissingDataPoints(start, step, fsUsageData),
 		CPUByPod:         cpuByPod,
 		MemoryByPod:      memoryByPod,
