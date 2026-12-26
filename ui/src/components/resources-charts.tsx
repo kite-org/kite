@@ -25,23 +25,26 @@ export function ResourceCharts(props: ResourceChartsProps) {
       cpu: { requested: 0, allocatable: 0, limited: 0 },
       memory: { requested: 0, allocatable: 0, limited: 0 },
     }
+    const cpuAlloc = cpu.allocatable || 0
+    const memAlloc = memory.allocatable || 0
     return [
       {
         name: t('monitoring.cpuUsage'),
         request: cpu.requested / 1000,
         limit: cpu.limited / 1000,
-        total: cpu.allocatable / 1000,
-        requestPercentage: (cpu.requested / cpu.allocatable) * 100,
-        limitPercentage: (cpu.limited / cpu.allocatable) * 100,
+        total: cpuAlloc / 1000,
+        requestPercentage: cpuAlloc > 0 ? (cpu.requested / cpuAlloc) * 100 : 0,
+        limitPercentage: cpuAlloc > 0 ? (cpu.limited / cpuAlloc) * 100 : 0,
         unit: 'cores',
       },
       {
         name: t('monitoring.memoryUsage'),
-        request: memory.requested / 1024 / 1024 / 1024 / 1024,
-        limit: memory.limited / 1024 / 1024 / 1024 / 1024,
-        total: memory.allocatable / 1024 / 1024 / 1024 / 1024,
-        requestPercentage: (memory.requested / memory.allocatable) * 100,
-        limitPercentage: (memory.limited / memory.allocatable) * 100,
+        request: memory.requested / 1000 / 1024 / 1024 / 1024,
+        limit: memory.limited / 1000 / 1024 / 1024 / 1024,
+        total: memAlloc / 1000 / 1024 / 1024 / 1024,
+        requestPercentage:
+          memAlloc > 0 ? (memory.requested / memAlloc) * 100 : 0,
+        limitPercentage: memAlloc > 0 ? (memory.limited / memAlloc) * 100 : 0,
         unit: 'GiB',
       },
     ]
