@@ -108,7 +108,7 @@ func TestGetResourceUsageHistory(t *testing.T) {
 	api := &fakePromAPI{queryRangeResponses: map[string]model.Value{}}
 	client := &Client{client: api}
 
-	cpuQuery := `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[2m])) / clamp_min(sum(max by (node) (kube_node_status_allocatable{resource="cpu",node="node-a"})), 1e-9) * 100`
+	cpuQuery := `sum(max by (namespace, pod, container, cpu) (rate(container_cpu_usage_seconds_total{container!="POD",container!="",node="node-a"}[2m]))) / clamp_min(sum(max by (node) (kube_node_status_allocatable{resource="cpu",node="node-a"})), 1e-9) * 100`
 	memoryQuery := `sum(max by (namespace, pod, container) (container_memory_working_set_bytes{container!="POD",container!="",node="node-a"})) / clamp_min(sum(max by (node) (kube_node_status_allocatable{resource="memory",node="node-a"})), 1) * 100`
 	networkInQuery := `sum(rate(container_network_receive_bytes_total{interface!="lo",node="node-a"}[2m]))`
 	networkOutQuery := `sum(rate(container_network_transmit_bytes_total{interface!="lo",node="node-a"}[2m]))`
@@ -150,12 +150,12 @@ func TestGetPodMetrics(t *testing.T) {
 	client := &Client{client: api}
 
 	queries := []string{
-		`sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m]))`,
+		`sum(max by (namespace, pod, container, cpu) (rate(container_cpu_usage_seconds_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m])))`,
 		`sum(max by (namespace, pod, container) (container_memory_working_set_bytes{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"})) / 1024 / 1024`,
 		`sum(rate(container_network_receive_bytes_total{interface!="lo",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",namespace="default"}[2m]))`,
 		`sum(rate(container_network_transmit_bytes_total{interface!="lo",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",namespace="default"}[2m]))`,
-		`sum(rate(container_fs_reads_bytes_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m]))`,
-		`sum(rate(container_fs_writes_bytes_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m]))`,
+		`sum(max by (namespace, pod, container, device) (rate(container_fs_reads_bytes_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m])))`,
+		`sum(max by (namespace, pod, container, device) (rate(container_fs_writes_bytes_total{container!="POD",container!="",pod=~"^web-([a-z0-9]{6,10}-[a-z0-9]{5}|[a-z0-9]{5}|[0-9]+)$",container="api",namespace="default"}[2m])))`,
 	}
 	for _, query := range queries {
 		api.queryRangeResponses[query] = matrixValue(sampleTime, 2)
@@ -203,7 +203,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetCPUUsage",
 			excludePodContainers: true,
-			queryFormat:          `sum(rate(container_cpu_usage_seconds_total{%s}[2m]))`,
+			queryFormat:          `sum(max by (namespace, pod, container, cpu) (rate(container_cpu_usage_seconds_total{%s}[2m])))`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetCPUUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
@@ -235,7 +235,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetDiskReadUsage",
 			excludePodContainers: true,
-			queryFormat:          `sum(rate(container_fs_reads_bytes_total{%s}[2m]))`,
+			queryFormat:          `sum(max by (namespace, pod, container, device) (rate(container_fs_reads_bytes_total{%s}[2m])))`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetDiskReadUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
@@ -243,7 +243,7 @@ func TestPodMetricQueries(t *testing.T) {
 		{
 			name:                 "GetDiskWriteUsage",
 			excludePodContainers: true,
-			queryFormat:          `sum(rate(container_fs_writes_bytes_total{%s}[2m]))`,
+			queryFormat:          `sum(max by (namespace, pod, container, device) (rate(container_fs_writes_bytes_total{%s}[2m])))`,
 			call: func(c *Client, namespace, podNamePrefix, container string) ([]UsageDataPoint, error) {
 				return c.GetDiskWriteUsage(context.Background(), namespace, podNamePrefix, container, start, end, step)
 			},
