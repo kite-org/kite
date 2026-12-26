@@ -165,7 +165,7 @@ export function DateTimeRangePicker({
           {weekdays.map((wd) => (
             <div
               key={wd}
-              className="py-1 text-[11px] font-medium text-muted-foreground"
+              className="py-1 text-2xs font-medium text-muted-foreground"
             >
               {wd}
             </div>
@@ -222,7 +222,7 @@ export function DateTimeRangePicker({
       {/* Time inputs */}
       <div className="grid grid-cols-2 gap-2 border-t pt-3">
         <div className="space-y-1">
-          <div className="text-[11px] font-medium text-muted-foreground">
+          <div className="text-2xs font-medium text-muted-foreground">
             {t('monitoring.startTime')}
           </div>
           <div className="flex h-8 items-center justify-between rounded-md border bg-background px-2 text-xs font-mono tabular-nums">
@@ -260,7 +260,7 @@ export function DateTimeRangePicker({
         </div>
 
         <div className="space-y-1">
-          <div className="text-[11px] font-medium text-muted-foreground">
+          <div className="text-2xs font-medium text-muted-foreground">
             {t('monitoring.endTime')}
           </div>
           <div className="flex h-8 items-center justify-between rounded-md border bg-background px-2 text-xs font-mono tabular-nums">

@@ -1807,5 +1807,13 @@
     "enterPlaceholder": "输入命名空间名称...",
     "useCustom": "使用命名空间 \"{{name}}\"",
     "invalidName": "仅支持小写字母、数字和连字符（-）。"
+  },
+  "userMenu": {
+    "font": {
+      "title": "字体",
+      "interface": "界面",
+      "code": "代码",
+      "system": "系统"
+    }
   }
 }
