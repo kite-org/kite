@@ -10,6 +10,12 @@ Looking for a local app? [Kite Desktop (Beta)](./desktop) connects to your clust
 - Helm v4, or Helm v3.8+ for OCI chart installation
 - MySQL/PostgreSQL database, or local storage for sqlite
 
+## Kubernetes version compatibility
+
+Kite does not publish a separate certified matrix for every Kubernetes minor version or distribution. Kite accesses the Kubernetes API through `k8s.io/client-go`; for example, releases v0.16.0 through v0.19.0 use client-go v0.36.4. This dependency version does **not** require the cluster to run the same Kubernetes minor version. See the upstream [client-go compatibility matrix](https://github.com/kubernetes/client-go#compatibility-matrix) for the client/library and cluster compatibility notes.
+
+When reporting a cluster compatibility problem, include the Kite version, Kubernetes version and distribution, and the affected resource or API. The `go.mod` file at your Kite release tag is authoritative for its exact client-go version.
+
 ## Installation Methods
 
 ### Method 1: Helm Chart (Recommended)
