@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -98,7 +99,7 @@ func discoverConfigs(namespace string, podSpec *corev1.PodTemplateSpec) []common
 	secretSet := make(map[string]struct{})
 	pvcSet := make(map[string]struct{})
 
-	for _, container := range podSpec.Spec.Containers {
+	for _, container := range slices.Concat(podSpec.Spec.Containers, podSpec.Spec.InitContainers) {
 		for _, envVar := range container.Env {
 			if envVar.ValueFrom != nil && envVar.ValueFrom.ConfigMapKeyRef != nil {
 				configMapSet[envVar.ValueFrom.ConfigMapKeyRef.Name] = struct{}{}
@@ -126,6 +127,17 @@ func discoverConfigs(namespace string, podSpec *corev1.PodTemplateSpec) []common
 		}
 		if volume.PersistentVolumeClaim != nil {
 			pvcSet[volume.PersistentVolumeClaim.ClaimName] = struct{}{}
+		}
+		// Every pod gets an injected kube-api-access-* volume; listing its kube-root-ca.crt is noise.
+		if volume.Projected != nil && !strings.HasPrefix(volume.Name, "kube-api-access-") {
+			for _, source := range volume.Projected.Sources {
+				if source.ConfigMap != nil {
+					configMapSet[source.ConfigMap.Name] = struct{}{}
+				}
+				if source.Secret != nil {
+					secretSet[source.Secret.Name] = struct{}{}
+				}
+			}
 		}
 	}
 
@@ -156,44 +168,9 @@ func discoverConfigs(namespace string, podSpec *corev1.PodTemplateSpec) []common
 }
 
 func checkInUsedConfigs(spec *corev1.PodTemplateSpec, name string, resourceType string) bool {
-	if spec == nil {
-		return false
-	}
-
-	containers := spec.Spec.Containers
-	containers = append(containers, spec.Spec.InitContainers...)
-	for _, container := range containers {
-		for _, envVar := range container.Env {
-			if envVar.ValueFrom != nil {
-				if resourceType == string(common.ConfigMaps) && envVar.ValueFrom.ConfigMapKeyRef != nil && envVar.ValueFrom.ConfigMapKeyRef.Name == name {
-					return true
-				}
-				if resourceType == string(common.Secrets) && envVar.ValueFrom.SecretKeyRef != nil && envVar.ValueFrom.SecretKeyRef.Name == name {
-					return true
-				}
-			}
-		}
-		for _, envFrom := range container.EnvFrom {
-			if resourceType == string(common.ConfigMaps) && envFrom.ConfigMapRef != nil && envFrom.ConfigMapRef.Name == name {
-				return true
-			}
-			if resourceType == string(common.Secrets) && envFrom.SecretRef != nil && envFrom.SecretRef.Name == name {
-				return true
-			}
-		}
-	}
-	for _, volume := range spec.Spec.Volumes {
-		if resourceType == string(common.ConfigMaps) && volume.ConfigMap != nil && volume.ConfigMap.Name == name {
-			return true
-		}
-		if resourceType == string(common.Secrets) && volume.Secret != nil && volume.Secret.SecretName == name {
-			return true
-		}
-		if resourceType == string(common.PersistentVolumeClaims) && volume.PersistentVolumeClaim != nil && volume.PersistentVolumeClaim.ClaimName == name {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(discoverConfigs("", spec), func(related common.RelatedResource) bool {
+		return related.Type == resourceType && related.Name == name
+	})
 }
 
 // discoveryWorkloads finds Deployments, StatefulSets and DaemonSets that
