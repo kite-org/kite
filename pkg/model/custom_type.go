@@ -106,6 +106,16 @@ func (s SliceString) Value() (driver.Value, error) {
 	return strings.Join(s, ","), nil
 }
 
+// LongText stores text that may exceed the MySQL TEXT limit.
+type LongText string
+
+func (LongText) GormDBDataType(db *gorm.DB, _ *schema.Field) string {
+	if db != nil && db.Name() == "mysql" {
+		return "longtext"
+	}
+	return "text"
+}
+
 // JSONField stores arbitrary JSON data
 type JSONField []byte
 

@@ -10,7 +10,7 @@ type PendingSession struct {
 	Provider      string    `json:"provider" gorm:"type:varchar(32);not null"`
 	AIModel       string    `json:"ai_model" gorm:"type:varchar(255);not null;default:''"`
 	Mode          string    `json:"mode" gorm:"type:varchar(32);not null;default:'readwrite'"`
-	SystemPrompt  string    `json:"system_prompt" gorm:"type:text"`
+	SystemPrompt  LongText  `json:"system_prompt"`
 	Messages      JSONField `json:"messages"`
 	ToolCalls     JSONField `json:"tool_calls"`
 	ToolResults   JSONField `json:"tool_results"`
