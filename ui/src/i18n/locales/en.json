@@ -768,6 +768,8 @@
   },
   "cluster": {
     "loading": "Loading clusters...",
+    "syncing": "Syncing",
+    "syncingMessage": "Syncing cluster...",
     "error": "Error loading clusters: {{error}}",
     "error403": "You do not have permission to access this cluster. Please contact your administrator for more information."
   },
@@ -1727,5 +1729,13 @@
     "enterPlaceholder": "Enter namespace name...",
     "useCustom": "Use namespace \"{{name}}\"",
     "invalidName": "Use lowercase letters, numbers, and '-' only."
+  },
+  "userMenu": {
+    "font": {
+      "title": "Font",
+      "interface": "Interface",
+      "code": "Code",
+      "system": "System"
+    }
   }
 }

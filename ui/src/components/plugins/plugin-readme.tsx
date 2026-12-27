@@ -70,7 +70,7 @@ export function PluginReadme({
           )}
           {readme.isSuccess &&
             (readme.data.readme ? (
-              <div className="ai-markdown max-w-none overflow-x-auto text-pretty text-sm text-foreground/80 [font-family:var(--font-sans)]">
+              <div className="ai-markdown max-w-none overflow-x-auto text-pretty text-md text-foreground/85 [font-family:var(--app-font-prose)]">
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   skipHtml

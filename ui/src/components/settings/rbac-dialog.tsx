@@ -17,8 +17,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
-import { Separator } from '../ui/separator'
-
 interface RBACDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -253,37 +251,36 @@ export function RBACDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="role-name">
-              {t('common.fields.role', 'Role')} *
-            </Label>
-            <Input
-              id="role-name"
-              value={form.name || ''}
-              onChange={(e) => handleChange('name', e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="role-desc">
-              {t('common.fields.description', 'Description')}
-            </Label>
-            <Textarea
-              id="role-desc"
-              value={form.description || ''}
-              onChange={(e) => handleChange('description', e.target.value)}
-              rows={3}
-            />
-          </div>
-          <Separator />
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <h3 className="text-lg font-medium">
-                {t('common.fields.permissions', 'Permissions')}
-              </h3>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-3.5">
+            <div className="space-y-2">
+              <Label htmlFor="role-name">
+                {t('common.fields.role', 'Role')} *
+              </Label>
+              <Input
+                id="role-name"
+                value={form.name || ''}
+                onChange={(e) => handleChange('name', e.target.value)}
+                required
+              />
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="role-desc">
+                {t('common.fields.description', 'Description')}
+              </Label>
+              <Textarea
+                id="role-desc"
+                value={form.description || ''}
+                onChange={(e) => handleChange('description', e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          <div className="space-y-3.5">
+            <h3 className="text-sm font-semibold text-foreground">
+              {t('common.fields.permissions', 'Permissions')}
+            </h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <ListEditor
                 label={t('common.fields.clusters', 'Clusters')}

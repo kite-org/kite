@@ -13,6 +13,7 @@ import (
 	"github.com/zxh326/kite/pkg/kube"
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/rbac"
+	"github.com/zxh326/kite/pkg/utils"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/labels"
@@ -208,10 +209,10 @@ func (h *NodeHandler) TaintNode(c *gin.Context) {
 		Effect: corev1.TaintEffect(taintRequest.Effect),
 	}
 
-	// Check if taint with same key already exists and update it, otherwise add new taint
+	// Check if taint with same key and effect already exists and update it, otherwise add new taint
 	found := false
 	for i, taint := range node.Spec.Taints {
-		if taint.Key == taintRequest.Key {
+		if taint.MatchTaint(&newTaint) {
 			node.Spec.Taints[i] = newTaint
 			found = true
 			break
@@ -436,6 +437,10 @@ func listNodeResourceRequestsFromAllPods(ctx context.Context, k8sClient *kube.K8
 }
 
 func addPodResources(metrics *common.MetricsCell, pod *corev1.Pod) {
+	// Terminated pods no longer consume the node's allocatable resources.
+	if utils.IsPodErrorOrSuccess(pod) {
+		return
+	}
 	metrics.Pods++
 	for _, container := range pod.Spec.Containers {
 		if cpuRequest := container.Resources.Requests.Cpu(); cpuRequest != nil {

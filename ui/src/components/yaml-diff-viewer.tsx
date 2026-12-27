@@ -60,7 +60,7 @@ export function YamlDiffViewer({
   height = 600,
 }: YamlDiffViewerProps) {
   const { t } = useTranslation()
-  const { actualTheme, colorTheme } = useAppearance()
+  const { actualTheme, colorTheme, monoFontFamily } = useAppearance()
   const themeMode = actualTheme === 'dark' ? 'dark' : 'light'
   const backgroundColor = useMonacoBackgroundColor(
     '--background',
@@ -233,8 +233,7 @@ export function YamlDiffViewer({
               folding: true,
               lineNumbers: 'relative',
               fontSize: 14,
-              fontFamily:
-                "'Maple Mono',Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace",
+              fontFamily: monoFontFamily,
               renderSideBySide: true,
               enableSplitViewResizing: true,
               renderOverviewRuler: true,

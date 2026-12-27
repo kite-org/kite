@@ -238,7 +238,6 @@ function AddRepositoryDialog({
               <Input
                 id="helm-repository-url"
                 type="url"
-                style={{ fontFeatureSettings: '"liga" 0, "calt" 0' }}
                 value={url}
                 onChange={(event) => {
                   const value = event.target.value

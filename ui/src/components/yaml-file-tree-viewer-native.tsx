@@ -226,7 +226,7 @@ function NativeYamlFileTree<T extends { path: string }>({
   return (
     <div
       className={cn(
-        'overflow-y-auto overscroll-contain rounded-md bg-card px-2 py-1 text-[13px]',
+        'overflow-y-auto overscroll-contain rounded-md bg-card px-2 py-1 text-sm',
         fillHeight ? 'min-h-0 flex-1' : defaultTreeHeightClassName
       )}
     >
@@ -423,7 +423,7 @@ export function YamlDiffPanel({
   fillHeight: boolean
 }) {
   const { t } = useTranslation()
-  const { actualTheme, colorTheme } = useAppearance()
+  const { actualTheme, colorTheme, monoFontFamily } = useAppearance()
   const themeMode = actualTheme === 'dark' ? 'dark' : 'light'
   const backgroundColor = useMonacoBackgroundColor(
     '--card',
@@ -480,8 +480,7 @@ export function YamlDiffPanel({
               lineNumbers: 'on',
               folding: true,
               fontSize: 14,
-              fontFamily:
-                "'Maple Mono',Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace",
+              fontFamily: monoFontFamily,
               renderSideBySide: true,
               enableSplitViewResizing: true,
               ignoreTrimWhitespace: false,

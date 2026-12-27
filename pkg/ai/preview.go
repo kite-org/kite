@@ -394,7 +394,11 @@ func buildHelmRollbackPreview(c *gin.Context, cs *cluster.ClientSet, args map[st
 		return artifact
 	}
 
-	targetRevision := parseOptionalInt(args, "revision", 0)
+	targetRevision, err := helmRevisionFromArgs(args)
+	if err != nil {
+		artifact.DryRunError = err.Error()
+		return artifact
+	}
 	if targetRevision == 0 {
 		targetRevision = current.Version - 1
 	}

@@ -38,7 +38,7 @@ export function ResourceYaml<T>({
   const [isSaving, setIsSaving] = useState(false)
   const [isValidYaml, setIsValidYaml] = useState(true)
   const [validationError, setValidationError] = useState<string>('')
-  const { actualTheme, colorTheme } = useAppearance()
+  const { actualTheme, colorTheme, monoFontFamily } = useAppearance()
   const editorRef = useRef<monacoEditor.IStandaloneCodeEditor | null>(null)
   const editBaseRef = useRef<string | null>(null)
   const latestYamlRef = useRef(yamlValue)
@@ -238,8 +238,7 @@ export function ResourceYaml<T>({
                   tabSize: 2,
                   insertSpaces: true,
                   fontSize: 14,
-                  fontFamily:
-                    "'Maple Mono',Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace",
+                  fontFamily: monoFontFamily,
                   acceptSuggestionOnCommitCharacter: false,
                   acceptSuggestionOnEnter: 'off',
                   quickSuggestions: false,

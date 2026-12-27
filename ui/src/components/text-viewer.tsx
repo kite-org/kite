@@ -20,7 +20,7 @@ export function TextViewer({
   className,
   fillHeight = false,
 }: TextViewerProps) {
-  const { actualTheme, colorTheme } = useAppearance()
+  const { actualTheme, colorTheme, monoFontFamily } = useAppearance()
   const themeMode = actualTheme === 'dark' ? 'dark' : 'light'
   const backgroundColor = useMonacoBackgroundColor(
     '--card',
@@ -79,8 +79,7 @@ export function TextViewer({
                 tabSize: 2,
                 insertSpaces: true,
                 fontSize: 14,
-                fontFamily:
-                  "'Maple Mono',Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace",
+                fontFamily: monoFontFamily,
                 acceptSuggestionOnCommitCharacter: false,
                 acceptSuggestionOnEnter: 'off',
                 quickSuggestions: false,

@@ -336,7 +336,12 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
       },
       ...(clusters.length > 1
         ? clusters
-            .filter((cluster) => cluster.name !== currentCluster)
+            .filter(
+              (cluster) =>
+                cluster.name !== currentCluster &&
+                !cluster.syncing &&
+                !cluster.error
+            )
             .map((cluster) => ({
               id: `switch-cluster-${cluster.name}`,
               label: t('globalSearch.switchCluster', { name: cluster.name }),

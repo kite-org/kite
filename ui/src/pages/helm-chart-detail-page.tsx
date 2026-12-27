@@ -54,7 +54,7 @@ function MarkdownCard({
       </CardHeader>
       <CardContent className="px-3 pb-3 pt-0">
         {content ? (
-          <div className="ai-markdown max-w-none overflow-x-auto text-pretty text-sm text-foreground/80 [font-family:var(--font-sans)]">
+          <div className="ai-markdown max-w-none overflow-x-auto text-pretty text-md text-foreground/85 [font-family:var(--app-font-prose)]">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{

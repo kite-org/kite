@@ -382,7 +382,7 @@ export function MCPServerManagement() {
                     {preset.badgeKey === 'ready' && (
                       <Badge
                         variant="secondary"
-                        className="px-1 py-0 text-[10px] font-normal"
+                        className="px-1 py-0 text-2xs font-normal"
                       >
                         {t('aiManagement.mcp.presets.noAuth', 'No auth')}
                       </Badge>
@@ -509,7 +509,7 @@ export function MCPServerManagement() {
                       {preset.badgeKey === 'ready' && (
                         <Badge
                           variant="secondary"
-                          className="px-1 py-0 text-[10px] font-normal"
+                          className="px-1 py-0 text-2xs font-normal"
                         >
                           {t('aiManagement.mcp.presets.noAuth', 'No auth')}
                         </Badge>
@@ -825,10 +825,7 @@ export function MCPServerManagement() {
                                 {tool.name}
                               </span>
                               {tool.readOnly && (
-                                <Badge
-                                  variant="secondary"
-                                  className="text-[10px]"
-                                >
+                                <Badge variant="secondary" className="text-2xs">
                                   {t(
                                     'aiManagement.mcp.tools.readOnly',
                                     'Read-Only'

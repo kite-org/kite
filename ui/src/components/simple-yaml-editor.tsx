@@ -14,7 +14,7 @@ export function SimpleYamlEditor({
   disabled = false,
   height = '400px',
 }: YamlEditorProps) {
-  const { actualTheme, colorTheme } = useAppearance()
+  const { actualTheme, colorTheme, monoFontFamily } = useAppearance()
   const themeMode = actualTheme === 'dark' ? 'dark' : 'light'
   const backgroundColor = useMonacoBackgroundColor(
     '--background',
@@ -68,8 +68,7 @@ export function SimpleYamlEditor({
             verticalScrollbarSize: 8,
             horizontalScrollbarSize: 8,
           },
-          fontFamily:
-            "'Maple Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace",
+          fontFamily: monoFontFamily,
         }}
       />
     </div>

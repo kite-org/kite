@@ -4,7 +4,12 @@ import { useMemo, type ReactNode } from 'react'
 import type { ColorTheme } from './color-theme-provider'
 import { ColorThemeProvider, useColorTheme } from './color-theme-provider'
 import { DisplayScaleProvider, useDisplayScale } from './display-scale-provider'
-import { FontProvider, useFont } from './font-provider'
+import {
+  FontProvider,
+  useFont,
+  type FontOption,
+  type MonoFontOption,
+} from './font-provider'
 import { ThemeProvider, useTheme } from './theme-provider'
 
 type AppearanceProviderProps = {
@@ -16,8 +21,10 @@ type AppearanceProviderProps = {
   defaultColorTheme?: ColorTheme
   colorThemeStorageKey?: string
   // Font
-  defaultFont?: 'system' | 'maple' | 'jetbrains'
+  defaultFont?: FontOption
   fontStorageKey?: string
+  defaultMonoFont?: MonoFontOption
+  monoFontStorageKey?: string
   // Display scale
   defaultDisplayScale?: number
   displayScaleStorageKey?: string
@@ -31,6 +38,8 @@ export function AppearanceProvider({
   colorThemeStorageKey = 'vite-ui-color-theme',
   defaultFont = 'system',
   fontStorageKey = 'vite-ui-font',
+  defaultMonoFont = 'maple',
+  monoFontStorageKey = 'kite-mono-font',
   defaultDisplayScale = 100,
   displayScaleStorageKey = 'kite-display-scale',
 }: AppearanceProviderProps) {
@@ -44,7 +53,12 @@ export function AppearanceProvider({
           defaultDisplayScale={defaultDisplayScale}
           storageKey={displayScaleStorageKey}
         >
-          <FontProvider defaultFont={defaultFont} storageKey={fontStorageKey}>
+          <FontProvider
+            defaultFont={defaultFont}
+            storageKey={fontStorageKey}
+            defaultMonoFont={defaultMonoFont}
+            monoStorageKey={monoFontStorageKey}
+          >
             {children}
           </FontProvider>
         </DisplayScaleProvider>
@@ -60,7 +74,7 @@ export function useAppearance() {
   const { theme, actualTheme, setTheme } = useTheme()
   const { colorTheme, setColorTheme, pluginThemes } = useColorTheme()
   const { displayScale, setDisplayScale } = useDisplayScale()
-  const { font, setFont } = useFont()
+  const { font, setFont, monoFont, setMonoFont, monoFontFamily } = useFont()
 
   return useMemo(
     () => ({
@@ -74,6 +88,9 @@ export function useAppearance() {
       setDisplayScale,
       font,
       setFont,
+      monoFont,
+      setMonoFont,
+      monoFontFamily,
     }),
     [
       theme,
@@ -82,10 +99,13 @@ export function useAppearance() {
       pluginThemes,
       displayScale,
       font,
+      monoFont,
+      monoFontFamily,
       setTheme,
       setColorTheme,
       setDisplayScale,
       setFont,
+      setMonoFont,
     ]
   )
 }

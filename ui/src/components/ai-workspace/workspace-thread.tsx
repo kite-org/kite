@@ -134,7 +134,7 @@ const MarkdownText: TextMessagePartComponent = memo(function MarkdownText({
 }) {
   if (!text) return null
   return (
-    <div className="ai-markdown min-w-0 text-[0.875rem] leading-relaxed text-pretty">
+    <div className="ai-markdown min-w-0 text-md text-pretty">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={markdownComponents}
@@ -174,10 +174,10 @@ function createUserMessage(compact: boolean) {
     return (
       <MessagePrimitive.Root
         className={`group flex w-full flex-col items-end px-4 py-2 ${
-          compact ? '' : 'mx-auto max-w-4xl'
+          compact ? '' : 'mx-auto max-w-3xl'
         }`}
       >
-        <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-[0.875rem] leading-relaxed text-primary-foreground whitespace-pre-wrap break-words">
+        <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-md leading-relaxed text-primary-foreground whitespace-pre-wrap break-words">
           <MessagePrimitive.Parts />
         </div>
         <ActionBarPrimitive.Root
@@ -201,10 +201,10 @@ function createEditComposer(compact: boolean) {
     const { t } = useTranslation()
     return (
       <div
-        className={`flex w-full px-4 py-2 ${compact ? '' : 'mx-auto max-w-4xl'}`}
+        className={`flex w-full px-4 py-2 ${compact ? '' : 'mx-auto max-w-3xl'}`}
       >
         <ComposerPrimitive.Root className="flex w-full flex-col rounded-xl border bg-muted/20 p-2.5">
-          <ComposerPrimitive.Input className="min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-[0.875rem] focus:outline-none" />
+          <ComposerPrimitive.Input className="min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-md focus:outline-none" />
           <div className="mt-2 flex items-center justify-end gap-2">
             <ComposerPrimitive.Cancel asChild>
               <Button size="sm" variant="ghost" className="h-7 text-xs">
@@ -228,7 +228,7 @@ function createAssistantMessage(compact: boolean) {
     return (
       <MessagePrimitive.Root
         className={`group flex w-full flex-col px-4 py-3 ${
-          compact ? '' : 'mx-auto max-w-4xl'
+          compact ? '' : 'mx-auto max-w-3xl'
         }`}
       >
         <div className="min-w-0 w-full">
@@ -824,7 +824,7 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
     >
       <ComposerPrimitive.Root
         className={`@container/composer relative flex w-full flex-col rounded-2xl border bg-background shadow-xs focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 ${
-          compact ? '' : 'mx-auto max-w-4xl'
+          compact ? '' : 'mx-auto max-w-3xl'
         }`}
       >
         {mention && (
@@ -895,7 +895,7 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
             'aiWorkspace.composerPlaceholder',
             'Ask anything... Type @ to mention a resource'
           )}
-          className={`max-h-48 w-full resize-none bg-transparent px-4 pt-2.5 pb-1.5 text-[0.875rem] placeholder:text-muted-foreground/70 focus:outline-none ${
+          className={`max-h-48 w-full resize-none bg-transparent px-4 pt-2.5 pb-1.5 text-md placeholder:text-muted-foreground/70 focus:outline-none ${
             compact ? 'min-h-[40px]' : 'min-h-[52px]'
           }`}
         />
@@ -1014,7 +1014,7 @@ function EmptyState({ compact }: { compact: boolean }) {
   return (
     <div
       className={`my-auto flex w-full flex-col items-center justify-center text-center ${
-        compact ? 'px-4 py-8' : 'mx-auto max-w-4xl px-6 py-12'
+        compact ? 'px-4 py-8' : 'mx-auto max-w-3xl px-6 py-12'
       }`}
     >
       <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border bg-muted/50">

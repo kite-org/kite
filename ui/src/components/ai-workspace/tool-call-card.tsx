@@ -320,10 +320,7 @@ export function K8sToolCallCard({
           )}
           {mcpTool ? (
             <>
-              <Badge
-                variant="outline"
-                className="shrink-0 font-mono text-[10px]"
-              >
+              <Badge variant="outline" className="shrink-0 font-mono text-2xs">
                 MCP: {mcpTool.server}
               </Badge>
               <span className="font-mono font-medium text-foreground">
@@ -370,7 +367,7 @@ export function K8sToolCallCard({
         <div className="mt-1 space-y-1.5 rounded-md border bg-muted/20 p-2.5 text-xs">
           {Object.keys(recordArgs).length > 0 && (
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 Arguments
               </div>
               <pre className="max-h-40 overflow-auto rounded bg-background/80 p-2 font-mono text-xs whitespace-pre-wrap break-all">
@@ -380,7 +377,7 @@ export function K8sToolCallCard({
           )}
           {isCompleted && (
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-1 text-2xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
                 Result
               </div>
               <pre className="max-h-56 overflow-auto rounded bg-background/80 p-2 font-mono text-xs whitespace-pre-wrap break-all">

@@ -2,10 +2,14 @@ const CURRENT_CLUSTER_STORAGE_KEY = 'current-cluster'
 const CURRENT_CLUSTER_HEADER_KEY = 'x-cluster-name'
 
 export function getCurrentCluster() {
-  return (
-    sessionStorage.getItem(CURRENT_CLUSTER_STORAGE_KEY) ||
-    localStorage.getItem(CURRENT_CLUSTER_STORAGE_KEY)
-  )
+  const current = sessionStorage.getItem(CURRENT_CLUSTER_STORAGE_KEY)
+  if (current) return current
+
+  const saved = localStorage.getItem(CURRENT_CLUSTER_STORAGE_KEY)
+  if (saved) {
+    sessionStorage.setItem(CURRENT_CLUSTER_STORAGE_KEY, saved)
+  }
+  return saved
 }
 
 export function setCurrentCluster(clusterName: string) {

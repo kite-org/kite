@@ -39,11 +39,11 @@ func initializeApp(ctx context.Context) (*cluster.ClusterManager, error) {
 		internal.LoadConfigFromEnv()
 	}
 
-	cm, err := cluster.NewClusterManager()
+	cm, err := cluster.NewClusterManager(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := internal.StartConfigWatcher(ctx, common.ConfigFilePath); err != nil {
+	if err := internal.StartConfigWatcher(ctx, common.ConfigFilePath, cm.TriggerSync); err != nil {
 		klog.Warningf("Failed to watch config file: %v", err)
 	}
 	scheduler.Start(ctx, cm)

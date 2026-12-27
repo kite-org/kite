@@ -48,6 +48,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { useFont } from '@/components/font-provider'
 
 export interface LogViewerEntry {
   id: string | number
@@ -99,6 +100,7 @@ export function LogViewerPanel({
     return (saved as TerminalTheme) || defaultTheme
   })
   const { t } = useTranslation()
+  const { monoFontFamily } = useFont()
   const [timestamps, setTimestamps] = useState(false)
   const [filterTerm, setFilterTerm] = useState('')
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -791,8 +793,7 @@ export function LogViewerPanel({
             wordWrap: wordWrap ? 'on' : 'off',
             lineHeight: 1.7,
             insertSpaces: true,
-            fontFamily:
-              "'Maple Mono',Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace",
+            fontFamily: monoFontFamily,
             lineNumbers: showLineNumbers ? 'on' : 'off',
             glyphMargin: false,
             folding: false,
