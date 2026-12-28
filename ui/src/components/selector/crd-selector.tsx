@@ -97,7 +97,7 @@ export function CRDSelector({
     return (
       <Button variant="outline" disabled className="justify-between">
         Loading CRDs...
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
       </Button>
     )
   }
@@ -106,7 +106,7 @@ export function CRDSelector({
     return (
       <Button variant="outline" disabled className="justify-between">
         Failed to load CRDs
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
       </Button>
     )
   }
@@ -136,7 +136,7 @@ export function CRDSelector({
           >
             {selectedCRDData ? selectedCRDData.name : placeholder}
           </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[calc(100vw-1rem)] max-w-[400px] p-0 md:w-[400px]">

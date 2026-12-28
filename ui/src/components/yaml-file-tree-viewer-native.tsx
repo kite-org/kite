@@ -342,8 +342,8 @@ function NativeYamlTreeViewer<T extends { path: string }>({
         fillHeight && 'h-full min-h-0 flex-1 overflow-hidden'
       )}
     >
-      <Card className="flex min-h-0 flex-col gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-        <CardHeader className="shrink-0 px-3 py-2 !pb-2">
+      <Card variant="compact" className="min-h-0">
+        <CardHeader className="shrink-0">
           <CardTitle className="text-balance text-sm">{title}</CardTitle>
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2 pt-0">
@@ -377,7 +377,7 @@ function NativeYamlTreeViewer<T extends { path: string }>({
         renderSelectedFile(selectedFile, fillHeight)
       ) : (
         <Card className={cn(fillHeight && 'h-full')}>
-          <CardContent className="pt-6 text-sm text-muted-foreground">
+          <CardContent className="text-sm text-muted-foreground">
             {emptyMessage}
           </CardContent>
         </Card>

@@ -34,8 +34,14 @@ export function ClusterStatsCards({
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i} className="animate-pulse">
             <CardHeader>
-              <div className="h-4 bg-muted rounded w-1/3 mb-2"></div>
-              <div className="h-8 bg-muted rounded w-1/2"></div>
+              <div className="flex items-center gap-3">
+                <div className="size-10 shrink-0 rounded-lg bg-muted" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-16 rounded bg-muted" />
+                  <div className="h-7 w-12 rounded bg-muted" />
+                  <div className="h-3.5 w-20 rounded bg-muted" />
+                </div>
+              </div>
             </CardHeader>
           </Card>
         ))}
@@ -84,46 +90,53 @@ export function ClusterStatsCards({
     <div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
       {statsConfig.map((stat) => {
         const Icon = stat.icon
-        return (
-          <Card key={stat.label} className="@container/card">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${stat.bgColor}`}>
-                    <Icon className={`size-6 ${stat.color}`} />
-                  </div>
-                  <div>
-                    <CardDescription>{stat.label}</CardDescription>
-                    <CardTitle className="text-2xl font-semibold tracking-tight tabular-nums @[250px]/card:text-3xl">
-                      {stat.routePath ? (
-                        <Link
-                          to={stat.routePath}
-                          className="hover:text-primary/80 hover:underline transition-colors cursor-pointer"
-                        >
-                          {stat.value}
-                        </Link>
-                      ) : (
-                        stat.value
-                      )}
-                    </CardTitle>
-                    <div className="text-sm text-muted-foreground">
-                      {stat.subValue === undefined ||
-                      stat.subValue === stat.value ? (
-                        <div className="flex items-center gap-1">
-                          <IconCircleCheckFilled className="size-4 text-green-600 flex-shrink-0" />
-                          All ready
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1">
-                          <IconAlertCircleFilled className="size-4 text-red-600 flex-shrink-0" />
-                          {stat.value - (stat.subValue || 0)} Not Ready
-                        </div>
-                      )}
+        const cardContent = (
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <div className={`shrink-0 rounded-lg p-2 ${stat.bgColor}`}>
+                <Icon className={`size-6 ${stat.color}`} />
+              </div>
+              <div className="min-w-0">
+                <CardDescription>{stat.label}</CardDescription>
+                <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
+                  {stat.value}
+                </CardTitle>
+                <div className="text-sm text-muted-foreground">
+                  {stat.subValue === undefined ||
+                  stat.subValue === stat.value ? (
+                    <div className="flex items-center gap-1">
+                      <IconCircleCheckFilled className="size-4 shrink-0 text-green-600 dark:text-green-500" />
+                      All ready
                     </div>
-                  </div>
+                  ) : (
+                    <div className="flex items-center gap-1 tabular-nums">
+                      <IconAlertCircleFilled className="size-4 shrink-0 text-destructive" />
+                      {stat.value - (stat.subValue || 0)} Not Ready
+                    </div>
+                  )}
                 </div>
               </div>
-            </CardHeader>
+            </div>
+          </CardHeader>
+        )
+
+        if (stat.routePath) {
+          return (
+            <Link
+              key={stat.label}
+              to={stat.routePath}
+              className="group block rounded-xl focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <Card className="@container/card h-full transition-colors group-hover:border-primary/40 group-hover:bg-accent/30">
+                {cardContent}
+              </Card>
+            </Link>
+          )
+        }
+
+        return (
+          <Card key={stat.label} className="@container/card">
+            {cardContent}
           </Card>
         )
       })}

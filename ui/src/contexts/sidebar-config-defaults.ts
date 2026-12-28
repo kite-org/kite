@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import {
+  IconApps,
   IconBox,
   IconLayoutDashboard,
   IconPuzzle,
@@ -23,6 +24,7 @@ import {
 
 const sidebarIconMap = {
   ...resourceIconMap,
+  IconApps,
   IconLayoutDashboard,
   IconPuzzle,
   IconSparkles,
@@ -80,7 +82,7 @@ resourceCatalog
 defaultMenus['sidebar.groups.application'].push({
   titleKey: 'nav.helmCharts',
   url: '/charts',
-  icon: getResourceIconComponent('IconPackage'),
+  icon: IconApps,
 })
 
 export const SIDEBAR_CONFIG_VERSION = 8
@@ -287,10 +289,14 @@ export function migrateSidebarConfig(
         .map((item): SidebarItem => {
           const apiGroup = item.apiGroup || item.crdGroup
           const isAIWorkspaceItem = item.id === AI_WORKSPACE_ITEM_ID
+          const isAppCatalogItem = item.url === '/charts'
           const baseItem = {
             id: item.id,
             titleKey: isAIWorkspaceItem ? 'AI' : item.titleKey,
-            icon: item.icon,
+            icon:
+              isAppCatalogItem && item.icon === 'IconPackage'
+                ? 'IconApps'
+                : item.icon,
             visible: item.visible,
             pinned: item.pinned,
             order: item.order,

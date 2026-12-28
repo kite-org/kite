@@ -20,15 +20,13 @@ export function ResourceDetail() {
 
   if (!resource || !name) {
     return (
-      <div className="p-6">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="text-center text-muted-foreground">
-              Invalid parameters. name are required.
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardContent className="py-8">
+          <div className="text-center text-sm text-muted-foreground">
+            Invalid parameters. name are required.
+          </div>
+        </CardContent>
+      </Card>
     )
   }
 

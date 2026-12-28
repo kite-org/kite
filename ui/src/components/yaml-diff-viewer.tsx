@@ -137,7 +137,7 @@ export function YamlDiffViewer({
       <DialogContent className="!max-w-6xl sm:!max-w-6xl max-h-[80vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center justify-between">
-            <span className="text-lg font-bold">{title}</span>
+            <span className="text-lg font-semibold">{title}</span>
             <div className="flex items-center gap-2 mr-4">
               {current && (
                 <>

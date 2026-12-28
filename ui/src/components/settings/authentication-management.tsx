@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { IconAlertTriangle, IconKey } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, KeyRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -175,7 +175,7 @@ export function AuthenticationManagement() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <IconKey className="h-5 w-5" />
+            <KeyRound className="h-5 w-5" />
             {t('authenticationManagement.title', 'Authentication')}
           </CardTitle>
         </CardHeader>
@@ -196,7 +196,7 @@ export function AuthenticationManagement() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <IconKey className="h-5 w-5" />
+            <KeyRound className="h-5 w-5" />
             {t('authenticationManagement.title', 'Authentication')}
           </CardTitle>
         </CardHeader>
@@ -225,7 +225,7 @@ export function AuthenticationManagement() {
             {!passwordLoginEnabled && (
               <div className="border-t p-3">
                 <div className="flex gap-3 rounded-md bg-amber-500/10 border border-amber-500/30 p-3">
-                  <IconAlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+                  <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
                   <div className="space-y-1 text-sm">
                     <p className="font-medium text-amber-600 dark:text-amber-400">
                       {t(
@@ -303,7 +303,7 @@ export function AuthenticationManagement() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <IconKey className="h-5 w-5" />
+            <KeyRound className="h-5 w-5" />
             {t('authenticationManagement.ldap.title', 'LDAP')}
           </CardTitle>
         </CardHeader>

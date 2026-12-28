@@ -4,6 +4,7 @@ import {
   PaginationState,
   Table as TableInstance,
 } from '@tanstack/react-table'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -110,6 +111,16 @@ export function ResourceTableView<T>({
       scheduleUpdate()
     })
 
+    let scrollParent: HTMLElement | null =
+      rootRef.current?.parentElement ?? null
+    while (scrollParent) {
+      const overflowY = window.getComputedStyle(scrollParent).overflowY
+      if (overflowY === 'auto' || overflowY === 'scroll') {
+        break
+      }
+      scrollParent = scrollParent.parentElement
+    }
+
     const updateHeight = () => {
       if (!tableShellRef.current) {
         return
@@ -119,9 +130,15 @@ export function ResourceTableView<T>({
       const footerHeight =
         footerRef.current?.getBoundingClientRect().height ?? 0
       const footerGap = dataLength > 0 ? 12 : 0
+      const containerBottom = scrollParent
+        ? scrollParent.getBoundingClientRect().bottom -
+          (Number.parseFloat(
+            window.getComputedStyle(scrollParent).paddingBottom
+          ) || 0)
+        : window.innerHeight
       const nextHeight = Math.max(
         240,
-        Math.floor(window.innerHeight - tableTop - footerHeight - footerGap)
+        Math.floor(containerBottom - tableTop - footerHeight - footerGap)
       )
 
       setTableHeight((currentHeight) =>
@@ -142,6 +159,9 @@ export function ResourceTableView<T>({
     }
     if (rootRef.current?.parentElement) {
       resizeObserver.observe(rootRef.current.parentElement)
+    }
+    if (scrollParent && scrollParent !== rootRef.current?.parentElement) {
+      resizeObserver.observe(scrollParent)
     }
 
     return () => {
@@ -183,24 +203,29 @@ export function ResourceTableView<T>({
                           {header.isPlaceholder ? null : header.column.getCanSort() ? (
                             <Button
                               variant="ghost"
+                              size="sm"
                               onClick={header.column.getToggleSortingHandler()}
-                              className={
-                                header.column.getIsSorted()
-                                  ? 'text-primary'
-                                  : ''
-                              }
+                              className={cn(
+                                'h-7 px-2 font-medium',
+                                index <= 1 && '-ml-2',
+                                header.column.getIsSorted() && 'text-primary'
+                              )}
                             >
                               {flexRender(
                                 header.column.columnDef.header,
                                 header.getContext()
                               )}
-                              {header.column.getIsSorted() && (
-                                <span className="ml-2">
-                                  {header.column.getIsSorted() === 'asc'
-                                    ? '↑'
-                                    : '↓'}
-                                </span>
-                              )}
+                              {header.column.getIsSorted() === 'asc' ? (
+                                <ArrowUp
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                              ) : header.column.getIsSorted() === 'desc' ? (
+                                <ArrowDown
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
                             </Button>
                           ) : (
                             flexRender(
@@ -231,7 +256,7 @@ export function ResourceTableView<T>({
           ref={footerRef}
           className="flex flex-col gap-3 px-2 py-1 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="text-muted-foreground hidden flex-1 text-sm lg:flex">
+          <div className="text-muted-foreground hidden flex-1 text-sm tabular-nums lg:flex">
             {hasActiveFilters ? (
               <>
                 Showing {filteredRowCount} of {totalRowCount} row(s)
@@ -275,7 +300,7 @@ export function ResourceTableView<T>({
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex items-center justify-center text-sm font-medium">
+            <div className="flex items-center justify-center text-sm font-medium tabular-nums">
               Page {pagination.pageIndex + 1} of {table.getPageCount() || 1}
             </div>
             <div className="flex items-center justify-end gap-2 sm:justify-start lg:ml-0">
@@ -286,7 +311,8 @@ export function ResourceTableView<T>({
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
               >
-                <span className="sr-only">Go to previous page</span>←
+                <span className="sr-only">Go to previous page</span>
+                <ChevronLeft className="size-4" aria-hidden="true" />
               </Button>
               <Button
                 variant="outline"
@@ -295,7 +321,8 @@ export function ResourceTableView<T>({
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
               >
-                <span className="sr-only">Go to next page</span>→
+                <span className="sr-only">Go to next page</span>
+                <ChevronRight className="size-4" aria-hidden="true" />
               </Button>
             </div>
           </div>

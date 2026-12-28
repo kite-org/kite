@@ -1,5 +1,5 @@
 import React from 'react'
-import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 
 interface NetworkSpeedIndicatorProps {
   uploadSpeed: number
@@ -31,13 +31,13 @@ export const NetworkSpeedIndicator: React.FC<NetworkSpeedIndicatorProps> = ({
     <div className="flex items-center gap-3 text-xs text-muted-foreground">
       {uploadSpeed > 0 && (
         <div className="flex items-center gap-1">
-          <IconArrowUp className="h-3 w-3 text-blue-500" />
+          <ArrowUp className="h-3 w-3 text-blue-500" />
           <span>{formatSpeed(uploadSpeed)}</span>
         </div>
       )}
       {downloadSpeed > 0 && (
         <div className="flex items-center gap-1">
-          <IconArrowDown className="h-3 w-3 text-green-500" />
+          <ArrowDown className="h-3 w-3 text-green-500" />
           <span>{formatSpeed(downloadSpeed)}</span>
         </div>
       )}

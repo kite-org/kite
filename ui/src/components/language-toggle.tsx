@@ -25,7 +25,7 @@ export function LanguageToggle() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon">
-          <Languages className="h-[1.2rem] w-[1.2rem]" />
+          <Languages className="size-4" />
           <span className="sr-only">{t('common.fields.language')}</span>
         </Button>
       </DropdownMenuTrigger>

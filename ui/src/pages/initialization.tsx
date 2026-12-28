@@ -2,15 +2,15 @@ import { useState } from 'react'
 import Logo from '@/assets/icon.svg'
 import { useAuth } from '@/contexts/auth-context'
 import {
-  IconArrowRight,
-  IconArrowUpRight,
-  IconCheck,
-  IconChevronDown,
-  IconEye,
-  IconEyeOff,
-  IconLoader,
-  IconWorld,
-} from '@tabler/icons-react'
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Globe,
+  Loader2,
+} from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -162,13 +162,11 @@ export function InitializationPage() {
       <aside className="flex flex-col border-b bg-[#f7f8fc] px-6 py-6 dark:bg-muted/30 sm:px-8 lg:min-h-dvh lg:border-r lg:border-b-0 lg:py-8 xl:px-10">
         <div className="flex items-center gap-3">
           <img src={Logo} alt="" className="size-9" />
-          <span className="font-mono text-2xl font-semibold tracking-tight">
-            Kite
-          </span>
+          <span className="font-mono text-2xl font-semibold">Kite</span>
         </div>
 
         <div className="mt-8 lg:mt-16">
-          <h1 className="text-2xl font-semibold tracking-tight lg:text-[1.75rem]">
+          <h1 className="text-2xl font-semibold text-balance">
             {t('initialization.welcome')}
           </h1>
           <p className="mt-3 whitespace-pre-line text-base leading-6 text-muted-foreground">
@@ -198,7 +196,7 @@ export function InitializationPage() {
                 )}
               >
                 {actualCurrentStep > number ? (
-                  <IconCheck className="size-4" aria-hidden="true" />
+                  <Check className="size-4" aria-hidden="true" />
                 ) : (
                   number
                 )}
@@ -223,7 +221,7 @@ export function InitializationPage() {
             className="inline-flex items-center gap-1.5 hover:text-foreground"
           >
             {t('initialization.documentation')}
-            <IconArrowUpRight className="size-4" aria-hidden="true" />
+            <ArrowUpRight className="size-4" aria-hidden="true" />
           </a>
           <a
             href="https://github.com/zxh326/kite"
@@ -232,7 +230,7 @@ export function InitializationPage() {
             className="inline-flex items-center gap-1.5 hover:text-foreground"
           >
             GitHub
-            <IconArrowUpRight className="size-4" aria-hidden="true" />
+            <ArrowUpRight className="size-4" aria-hidden="true" />
           </a>
         </div>
       </aside>
@@ -246,9 +244,9 @@ export function InitializationPage() {
                 className="gap-2 text-sm font-normal"
                 aria-label={t('common.fields.language')}
               >
-                <IconWorld className="size-4 text-muted-foreground" />
+                <Globe className="size-4 text-muted-foreground" />
                 {i18n.language.startsWith('zh') ? '中文' : 'English'}
-                <IconChevronDown className="size-4 text-muted-foreground" />
+                <ChevronDown className="size-4 text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -270,7 +268,7 @@ export function InitializationPage() {
                 total: 2,
               })}
             </p>
-            <h2 className="mt-2 text-2xl font-semibold leading-tight tracking-tight text-balance sm:text-3xl">
+            <h2 className="mt-2 text-2xl font-semibold leading-tight text-balance sm:text-3xl">
               {t(`initialization.step${actualCurrentStep}.heading`)}
             </h2>
             <p className="mt-2 text-base leading-6 text-pretty text-muted-foreground">
@@ -351,9 +349,9 @@ export function InitializationPage() {
                       className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
                     >
                       {showPassword ? (
-                        <IconEyeOff className="size-4" />
+                        <EyeOff className="size-4" />
                       ) : (
-                        <IconEye className="size-4" />
+                        <Eye className="size-4" />
                       )}
                     </Button>
                   </div>
@@ -392,9 +390,9 @@ export function InitializationPage() {
                       className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
                     >
                       {showConfirmPassword ? (
-                        <IconEyeOff className="size-4" />
+                        <EyeOff className="size-4" />
                       ) : (
-                        <IconEye className="size-4" />
+                        <Eye className="size-4" />
                       )}
                     </Button>
                   </div>
@@ -417,14 +415,14 @@ export function InitializationPage() {
                   className="h-11 w-full gap-2 text-base shadow-none"
                 >
                   {isSubmitting ? (
-                    <IconLoader className="size-5 animate-spin" />
+                    <Loader2 className="size-5 animate-spin" />
                   ) : null}
                   {t(
                     isSubmitting
                       ? 'initialization.step1.creating'
                       : 'initialization.step1.createButton'
                   )}
-                  {!isSubmitting && <IconArrowRight className="size-4" />}
+                  {!isSubmitting && <ArrowRight className="size-4" />}
                 </Button>
               </form>
               <p className="mt-3 text-sm text-muted-foreground">
@@ -514,14 +512,14 @@ export function InitializationPage() {
                 className="h-11 w-full gap-2 text-base shadow-none"
               >
                 {isSubmitting ? (
-                  <IconLoader className="size-5 animate-spin" />
+                  <Loader2 className="size-5 animate-spin" />
                 ) : null}
                 {t(
                   isSubmitting
                     ? 'initialization.step2.importing'
                     : 'initialization.step2.importButton'
                 )}
-                {!isSubmitting && <IconArrowRight className="size-4" />}
+                {!isSubmitting && <ArrowRight className="size-4" />}
               </Button>
             </form>
           )}

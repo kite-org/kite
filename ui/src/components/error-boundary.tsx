@@ -1,5 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from 'react'
-import { IconAlertTriangle, IconRefresh } from '@tabler/icons-react'
+import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -50,7 +50,7 @@ function ErrorFallback({
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 p-8 text-center">
-      <IconAlertTriangle className="h-10 w-10 text-destructive" />
+      <AlertTriangle className="h-10 w-10 text-destructive" />
       <div className="space-y-1">
         <p className="font-semibold text-sm">
           {t('common.messages.somethingWentWrong', 'Something went wrong')}
@@ -60,7 +60,7 @@ function ErrorFallback({
         </p>
       </div>
       <Button size="sm" variant="outline" onClick={onReset}>
-        <IconRefresh className="mr-1 h-3.5 w-3.5" />
+        <RefreshCw className="h-3.5 w-3.5" />
         {t('common.actions.retry', 'Try again')}
       </Button>
     </div>

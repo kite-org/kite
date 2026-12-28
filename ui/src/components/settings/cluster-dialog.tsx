@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IconEdit, IconServer } from '@tabler/icons-react'
+import { Pencil, Server } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Cluster } from '@/types/api'
@@ -94,9 +94,9 @@ function ClusterDialogContent({
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           {isEditMode ? (
-            <IconEdit className="h-5 w-5" />
+            <Pencil className="h-5 w-5" />
           ) : (
-            <IconServer className="h-5 w-5" />
+            <Server className="h-5 w-5" />
           )}
           {isEditMode
             ? t('clusterManagement.dialog.editTitle', 'Edit Cluster')

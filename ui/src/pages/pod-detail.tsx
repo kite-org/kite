@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { IconAdjustments, IconBug } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Container, Pod } from 'kubernetes-types/core/v1'
+import { Bug, SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -370,7 +370,7 @@ export function PodDetail(props: { namespace: string; name: string }) {
         menuActions={
           debugAvailable ? (
             <DropdownMenuItem onSelect={() => setIsDebugDialogOpen(true)}>
-              <IconBug />
+              <Bug />
               {t('pods.debug')}
             </DropdownMenuItem>
           ) : null
@@ -383,7 +383,7 @@ export function PodDetail(props: { namespace: string; name: string }) {
                 size="sm"
                 onClick={() => setIsResizeDialogOpen(true)}
               >
-                <IconAdjustments className="w-4 h-4" />
+                <SlidersHorizontal className="w-4 h-4" />
                 {t('pods.resizeResources')}
               </Button>
             )}

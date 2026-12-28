@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { IconLoader2 } from '@tabler/icons-react'
 import * as yaml from 'js-yaml'
+import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -187,7 +187,7 @@ function CreateResourceDialogContent({
         <Button onClick={handleApply} disabled={isLoading || !yamlContent}>
           {isLoading ? (
             <>
-              <IconLoader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
               {t('common.messages.applying', 'Applying...')}
             </>
           ) : (

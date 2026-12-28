@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  IconClearAll,
-  IconMaximize,
-  IconMinimize,
-  IconPalette,
-  IconSettings,
-  IconTerminal,
-} from '@tabler/icons-react'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal as XTerm } from '@xterm/xterm'
 import { Container, EphemeralContainer, Pod } from 'kubernetes-types/core/v1'
+import {
+  ListX,
+  Maximize2,
+  Minimize2,
+  Palette,
+  Settings,
+  Terminal as TerminalIcon,
+} from 'lucide-react'
 
 import '@xterm/xterm/css/xterm.css'
 
@@ -21,7 +21,7 @@ import { TERMINAL_THEMES, TerminalTheme } from '@/types/themes'
 import { appendCurrentClusterParam } from '@/lib/current-cluster'
 import { toSimpleContainer } from '@/lib/k8s'
 import { getWebSocketUrl } from '@/lib/subpath'
-import { translateError } from '@/lib/utils'
+import { cn, translateError } from '@/lib/utils'
 import { useCluster } from '@/hooks/use-cluster'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -610,13 +610,18 @@ export function Terminal({
 
   return (
     <Card
-      className={`flex flex-col gap-0 py-2 ${isFullscreen ? 'fixed inset-0 z-50 h-[100dvh]' : 'h-full min-h-0'}`}
+      className={cn(
+        'flex flex-col gap-0 overflow-hidden py-0',
+        isFullscreen
+          ? 'fixed inset-0 z-50 m-0 h-[100dvh] rounded-none'
+          : 'h-full min-h-0'
+      )}
     >
-      <CardHeader>
+      <CardHeader className="block px-3 py-2">
         <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <CardTitle className="text-lg flex items-center gap-2">
-              <IconTerminal className="h-5 w-5" />
+              <TerminalIcon className="h-5 w-5" />
               Terminal
             </CardTitle>
             <ConnectionIndicator
@@ -659,7 +664,7 @@ export function Terminal({
               title={`Current theme: ${TERMINAL_THEMES[terminalTheme].name} (Ctrl+T to cycle)`}
               className="relative"
             >
-              <IconPalette className="h-4 w-4" />
+              <Palette className="h-4 w-4" />
               <div
                 className="absolute -top-1 -right-1 w-3 h-3 rounded-full border border-gray-400"
                 style={{
@@ -672,7 +677,7 @@ export function Terminal({
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm">
-                  <IconSettings className="h-4 w-4" />
+                  <Settings className="h-4 w-4" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-80" align="end">
@@ -801,21 +806,21 @@ export function Terminal({
 
             {/* Clear Terminal */}
             <Button variant="outline" size="sm" onClick={clearTerminal}>
-              <IconClearAll className="h-4 w-4" />
+              <ListX className="h-4 w-4" />
             </Button>
 
             <Button variant="outline" size="sm" onClick={toggleFullscreen}>
               {isFullscreen ? (
-                <IconMinimize className="h-4 w-4" />
+                <Minimize2 className="h-4 w-4" />
               ) : (
-                <IconMaximize className="h-4 w-4" />
+                <Maximize2 className="h-4 w-4" />
               )}
             </Button>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="p-0 flex h-full min-h-0">
+      <CardContent className="flex min-h-0 flex-1 p-0">
         {terminalDiv}
       </CardContent>
     </Card>

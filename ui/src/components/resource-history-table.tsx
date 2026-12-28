@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { IconAlertCircle, IconEye, IconLoader } from '@tabler/icons-react'
 import * as yaml from 'js-yaml'
+import { AlertCircle, Eye, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -214,7 +214,7 @@ export function ResourceHistoryTable<T extends ResourceType>({
                 onClick={() => handleViewError(item)}
                 disabled={!item.errorMessage}
               >
-                <IconAlertCircle className="w-4 h-4 mr-1" />
+                <AlertCircle className="w-4 h-4" />
                 {t('common.actions.viewError', 'view error')}
               </Button>
             )
@@ -227,7 +227,7 @@ export function ResourceHistoryTable<T extends ResourceType>({
               onClick={() => handleViewDiff(item)}
               disabled={!item.resourceYaml && !item.previousYaml}
             >
-              <IconEye className="w-4 h-4 mr-1" />
+              <Eye className="w-4 h-4" />
               {t('resourceHistory.viewDiff')}
             </Button>
           )
@@ -240,7 +240,7 @@ export function ResourceHistoryTable<T extends ResourceType>({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <IconLoader className="animate-spin mr-2" />
+        <Loader2 className="animate-spin mr-2" />
         {t('resourceHistory.loadingHistory')}
       </div>
     )
@@ -249,8 +249,8 @@ export function ResourceHistoryTable<T extends ResourceType>({
   if (isError) {
     return (
       <Card>
-        <CardContent className="pt-6">
-          <div className="text-center text-destructive">
+        <CardContent>
+          <div className="text-center text-sm text-destructive">
             {t('resourceHistory.failedToLoadHistory')}: {error?.message}
           </div>
         </CardContent>

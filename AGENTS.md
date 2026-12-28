@@ -47,6 +47,11 @@ diff and referenced paths or commands; skip application tests and builds.
   the primitive itself must change.
 - Use i18n for user-visible text and keep `ui/src/i18n/locales/en.json` and
   `zh.json` in sync.
+- Icon libraries: use `lucide-react` for generic UI controls, navigation chrome,
+  dialogs, settings, and actions; keep `@tabler/icons-react` scoped to the
+  sidebar / Kubernetes resource catalog (`ui/src/lib/resource-catalog.ts`) and
+  filled Kubernetes resource status indicators. Do not mix both libraries in the
+  same component.
 
 ## Generated files
 

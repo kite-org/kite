@@ -29,8 +29,8 @@ function ClusterGate({ children }: { children: ReactNode }) {
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <div className="flex items-center space-x-2">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600" />
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-border border-t-primary" />
           <span>{t('cluster.loading')}</span>
         </div>
       </div>
@@ -39,8 +39,8 @@ function ClusterGate({ children }: { children: ReactNode }) {
 
   if (error) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-red-500">
+      <div className="flex h-screen items-center justify-center px-4">
+        <div className="text-sm text-destructive">
           <p>{t('cluster.error', { error: error.message })}</p>
         </div>
       </div>
@@ -64,16 +64,12 @@ function AppContent() {
     <>
       <SidebarProvider>
         <AppSidebar variant="inset" />
-        <SidebarInset className="h-dvh overflow-y-auto overscroll-none scrollbar-hide">
+        <SidebarInset className="min-h-0 overflow-hidden">
           <SiteHeader />
-          <div className="@container/main flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col gap-4 py-4">
-              <div className="flex min-h-0 flex-1 flex-col px-4 lg:px-5">
-                <ErrorBoundary>
-                  <Outlet />
-                </ErrorBoundary>
-              </div>
-            </div>
+          <div className="@container/main flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-4 py-4 scrollbar-hide lg:px-5">
+            <ErrorBoundary>
+              <Outlet />
+            </ErrorBoundary>
           </div>
         </SidebarInset>
       </SidebarProvider>

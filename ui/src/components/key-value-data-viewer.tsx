@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IconCopy, IconEye, IconEyeOff } from '@tabler/icons-react'
+import { Copy, Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -69,12 +69,12 @@ export function KeyValueDataViewer({
           <Button variant="outline" size="sm" onClick={toggleAll}>
             {allRevealed ? (
               <>
-                <IconEyeOff className="h-4 w-4 mr-1" />
+                <EyeOff className="h-4 w-4" />
                 Hide All
               </>
             ) : (
               <>
-                <IconEye className="h-4 w-4 mr-1" />
+                <Eye className="h-4 w-4" />
                 Reveal All
               </>
             )}
@@ -101,9 +101,9 @@ export function KeyValueDataViewer({
                       title={revealed ? 'Hide' : 'Reveal'}
                     >
                       {revealed ? (
-                        <IconEyeOff className="h-4 w-4" />
+                        <EyeOff className="h-4 w-4" />
                       ) : (
-                        <IconEye className="h-4 w-4" />
+                        <Eye className="h-4 w-4" />
                       )}
                     </Button>
                   )}
@@ -114,7 +114,7 @@ export function KeyValueDataViewer({
                     onClick={() => copyToClipboard(displayValue)}
                     title="Copy value"
                   >
-                    <IconCopy className="h-4 w-4" />
+                    <Copy className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

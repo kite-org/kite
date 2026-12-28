@@ -1,5 +1,4 @@
 import { useMemo, type ReactNode } from 'react'
-import { IconExternalLink } from '@tabler/icons-react'
 import {
   Endpoints,
   Event as KubernetesEvent,
@@ -8,6 +7,7 @@ import {
   ServicePort,
 } from 'kubernetes-types/core/v1'
 import { EndpointSlice } from 'kubernetes-types/discovery/v1'
+import { ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -182,13 +182,13 @@ function ServiceEndpointResourceCard({
   const data = resources || []
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2.5 !pb-2.5">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">
           {title} ({data.length})
         </CardTitle>
       </CardHeader>
-      <CardContent className="px-0">
+      <CardContent className="p-0">
         {isLoading ? (
           <div className="px-4 py-3 text-center text-muted-foreground">
             {loadingText}
@@ -213,13 +213,13 @@ function ServiceInformationCard({
   const selectorEntries = Object.entries(service.spec?.selector || {})
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2.5 !pb-2.5">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">
           {t('common.fields.information')}
         </CardTitle>
       </CardHeader>
-      <CardContent className="px-3 pb-3 pt-1">
+      <CardContent>
         <div className="space-y-3">
           <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
             <WorkloadInfoRow label={t('common.fields.created')}>
@@ -331,7 +331,7 @@ function ServicePorts({
               {port.name ? `${port.name}:` : ''}
               {port.port}
             </span>
-            <IconExternalLink className="size-3 shrink-0" />
+            <ExternalLink className="size-3 shrink-0" />
           </a>
           <span className="text-center text-xs text-muted-foreground">
             {port.protocol || 'TCP'}

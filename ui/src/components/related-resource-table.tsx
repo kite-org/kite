@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { IconLoader } from '@tabler/icons-react'
+import { Loader2 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { RelatedResources, ResourceType } from '@/types/api'
@@ -54,7 +54,7 @@ export function RelatedResourcesTable(props: {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <IconLoader className="animate-spin mr-2" />
+        <Loader2 className="animate-spin mr-2" />
         Loading related...
       </div>
     )
