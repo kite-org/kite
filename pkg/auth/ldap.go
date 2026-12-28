@@ -161,27 +161,44 @@ func findLDAPUser(conn *ldap.Conn, cfg ldapConfig, username string) (*ldap.Entry
 	if err != nil {
 		return nil, err
 	}
-	request := ldap.NewSearchRequest(
-		cfg.UserBaseDN,
-		ldap.ScopeWholeSubtree,
-		ldap.NeverDerefAliases,
-		2,
-		0,
-		false,
-		filter,
-		[]string{cfg.UsernameAttribute, cfg.DisplayNameAttribute},
-		nil,
-	)
-
-	result, err := conn.Search(request)
-	if err != nil {
-		return nil, fmt.Errorf("failed to search ldap user: %w", err)
+	bases := model.SplitLDAPBaseDNS(cfg.UserBaseDN)
+	if len(bases) == 0 {
+		return nil, ErrLDAPNotConfigured
 	}
-	if len(result.Entries) != 1 {
+
+	var entries []*ldap.Entry
+	var searchErr error
+	for _, base := range bases {
+		request := ldap.NewSearchRequest(
+			base,
+			ldap.ScopeWholeSubtree,
+			ldap.NeverDerefAliases,
+			2,
+			0,
+			false,
+			filter,
+			[]string{cfg.UsernameAttribute, cfg.DisplayNameAttribute},
+			nil,
+		)
+		result, err := conn.Search(request)
+		if err != nil {
+			if searchErr == nil {
+				searchErr = err
+			}
+			continue
+		}
+		entries = append(entries, result.Entries...)
+	}
+	if len(entries) == 0 {
+		if searchErr != nil {
+			return nil, fmt.Errorf("failed to search ldap user: %w", searchErr)
+		}
 		return nil, ErrLDAPInvalidCredentials
 	}
-
-	return result.Entries[0], nil
+	if len(entries) != 1 {
+		return nil, ErrLDAPInvalidCredentials
+	}
+	return entries[0], nil
 }
 
 func findLDAPGroups(conn *ldap.Conn, cfg ldapConfig, userDN string) (model.SliceString, error) {

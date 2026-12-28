@@ -274,7 +274,7 @@ config:
 | `useStartTLS`          | boolean | 对 `ldap://` 使用 StartTLS | `false` |
 | `bindDn`               | string  | 服务账号 DN         |                |
 | `bindPassword`         | string  | 服务账号密码        |                |
-| `userBaseDn`           | string  | 用户搜索 Base DN    |                |
+| `userBaseDn`           | string  | 用户搜索 Base DN，多个 DN 用换行分隔 |                |
 | `userFilter`           | string  | 用户搜索过滤器      | `(uid=%s)`     |
 | `usernameAttribute`    | string  | 用户名属性          | `uid`          |
 | `displayNameAttribute` | string  | 显示名属性          | `cn`           |

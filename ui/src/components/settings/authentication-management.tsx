@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 
 import { OAuthProviderManagement } from './oauth-provider-management'
 
@@ -437,7 +438,7 @@ export function AuthenticationManagement() {
                         'User Base DN'
                       )}
                     </Label>
-                    <Input
+                    <Textarea
                       id="ldap-user-base-dn"
                       value={formData.userBaseDn}
                       onChange={(e) =>
@@ -447,7 +448,14 @@ export function AuthenticationManagement() {
                         }))
                       }
                       placeholder="ou=users,dc=example,dc=com"
+                      rows={2}
                     />
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        'authenticationManagement.ldap.form.userBaseDnHint',
+                        'Enter one DN per line to search multiple OUs'
+                      )}
+                    </p>
                   </div>
 
                   <div className="space-y-2">

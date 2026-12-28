@@ -956,6 +956,7 @@
         "bindPassword": "Bind 密码",
         "bindPasswordPlaceholder": "留空则保持当前密码不变",
         "userBaseDn": "用户 Base DN",
+        "userBaseDnHint": "每行输入一个 DN，可同时搜索多个 OU",
         "userFilter": "用户过滤器",
         "usernameAttribute": "用户名属性",
         "displayNameAttribute": "显示名属性",

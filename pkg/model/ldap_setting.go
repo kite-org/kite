@@ -55,7 +55,7 @@ func (s LDAPSetting) Normalized() LDAPSetting {
 	normalized.UseStartTLS = s.UseStartTLS
 	normalized.BindDN = strings.TrimSpace(s.BindDN)
 	normalized.BindPassword = s.BindPassword
-	normalized.UserBaseDN = strings.TrimSpace(s.UserBaseDN)
+	normalized.UserBaseDN = strings.Join(SplitLDAPBaseDNS(s.UserBaseDN), "\n")
 	normalized.UserFilter = normalizeLDAPTextWithDefault(s.UserFilter, DefaultLDAPUserFilter)
 	normalized.UsernameAttribute = normalizeLDAPTextWithDefault(s.UsernameAttribute, DefaultLDAPUsernameAttribute)
 	normalized.DisplayNameAttribute = normalizeLDAPTextWithDefault(s.DisplayNameAttribute, DefaultLDAPDisplayNameAttribute)
@@ -82,7 +82,7 @@ func (s LDAPSetting) Validate() error {
 	if string(normalized.BindPassword) == "" {
 		return errors.New("bindPassword is required when enabled is true")
 	}
-	if normalized.UserBaseDN == "" {
+	if len(SplitLDAPBaseDNS(normalized.UserBaseDN)) == 0 {
 		return errors.New("userBaseDn is required when enabled is true")
 	}
 	if !HasExactlyOneLDAPPlaceholder(normalized.UserFilter) {
@@ -139,6 +139,21 @@ func (s *LDAPSetting) BindPasswordConfigured() bool {
 		return false
 	}
 	return string(s.BindPassword) != ""
+}
+
+// SplitLDAPBaseDNS returns the configured user search bases. Multiple bases
+// are stored as newline-separated DNs so existing single-DN configurations stay unchanged.
+func SplitLDAPBaseDNS(value string) []string {
+	parts := strings.FieldsFunc(value, func(r rune) bool {
+		return r == '\n' || r == '\r'
+	})
+	bases := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if base := strings.TrimSpace(part); base != "" {
+			bases = append(bases, base)
+		}
+	}
+	return bases
 }
 
 func HasExactlyOneLDAPPlaceholder(template string) bool {

@@ -945,6 +945,7 @@
         "bindPassword": "Bind Password",
         "bindPasswordPlaceholder": "Leave empty to keep current bind password",
         "userBaseDn": "User Base DN",
+        "userBaseDnHint": "Enter one DN per line to search multiple OUs",
         "userFilter": "User Filter",
         "usernameAttribute": "Username Attribute",
         "displayNameAttribute": "Display Name Attribute",
