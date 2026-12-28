@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ResourceYamlProps } from '@kite-dev/plugin-sdk/ui'
-import {
-  IconCheck,
-  IconDownload,
-  IconEdit,
-  IconLoader,
-  IconX,
-} from '@tabler/icons-react'
 import * as yaml from 'js-yaml'
+import { Check, Download, Loader2, Pencil, X } from 'lucide-react'
 import type { editor as monacoEditor } from 'monaco-editor'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -166,7 +160,7 @@ export function ResourceYaml<T>({
                 ).catch(() => toast.error(t('desktop.saveFileError')))
               }}
             >
-              <IconDownload className="w-4 h-4 mr-2" />
+              <Download className="w-4 h-4" />
               {t('desktop.exportYaml')}
             </Button>
           )}
@@ -180,9 +174,9 @@ export function ResourceYaml<T>({
                     disabled={!isValidYaml || isSaving}
                   >
                     {isSaving ? (
-                      <IconLoader className="w-4 h-4 mr-2 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
-                      <IconCheck className="w-4 h-4 mr-2" />
+                      <Check className="w-4 h-4" />
                     )}
                     {t('common.actions.save')}
                   </Button>
@@ -192,13 +186,13 @@ export function ResourceYaml<T>({
                     onClick={handleCancel}
                     disabled={isSaving}
                   >
-                    <IconX className="w-4 h-4 mr-2" />
+                    <X className="w-4 h-4" />
                     {t('common.actions.cancel')}
                   </Button>
                 </>
               ) : (
                 <Button size="sm" variant="outline" onClick={handleEdit}>
-                  <IconEdit className="w-4 h-4 mr-2" />
+                  <Pencil className="w-4 h-4" />
                   {t('common.actions.edit')}
                 </Button>
               )}

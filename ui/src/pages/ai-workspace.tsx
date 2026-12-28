@@ -25,7 +25,7 @@ function AIWorkspaceShell({ initialThreadId }: { initialThreadId?: string }) {
   }, [initialThreadId])
 
   return (
-    <div className="relative flex h-[calc(100dvh-5rem)] min-h-[520px] overflow-hidden rounded-xl border bg-background shadow-xs">
+    <div className="relative flex h-full min-h-[520px] overflow-hidden rounded-xl border bg-background shadow-xs">
       <WorkspaceSidebar open={sidebarOpen} onOpenChange={setSidebarOpen} />
       <div className="flex min-w-0 flex-1 flex-col">
         <WorkspaceThread />
@@ -43,7 +43,7 @@ export function AIWorkspacePage() {
 
   if (!capabilities.aiEnabled) {
     return (
-      <div className="flex h-[calc(100dvh-8rem)] flex-col items-center justify-center gap-3 text-center">
+      <div className="flex h-full min-h-[20rem] flex-col items-center justify-center gap-3 text-center">
         <Bot className="h-10 w-10 text-muted-foreground" />
         <h2 className="text-lg font-semibold">
           {t('aiWorkspace.disabledTitle', 'AI is not enabled')}

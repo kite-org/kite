@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { IconExternalLink, IconMaximize } from '@tabler/icons-react'
+import { ExternalLink, Maximize2 } from 'lucide-react'
 
 import { withSubPath } from '@/lib/subpath'
 import { Button } from '@/components/ui/button'
@@ -37,7 +37,7 @@ export function ResourceIframeDialogContent({
             aria-label="Open resource in current page"
             onClick={handleOpenCurrentPage}
           >
-            <IconMaximize className="size-3" />
+            <Maximize2 className="size-3" />
           </Button>
           <Button asChild variant="outline" size="icon">
             <a
@@ -46,7 +46,7 @@ export function ResourceIframeDialogContent({
               rel="noopener noreferrer"
               aria-label="Open resource in new tab"
             >
-              <IconExternalLink className="size-3" />
+              <ExternalLink className="size-3" />
             </a>
           </Button>
         </div>

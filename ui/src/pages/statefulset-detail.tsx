@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { IconReload, IconScale } from '@tabler/icons-react'
 import { StatefulSet } from 'kubernetes-types/apps/v1'
 import type { Container } from 'kubernetes-types/core/v1'
+import { RotateCw, Scaling } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -379,7 +379,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
           >
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm">
-                <IconScale className="w-4 h-4" />
+                <Scaling className="w-4 h-4" />
                 Scale
               </Button>
             </PopoverTrigger>
@@ -396,8 +396,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
                   <div className="flex items-center gap-1">
                     <Button
                       variant="outline"
-                      size="sm"
-                      className="h-9 w-9 p-0"
+                      size="icon"
                       onClick={() =>
                         setScaleReplicas(Math.max(0, scaleReplicas - 1))
                       }
@@ -417,8 +416,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
                     />
                     <Button
                       variant="outline"
-                      size="sm"
-                      className="h-9 w-9 p-0"
+                      size="icon"
                       onClick={() => setScaleReplicas(scaleReplicas + 1)}
                     >
                       +
@@ -450,7 +448,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
                   {t('common.actions.cancel')}
                 </Button>
                 <Button onClick={handleRestart}>
-                  <IconReload className="size-4" />
+                  <RotateCw className="size-4" />
                   Confirm Restart
                 </Button>
               </DialogFooter>
@@ -460,7 +458,7 @@ export function StatefulSetDetail(props: { namespace: string; name: string }) {
       }
       menuActions={
         <DropdownMenuItem onSelect={() => setIsRestartPopoverOpen(true)}>
-          <IconReload />
+          <RotateCw />
           {t('common.actions.restart')}
         </DropdownMenuItem>
       }

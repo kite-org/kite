@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
-import { IconEdit, IconKey, IconPlus, IconTrash } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
+import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -101,7 +101,7 @@ export function OAuthProviderManagement() {
       {
         label: (
           <>
-            <IconEdit className="h-4 w-4" />
+            <Pencil className="h-4 w-4" />
             {t('common.actions.edit', 'Edit')}
           </>
         ),
@@ -113,7 +113,7 @@ export function OAuthProviderManagement() {
       {
         label: (
           <div className="inline-flex items-center gap-2 text-destructive">
-            <IconTrash className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
             {t('common.actions.delete', 'Delete')}
           </div>
         ),
@@ -262,7 +262,7 @@ export function OAuthProviderManagement() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <IconKey className="h-5 w-5" />
+                <KeyRound className="h-5 w-5" />
                 {t('oauthManagement.title', 'OAuth Provider Management')}
               </CardTitle>
             </div>
@@ -273,7 +273,7 @@ export function OAuthProviderManagement() {
               }}
               className="gap-2"
             >
-              <IconPlus className="h-4 w-4" />
+              <Plus className="h-4 w-4" />
               {t('oauthManagement.actions.add', 'Add Provider')}
             </Button>
           </div>
@@ -283,7 +283,7 @@ export function OAuthProviderManagement() {
 
           {providers.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              <IconKey className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <KeyRound className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>
                 {t('common.messages.noItemsConfigured', {
                   resource: t(

@@ -1,11 +1,5 @@
 import { useState } from 'react'
-import {
-  IconCheck,
-  IconKey,
-  IconServer,
-  IconShieldCheck,
-  IconX,
-} from '@tabler/icons-react'
+import { Check, KeyRound, Server, ShieldCheck, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -60,7 +54,7 @@ export function SettingsHint({ onDismiss }: SettingsHintProps) {
       key: 'p8s',
       title: t('common.fields.prometheus', 'Prometheus'),
       description: t('settingsHint.p8s.description', 'Configure Prometheus'),
-      icon: IconServer,
+      icon: Server,
       completed: hasP8S,
       href: '/settings?tab=clusters',
     },
@@ -71,7 +65,7 @@ export function SettingsHint({ onDismiss }: SettingsHintProps) {
         'settingsHint.oauth.description',
         'Set up LDAP or OAuth authentication'
       ),
-      icon: IconKey,
+      icon: KeyRound,
       completed: hasOAuthProviders,
       href: '/settings?tab=oauth',
     },
@@ -82,7 +76,7 @@ export function SettingsHint({ onDismiss }: SettingsHintProps) {
         'settingsHint.rbac.description',
         'Configure roles and permissions'
       ),
-      icon: IconShieldCheck,
+      icon: ShieldCheck,
       completed: hasRoles,
       href: '/settings?tab=rbac',
     },
@@ -92,23 +86,24 @@ export function SettingsHint({ onDismiss }: SettingsHintProps) {
 
   return (
     <Card className="border-border bg-muted/50">
-      <CardHeader className="pb-3">
+      <CardHeader>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CardTitle className="text-base text-foreground">
               {t('settingsHint.title', 'Complete Your Setup')}
             </CardTitle>
-            <Badge variant="secondary" className="text-xs">
+            <Badge variant="secondary" className="text-xs tabular-nums">
               {completedCount}/{settingsItems.length}
             </Badge>
           </div>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={handleDismiss}
-            className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+            aria-label={t('common.actions.close', 'Close')}
+            className="size-7 text-muted-foreground hover:text-foreground"
           >
-            <IconX className="h-4 w-4" />
+            <X className="h-4 w-4" />
           </Button>
         </div>
         <CardDescription className="text-muted-foreground">
@@ -118,7 +113,7 @@ export function SettingsHint({ onDismiss }: SettingsHintProps) {
           )}
         </CardDescription>
       </CardHeader>
-      <CardContent className="pt-0">
+      <CardContent>
         <div className="flex flex-wrap gap-2">
           {settingsItems.map((item) =>
             item.completed ? (
@@ -127,7 +122,7 @@ export function SettingsHint({ onDismiss }: SettingsHintProps) {
                 className="group flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 transition-all dark:border-green-800 dark:bg-green-950/50"
               >
                 <div className="flex h-6 w-6 items-center justify-center rounded-md bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-400">
-                  <IconCheck className="h-3 w-3" />
+                  <Check className="h-3 w-3" />
                 </div>
                 <span className="text-sm font-medium text-green-900 dark:text-green-100">
                   {item.title}

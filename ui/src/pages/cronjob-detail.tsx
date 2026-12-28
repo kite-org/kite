@@ -1,11 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
-import {
-  IconPlayerPause,
-  IconPlayerPlay,
-  IconPlayerPlayFilled,
-} from '@tabler/icons-react'
 import { CronJob, Job } from 'kubernetes-types/batch/v1'
 import type { Container } from 'kubernetes-types/core/v1'
+import { Pause, Play } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -326,7 +322,7 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
           ),
           content: (
             <Card>
-              <CardContent className="pt-6">
+              <CardContent>
                 <SimpleTable<Job>
                   data={sortedJobs}
                   columns={jobColumns}
@@ -452,7 +448,7 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
             onClick={handleRunNow}
             disabled={isRunningNow}
           >
-            <IconPlayerPlayFilled className="w-4 h-4" />
+            <Play className="w-4 h-4 fill-current" />
             Run Now
           </Button>
         </>
@@ -462,7 +458,7 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
           onSelect={handleToggleSuspend}
           disabled={isTogglingSuspend}
         >
-          {cronjob?.spec?.suspend ? <IconPlayerPlay /> : <IconPlayerPause />}
+          {cronjob?.spec?.suspend ? <Play /> : <Pause />}
           {cronjob?.spec?.suspend ? 'Resume' : 'Suspend'}
         </DropdownMenuItem>
       }

@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import Logo from '@/assets/icon.svg'
 import { useAuth } from '@/contexts/auth-context'
-import { IconEye, IconEyeOff, IconLock, IconUser } from '@tabler/icons-react'
+import { Eye, EyeOff, Lock, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useSearchParams } from 'react-router-dom'
 
@@ -255,23 +255,23 @@ export function LoginPage() {
       <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
-            <div className="flex items-center justify-center space-x-2 mb-4">
-              <img src={Logo} className="h-10 w-10 dark:invert" />{' '}
-              <h1 className="text-2xl font-bold tracking-tight">Kite</h1>
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <img src={Logo} className="h-10 w-10 dark:invert" />
+              <h1 className="text-2xl font-semibold text-balance">Kite</h1>
             </div>
-            <p className="text-gray-600">{t('login.kubernetesDashboard')}</p>
+            <p className="text-muted-foreground">
+              {t('login.kubernetesDashboard')}
+            </p>
           </div>
 
           <Card>
             <CardHeader className="text-center">
               <CardTitle className="text-xl">{t('login.signIn')}</CardTitle>
-              <CardDescription className="text-gray-600">
-                {t('login.subtitle')}
-              </CardDescription>
+              <CardDescription>{t('login.subtitle')}</CardDescription>
               {loginPromptLines.map((line, index) => (
                 <p
                   key={`${index}-${line}`}
-                  className="text-sm text-gray-500 mt-2"
+                  className="text-sm text-muted-foreground mt-2"
                 >
                   {line}
                 </p>
@@ -280,15 +280,18 @@ export function LoginPage() {
             <CardContent className="space-y-4">
               {error && (
                 <div className="space-y-3">
-                  <Alert className="border-red-200 bg-red-50">
-                    <AlertDescription className="text-red-700">
+                  <Alert
+                    variant="destructive"
+                    className="border-destructive/30 bg-destructive/10"
+                  >
+                    <AlertDescription>
                       <div className="space-y-2">
                         <div className="font-semibold">
                           {getErrorMessage(error)?.title}
                         </div>
                         <div>{getErrorMessage(error)?.message}</div>
                         {getErrorMessage(error)?.details && (
-                          <div className="text-sm text-red-600 mt-2">
+                          <div className="mt-2 text-sm opacity-90">
                             {getErrorMessage(error)?.details}
                           </div>
                         )}
@@ -365,7 +368,7 @@ export function LoginPage() {
                             {t('common.fields.username')}
                           </Label>
                           <div className="relative">
-                            <IconUser className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                             <Input
                               id="username"
                               type="text"
@@ -386,7 +389,7 @@ export function LoginPage() {
                             {t('common.fields.password')}
                           </Label>
                           <div className="relative">
-                            <IconLock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                             <Input
                               id="password"
                               type={showPassword ? 'text' : 'password'}
@@ -411,9 +414,9 @@ export function LoginPage() {
                               className="absolute right-1 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                             >
                               {showPassword ? (
-                                <IconEyeOff className="h-4 w-4" />
+                                <EyeOff className="h-4 w-4" />
                               ) : (
-                                <IconEye className="h-4 w-4" />
+                                <Eye className="h-4 w-4" />
                               )}
                             </button>
                           </div>

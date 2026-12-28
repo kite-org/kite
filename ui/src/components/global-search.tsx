@@ -9,14 +9,7 @@ import {
 import { useAuth } from '@/contexts/auth-context'
 import { useSidebarConfig } from '@/contexts/sidebar-config-context'
 import { PLUGINS_ITEM_ID } from '@/contexts/sidebar-config-defaults'
-import {
-  IconMoon,
-  IconServer,
-  IconSettings,
-  IconStar,
-  IconStarFilled,
-  IconSun,
-} from '@tabler/icons-react'
+import { Moon, Server, Settings, Star, Sun } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
@@ -210,7 +203,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
               id: 'settings',
               title: t('settings.title', 'Settings'),
               url: '/settings',
-              Icon: IconSettings,
+              Icon: Settings,
               groupLabel: 'Settings',
               searchText:
                 `${t('settings.title', 'Settings')} admin`.toLowerCase(),
@@ -220,7 +213,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
               id: 'clusters',
               title: t('settings.tabs.clusters', 'Cluster'),
               url: '/settings?tab=clusters',
-              Icon: IconSettings,
+              Icon: Settings,
               groupLabel: 'Settings',
               searchText:
                 `${t('settings.tabs.clusters', 'Cluster')} settings cluster admin`.toLowerCase(),
@@ -230,7 +223,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
               id: 'oauth',
               title: t('settings.tabs.oauth', 'Authentication'),
               url: '/settings?tab=oauth',
-              Icon: IconSettings,
+              Icon: Settings,
               groupLabel: 'Settings',
               searchText:
                 `${t('settings.tabs.oauth', 'Authentication')} settings authentication ldap oauth admin`.toLowerCase(),
@@ -240,7 +233,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
               id: 'rbac',
               title: t('settings.tabs.rbac', 'RBAC'),
               url: '/settings?tab=rbac',
-              Icon: IconSettings,
+              Icon: Settings,
               groupLabel: 'Settings',
               searchText:
                 `${t('settings.tabs.rbac', 'RBAC')} settings rbac admin`.toLowerCase(),
@@ -250,7 +243,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
               id: 'users',
               title: t('settings.tabs.users', 'User'),
               url: '/settings?tab=users',
-              Icon: IconSettings,
+              Icon: Settings,
               groupLabel: 'Settings',
               searchText:
                 `${t('settings.tabs.users', 'User')} settings user admin`.toLowerCase(),
@@ -330,7 +323,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
       {
         id: 'toggle-theme',
         label: t('globalSearch.toggleTheme'),
-        icon: actualTheme === 'dark' ? IconSun : IconMoon,
+        icon: actualTheme === 'dark' ? Sun : Moon,
         searchText: 'toggle theme switch mode light dark'.toLocaleLowerCase(),
         onSelect: toggleTheme,
       },
@@ -345,7 +338,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
             .map((cluster) => ({
               id: `switch-cluster-${cluster.name}`,
               label: t('globalSearch.switchCluster', { name: cluster.name }),
-              icon: IconServer,
+              icon: Server,
               searchText: `cluster ${cluster.name}`.toLocaleLowerCase(),
               onSelect: () => {
                 if (
@@ -709,9 +702,9 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                         className="p-1 hover:bg-accent rounded transition-colors z-10 relative"
                       >
                         {isFav ? (
-                          <IconStarFilled className="h-3 w-3 text-yellow-500" />
+                          <Star className="h-3 w-3 fill-current text-yellow-500" />
                         ) : (
-                          <IconStar className="h-3 w-3 text-muted-foreground opacity-50" />
+                          <Star className="h-3 w-3 text-muted-foreground opacity-50" />
                         )}
                       </button>
                     </CommandItem>

@@ -5,6 +5,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table'
+import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from './ui/button'
@@ -53,10 +54,11 @@ export function ActionTable<T>({
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="icon"
+                  className="size-7"
                   aria-label={t('common.fields.actions', 'Actions')}
                 >
-                  •••
+                  <MoreHorizontal className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -89,7 +91,7 @@ export function ActionTable<T>({
   })
 
   return (
-    <div className="rounded-md border">
+    <div className="overflow-hidden rounded-lg border">
       <Table>
         <TableHeader className="bg-muted sticky top-0 z-10">
           {table.getHeaderGroups().map((headerGroup) => (

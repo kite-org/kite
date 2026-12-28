@@ -37,13 +37,13 @@ export function WorkloadPodsCard({
   const { t } = useTranslation()
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2.5 !pb-2.5">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">
           {title} ({pods.length})
         </CardTitle>
       </CardHeader>
-      <CardContent className="max-h-96 overflow-y-auto px-0">
+      <CardContent className="max-h-96 overflow-y-auto p-0">
         <Table className="w-full min-w-[520px] table-fixed">
           <colgroup>
             <col />

@@ -19,8 +19,11 @@ export const ConnectionIndicator: React.FC<{
         {children}
         {onReconnect && (
           <button
+            type="button"
             onClick={onReconnect}
-            className="p-1 hover:bg-gray-100 rounded-full text-gray-500 hover:text-gray-700"
+            aria-label="Reconnect"
+            title="Reconnect"
+            className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <RefreshCcw className="w-3.5 h-3.5" />
           </button>

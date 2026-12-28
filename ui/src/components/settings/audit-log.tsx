@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { IconAlertCircle, IconEye } from '@tabler/icons-react'
 import {
   ColumnDef,
   getCoreRowModel,
   PaginationState,
   useReactTable,
 } from '@tanstack/react-table'
+import { AlertCircle, Eye } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { ResourceHistory } from '@/types/api'
@@ -223,7 +223,7 @@ export function AuditLog() {
                 }}
                 disabled={!item.errorMessage}
               >
-                <IconAlertCircle className="w-4 h-4 mr-1" />
+                <AlertCircle className="w-4 h-4" />
                 {t('common.actions.viewError', 'View Error')}
               </Button>
             )
@@ -238,7 +238,7 @@ export function AuditLog() {
               }}
               disabled={!item.resourceYaml && !item.previousYaml}
             >
-              <IconEye className="w-4 h-4 mr-1" />
+              <Eye className="w-4 h-4" />
               {t('common.actions.viewDiff', 'View Diff')}
             </Button>
           )

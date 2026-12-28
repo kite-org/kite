@@ -1,15 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as Avatar from '@radix-ui/react-avatar'
-import {
-  IconEdit,
-  IconLock,
-  IconLockOpen,
-  IconPlus,
-  IconSearch,
-  IconShieldCheck,
-  IconTrash,
-  IconUser,
-} from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ColumnDef,
@@ -18,6 +8,17 @@ import {
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
+import {
+  Lock,
+  LockOpen,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  User,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -129,7 +130,7 @@ export function UserManagement() {
       {
         label: (
           <>
-            <IconEdit className="h-4 w-4" />
+            <Pencil className="h-4 w-4" />
             {t('common.actions.edit', 'Edit')}
           </>
         ),
@@ -140,12 +141,12 @@ export function UserManagement() {
         dynamicLabel: (item) =>
           item.enabled ? (
             <>
-              <IconLock className="h-4 w-4" />
+              <Lock className="h-4 w-4" />
               {t('common.actions.disable', 'Disable')}
             </>
           ) : (
             <>
-              <IconLockOpen className="h-4 w-4" />
+              <LockOpen className="h-4 w-4" />
               {t('common.actions.enable', 'Enable')}
             </>
           ),
@@ -154,7 +155,7 @@ export function UserManagement() {
       {
         label: (
           <div className="inline-flex items-center gap-2 text-destructive">
-            <IconTrash className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
             {t('common.actions.delete', 'Delete')}
           </div>
         ),
@@ -163,7 +164,7 @@ export function UserManagement() {
       {
         label: (
           <>
-            <IconLock className="h-4 w-4" />
+            <Lock className="h-4 w-4" />
             {t('common.actions.resetPassword', 'Reset Password')}
           </>
         ),
@@ -173,7 +174,7 @@ export function UserManagement() {
       {
         label: (
           <>
-            <IconShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4" />
             {t('common.actions.assign', 'Assign')}
           </>
         ),
@@ -317,10 +318,11 @@ export function UserManagement() {
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon"
+                className="size-7"
                 aria-label={t('common.fields.actions', 'Actions')}
               >
-                •••
+                <MoreHorizontal className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -508,7 +510,7 @@ export function UserManagement() {
     if (data && data.users.length === 0) {
       return (
         <div className="text-center py-8 text-muted-foreground">
-          <IconUser className="h-12 w-12 mx-auto mb-4 opacity-50" />
+          <User className="h-12 w-12 mx-auto mb-4 opacity-50" />
           <p>
             {t('common.messages.noItemsFound', {
               resource: t('common.fields.users', 'users'),
@@ -537,7 +539,7 @@ export function UserManagement() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <IconUser className="h-5 w-5" />
+                <User className="h-5 w-5" />
                 {t('common.fields.users', 'User Management')}
               </CardTitle>
             </div>
@@ -565,7 +567,7 @@ export function UserManagement() {
                 </SelectContent>
               </Select>
               <div className="relative">
-                <IconSearch className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   placeholder={t(
                     'common.placeholders.searchUsers',
@@ -577,7 +579,7 @@ export function UserManagement() {
                 />
               </div>
               <Button onClick={() => setShowAddDialog(true)} className="gap-2">
-                <IconPlus className="h-4 w-4" />
+                <Plus className="h-4 w-4" />
                 {t('common.actions.add', 'Add')}{' '}
                 {t('common.fields.passwordUser', 'Password User')}
               </Button>

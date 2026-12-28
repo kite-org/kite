@@ -59,7 +59,7 @@ export function HelmReleaseChartSelector({
     <div className={cn('grid gap-2', className)}>
       <Label>{label || t('helm.fields.chart')}</Label>
       {isChartSourceLoading && chartCandidates.length === 0 ? (
-        <div className="flex h-9 min-w-0 items-center gap-2 rounded-md border bg-muted/30 px-3 text-sm text-muted-foreground">
+        <div className="flex h-8 min-w-0 items-center gap-2 rounded-md border bg-muted/30 px-3 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
           <span className="truncate">
             {t('helm.messages.loadingChart', {
@@ -99,7 +99,7 @@ export function HelmReleaseChartSelector({
           </SelectContent>
         </Select>
       ) : (
-        <div className="flex h-9 min-w-0 items-center rounded-md border bg-muted/30 px-3 text-sm">
+        <div className="flex h-8 min-w-0 items-center rounded-md border bg-muted/30 px-3 text-sm">
           <span className="truncate">
             {activeChart
               ? `${activeChart.repositoryName}/${activeChart.name}`

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IconUpload } from '@tabler/icons-react'
+import { Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { KubeconfigFile } from '@/lib/mygo'
@@ -96,7 +96,7 @@ function ClusterImportDialogContent({
     <DialogContent className="sm:max-w-[600px]">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2 text-balance">
-          <IconUpload className="size-5" />
+          <Upload className="size-5" />
           {t('clusterManagement.dialog.importTitle', 'Import Clusters')}
         </DialogTitle>
         <DialogDescription className="text-pretty">

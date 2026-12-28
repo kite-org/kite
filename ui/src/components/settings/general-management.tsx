@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import {
-  IconLink,
-  IconMessage,
-  IconPuzzle,
-  IconServer,
-  IconSettings,
-  IconTerminal2,
-} from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  Link2,
+  MessageSquare,
+  Puzzle,
+  Server,
+  Settings,
+  Terminal,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -156,7 +156,7 @@ export function GeneralManagement({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <IconSettings className="h-5 w-5" />
+          <Settings className="h-5 w-5" />
           {t('generalManagement.title', 'General')}
         </CardTitle>
       </CardHeader>
@@ -169,7 +169,7 @@ export function GeneralManagement({
                 htmlFor="general-kubectl-enabled"
                 className="flex items-center gap-2 text-sm font-medium"
               >
-                <IconTerminal2 className="h-4 w-4" />
+                <Terminal className="h-4 w-4" />
                 {t('generalManagement.kubectl.title', 'Kubectl')}
               </Label>
               <p className="text-xs text-pretty text-muted-foreground">
@@ -211,7 +211,7 @@ export function GeneralManagement({
         <div className="space-y-2.5">
           <div className="space-y-1">
             <Label className="flex items-center gap-2 text-sm font-medium">
-              <IconTerminal2 className="h-4 w-4" />
+              <Terminal className="h-4 w-4" />
               {t('generalManagement.nodeTerminal.title', 'Node Terminal')}
             </Label>
             <p className="text-xs text-pretty text-muted-foreground">
@@ -243,7 +243,7 @@ export function GeneralManagement({
         <div className="space-y-2.5">
           <div className="space-y-1">
             <Label className="flex items-center gap-2 text-sm font-medium">
-              <IconLink className="h-4 w-4" />
+              <Link2 className="h-4 w-4" />
               {t('generalManagement.clusterAgent.title', 'Cluster Agent Image')}
             </Label>
             <p className="text-xs text-pretty text-muted-foreground">
@@ -275,7 +275,7 @@ export function GeneralManagement({
         <div className="space-y-2.5">
           <div className="space-y-1">
             <Label className="flex items-center gap-2 text-sm font-medium">
-              <IconPuzzle className="h-4 w-4" />
+              <Puzzle className="h-4 w-4" />
               {t('generalManagement.pluginCatalog.title')}
             </Label>
             <p
@@ -310,7 +310,7 @@ export function GeneralManagement({
           <div className="space-y-2.5">
             <div className="space-y-1">
               <Label className="flex items-center gap-2 text-sm font-medium">
-                <IconServer className="h-4 w-4" />
+                <Server className="h-4 w-4" />
                 {t(
                   'generalManagement.allowedImageRegistries.title',
                   'Allowed Private Image Registries'
@@ -413,7 +413,7 @@ export function GeneralManagement({
           <div className="space-y-2.5">
             <div className="space-y-1">
               <Label className="flex items-center gap-2 text-sm font-medium">
-                <IconMessage className="h-4 w-4" />
+                <MessageSquare className="h-4 w-4" />
                 {t('generalManagement.loginPrompt.title', 'Login Prompt')}
               </Label>
               <p className="text-xs text-pretty text-muted-foreground">

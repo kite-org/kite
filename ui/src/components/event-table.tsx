@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { ResourceEventsProps } from '@kite-dev/plugin-sdk/ui'
-import { IconLoader } from '@tabler/icons-react'
 import { Event } from 'kubernetes-types/core/v1'
+import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { ResourceType } from '@/types/api'
@@ -103,7 +103,7 @@ export function EventTable(props: EventTableProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <IconLoader className="animate-spin mr-2" />
+        <Loader2 className="animate-spin mr-2" />
         {t('common.messages.loading')}
       </div>
     )

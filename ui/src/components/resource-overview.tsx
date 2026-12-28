@@ -59,13 +59,13 @@ export function ResourceOverview({
     <div className="@container/resource-overview">
       <div className="grid gap-3 @4xl/resource-overview:grid-cols-3">
         <div className="space-y-3 @4xl/resource-overview:col-span-2">
-          <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-            <CardHeader className="px-3 py-2.5 !pb-2.5">
+          <Card variant="compact">
+            <CardHeader>
               <CardTitle className="text-balance text-sm">
                 {t('common.fields.information')}
               </CardTitle>
             </CardHeader>
-            <CardContent className="px-3 pb-3 pt-1">
+            <CardContent>
               <div className="space-y-3">
                 <div className="grid gap-x-8 gap-y-2 md:grid-cols-2">
                   <WorkloadInfoRow label={t('common.fields.created')}>

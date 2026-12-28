@@ -301,7 +301,7 @@ export function EnvironmentEditor({
       <div className="flex items-center justify-between">
         <Label className="text-sm font-medium">Environment Variables</Label>
         <Button onClick={addEnvVar} size="sm" variant="outline">
-          <Plus className="h-4 w-4 mr-1" />
+          <Plus className="h-4 w-4" />
           Add Variable
         </Button>
       </div>
@@ -589,7 +589,7 @@ export function EnvironmentEditor({
       <div className="flex items-center justify-between">
         <Label className="text-sm font-medium">Environment From</Label>
         <Button onClick={addEnvFromSource} size="sm" variant="outline">
-          <Plus className="h-4 w-4 mr-1" />
+          <Plus className="h-4 w-4" />
           Add Source
         </Button>
       </div>

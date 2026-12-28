@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { IconRobot } from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Bot } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -154,7 +154,7 @@ export function AIManagement() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <IconRobot className="h-5 w-5" />
+            <Bot className="h-5 w-5" />
             {t('generalManagement.aiAgent.title', 'AI Agent')}
           </CardTitle>
         </CardHeader>

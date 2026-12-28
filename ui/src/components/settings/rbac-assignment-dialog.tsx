@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/auth-context'
-import { IconX } from '@tabler/icons-react'
-import { AlertTriangle, ChevronsUpDown, Loader2 } from 'lucide-react'
+import { AlertTriangle, ChevronsUpDown, Loader2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Role } from '@/types/api'
@@ -185,7 +184,7 @@ export function RBACAssignmentDialog({
                               disabled={isUnassigning}
                               aria-label={`${t('common.actions.remove', 'Remove')} ${a.subject}`}
                             >
-                              <IconX className="h-3 w-3" />
+                              <X className="h-3 w-3" />
                             </button>
                           </Badge>
                         ))}
@@ -217,7 +216,7 @@ export function RBACAssignmentDialog({
                               disabled={isUnassigning}
                               aria-label={`${t('common.actions.remove', 'Remove')} ${a.subject}`}
                             >
-                              <IconX className="h-3 w-3" />
+                              <X className="h-3 w-3" />
                             </button>
                           </Badge>
                         ))}
@@ -281,7 +280,7 @@ export function RBACAssignmentDialog({
                           {subject ||
                             t('common.placeholders.selectUser', 'Select user')}
                         </span>
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent

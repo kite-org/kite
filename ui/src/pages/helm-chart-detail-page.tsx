@@ -49,11 +49,11 @@ function MarkdownCard({
   emptyMessage: string
 }) {
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2 !pb-2">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">{title}</CardTitle>
       </CardHeader>
-      <CardContent className="px-3 pb-3 pt-0">
+      <CardContent>
         {content ? (
           <div className="ai-markdown max-w-none overflow-x-auto text-pretty text-md text-foreground/85 [font-family:var(--app-font-prose)]">
             <ReactMarkdown
@@ -105,13 +105,13 @@ function ChartDetailsCard({ chart }: { chart: HelmChartDetail }) {
   const { t } = useTranslation()
 
   return (
-    <Card className="gap-0 rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2 !pb-2">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">
           {t('common.fields.details')}
         </CardTitle>
       </CardHeader>
-      <CardContent className="px-3 pb-3 pt-0 text-sm">
+      <CardContent className="text-sm">
         <dl className="space-y-3">
           <DetailItem label={t('common.fields.source')}>
             {chart.source === artifactHubSource ? (
@@ -243,7 +243,7 @@ function ChartTextTab({
     if (!templates?.length) {
       return (
         <Card>
-          <CardContent className="pt-6 text-sm text-muted-foreground">
+          <CardContent className="text-sm text-muted-foreground">
             {emptyMessage}
           </CardContent>
         </Card>
@@ -261,7 +261,7 @@ function ChartTextTab({
   if (!value) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-muted-foreground">
+        <CardContent className="text-sm text-muted-foreground">
           {emptyMessage}
         </CardContent>
       </Card>
@@ -303,7 +303,7 @@ function LazyChartTextTab({
   if (isLoading) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-muted-foreground">
+        <CardContent className="text-sm text-muted-foreground">
           {t('common.messages.loading')}
         </CardContent>
       </Card>
@@ -465,13 +465,11 @@ export function HelmChartDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="p-6">
-        <Card>
-          <CardContent className="pt-6 text-center text-sm text-muted-foreground">
-            {t('common.messages.loading')}
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          {t('common.messages.loading')}
+        </CardContent>
+      </Card>
     )
   }
 
@@ -486,9 +484,13 @@ export function HelmChartDetailPage() {
   }
 
   return (
-    <div className={cn(isIframe && !isDesktopChild && 'px-4 py-3 lg:px-5')}>
+    <div
+      className={cn(
+        isIframe ? !isDesktopChild && 'px-4 py-3 lg:px-5' : '-mt-4'
+      )}
+    >
       <ResponsiveTabs
-        className="gap-4"
+        className="gap-3"
         stickyHeader={
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex min-w-0 items-center gap-3">
@@ -499,7 +501,7 @@ export function HelmChartDetailPage() {
               />
               <div className="min-w-0">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-lg font-semibold tracking-tight">
+                  <h1 className="truncate text-lg font-semibold">
                     {data.name}
                   </h1>
                   {data.source === artifactHubSource ? (
@@ -529,10 +531,8 @@ export function HelmChartDetailPage() {
           </div>
         }
         stickyHeaderClassName={cn(
-          'sticky z-40 bg-background px-4',
-          isIframe
-            ? 'top-0 -mx-4 lg:-mx-5 lg:px-5'
-            : 'top-(--header-height) -mx-4 -mt-4 pt-4 lg:-mx-5 lg:px-5'
+          'sticky top-0 z-40 bg-background px-4',
+          isIframe ? '-mx-4 lg:-mx-5 lg:px-5' : '-mx-4 pt-4 lg:-mx-5 lg:px-5'
         )}
         tabs={tabs}
       />

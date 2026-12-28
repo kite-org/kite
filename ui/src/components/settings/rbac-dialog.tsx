@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { IconEdit, IconShieldCheck, IconX } from '@tabler/icons-react'
+import { Pencil, ShieldCheck, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Cluster, Role } from '@/types/api'
@@ -131,7 +131,7 @@ function ListEditor({
               onClick={() => remove(it)}
               className="inline-flex shrink-0 items-center justify-center"
             >
-              <IconX className="h-3 w-3" />
+              <X className="h-3 w-3" />
             </button>
           </div>
         ))}
@@ -242,9 +242,9 @@ export function RBACDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {isEdit ? (
-              <IconEdit className="h-5 w-5" />
+              <Pencil className="h-5 w-5" />
             ) : (
-              <IconShieldCheck className="h-5 w-5" />
+              <ShieldCheck className="h-5 w-5" />
             )}
             {isEdit
               ? `${t('common.actions.edit', 'Edit')} ${t('common.fields.role', 'Role')}`
