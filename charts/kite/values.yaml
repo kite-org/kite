@@ -365,7 +365,10 @@ gateway:
                 type: PathPrefix
                 value: /
           timeouts:
-            request: "120s"
+            # An AI agent turn streams over SSE for as long as the model keeps
+            # calling tools, which routinely exceeds two minutes. A shorter
+            # timeout cuts the stream mid-answer with no error the user can act on.
+            request: "900s"
     # Example: additional route for different hostname/path
     # - name: kite-api
     #   annotations: {}
