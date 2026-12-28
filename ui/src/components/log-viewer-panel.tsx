@@ -7,17 +7,17 @@ import {
   type ReactNode,
 } from 'react'
 import type { OnMount } from '@monaco-editor/react'
-import {
-  IconClearAll,
-  IconDownload,
-  IconMaximize,
-  IconMinimize,
-  IconPalette,
-  IconSearch,
-  IconSettings,
-  IconX,
-} from '@tabler/icons-react'
 import { format } from 'date-fns'
+import {
+  Download,
+  ListX,
+  Maximize2,
+  Minimize2,
+  Palette,
+  Search,
+  Settings,
+  X,
+} from 'lucide-react'
 import type { editor } from 'monaco-editor'
 import { useTranslation } from 'react-i18next'
 
@@ -530,7 +530,7 @@ export function LogViewerPanel({
                 header && 'md:w-48 md:flex-none md:basis-auto'
               )}
             >
-              <IconSearch className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label={t('logViewer.filter')}
                 placeholder={t('logViewer.filter')}
@@ -549,7 +549,7 @@ export function LogViewerPanel({
               aria-label={t('logViewer.theme')}
               className="relative"
             >
-              <IconPalette className="h-4 w-4" />
+              <Palette className="h-4 w-4" />
               <div
                 className="absolute -top-1 -right-1 w-3 h-3 rounded-full border border-gray-400"
                 style={{
@@ -566,7 +566,7 @@ export function LogViewerPanel({
                   size="sm"
                   aria-label={t('logViewer.settings')}
                 >
-                  <IconSettings className="h-4 w-4" />
+                  <Settings className="h-4 w-4" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-80" align="end">
@@ -718,7 +718,7 @@ export function LogViewerPanel({
               title={t('logViewer.clear')}
               aria-label={t('logViewer.clear')}
             >
-              <IconClearAll className="h-4 w-4" />
+              <ListX className="h-4 w-4" />
             </Button>
 
             {/* Download */}
@@ -729,7 +729,7 @@ export function LogViewerPanel({
               disabled={logCount === 0}
               aria-label={t('logViewer.download')}
             >
-              <IconDownload className="h-4 w-4" />
+              <Download className="h-4 w-4" />
             </Button>
 
             {/* Fullscreen Toggle */}
@@ -749,9 +749,9 @@ export function LogViewerPanel({
               )}
             >
               {isFullscreen ? (
-                <IconMinimize className="h-4 w-4" />
+                <Minimize2 className="h-4 w-4" />
               ) : (
-                <IconMaximize className="h-4 w-4" />
+                <Maximize2 className="h-4 w-4" />
               )}
             </Button>
 
@@ -763,7 +763,7 @@ export function LogViewerPanel({
                 onClick={onClose}
                 aria-label={t('logViewer.close')}
               >
-                <IconX className="h-4 w-4" />
+                <X className="h-4 w-4" />
               </Button>
             )}
           </div>

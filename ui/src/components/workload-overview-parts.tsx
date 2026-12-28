@@ -20,12 +20,12 @@ export function WorkloadSummaryCard({
   mono?: boolean
 }) {
   return (
-    <Card className="gap-0 rounded-lg border-border/70 py-0 shadow-none">
+    <Card variant="compact">
       <CardContent className="px-4 py-3">
         <div className="text-xs text-muted-foreground">{label}</div>
         <div
           className={cn(
-            'mt-1 min-w-0 truncate text-lg font-semibold tracking-tight tabular-nums',
+            'mt-1 min-w-0 truncate text-lg font-semibold tabular-nums',
             mono && 'font-mono'
           )}
           title={typeof value === 'string' ? value : undefined}

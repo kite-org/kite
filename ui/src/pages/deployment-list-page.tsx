@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { IconReload } from '@tabler/icons-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createColumnHelper } from '@tanstack/react-table'
 import { Deployment } from 'kubernetes-types/apps/v1'
+import { RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -38,7 +38,7 @@ export function DeploymentListPage() {
       {
         id: 'restart',
         label: t('common.actions.restart'),
-        icon: <IconReload className="size-4" />,
+        icon: <RotateCw className="size-4" />,
         onSelect: (deployments) => {
           setBatchDeployments(deployments)
           setIsRestartDialogOpen(true)

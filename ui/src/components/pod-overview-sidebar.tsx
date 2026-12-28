@@ -81,8 +81,8 @@ export function CompactRelatedResourcesCard({
   const { t } = useTranslation()
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2.5 !pb-2.5">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">
           {t('common.fields.relatedResources')} ({resources.length})
         </CardTitle>
@@ -207,18 +207,18 @@ function PodPortsCard({
   const { t } = useTranslation()
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="border-b border-border/70 px-4 py-3 !pb-3">
+    <Card variant="compact">
+      <CardHeader className="border-b">
         <CardTitle className="text-balance text-sm">
           {t('common.fields.ports')} ({ports.length})
         </CardTitle>
       </CardHeader>
       <CardContent className="p-0">
-        <div className="divide-y">
+        <div className="divide-y divide-border/70">
           {ports.map(({ containerName, port }, index) => (
             <div
               key={`${containerName}-${port.name || 'port'}-${port.containerPort}-${port.protocol}-${index}`}
-              className="flex min-w-0 items-center gap-3 px-4 py-2.5 text-sm"
+              className="flex min-w-0 items-center gap-3 px-3 py-2 text-sm"
             >
               <a
                 href={withSubPath(
@@ -258,8 +258,8 @@ export function MetadataListCard({
   const rows = Object.entries(entries)
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2.5 !pb-2.5">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">
           {t(title)} ({rows.length})
         </CardTitle>
@@ -315,8 +315,8 @@ export function CompactEventsCard({
   }, [events])
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2.5 !pb-2.5">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">
           {t('events.title')} ({sortedEvents.length})
         </CardTitle>

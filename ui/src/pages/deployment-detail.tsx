@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { IconNetwork, IconReload, IconScale } from '@tabler/icons-react'
 import { Deployment } from 'kubernetes-types/apps/v1'
 import type { Container, Service } from 'kubernetes-types/core/v1'
+import { Network, RotateCw, Scaling } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -486,7 +486,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
       menuActions={
         <>
           <DropdownMenuItem onSelect={() => setIsRestartPopoverOpen(true)}>
-            <IconReload />
+            <RotateCw />
             {t('common.actions.restart')}
           </DropdownMenuItem>
           {relatedResources && !hasRelatedService ? (
@@ -494,7 +494,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
               onSelect={() => setIsExposeDialogOpen(true)}
               disabled={isExposing}
             >
-              <IconNetwork />
+              <Network />
               {t('common.actions.expose')}
             </DropdownMenuItem>
           ) : null}
@@ -508,7 +508,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
           >
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm">
-                <IconScale className="w-4 h-4" />
+                <Scaling className="w-4 h-4" />
                 {t('common.actions.scale')}
               </Button>
             </PopoverTrigger>
@@ -559,7 +559,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
                   </div>
                 </div>
                 <Button onClick={handleScale} className="w-full">
-                  <IconScale className="w-4 h-4 mr-2" />
+                  <Scaling className="w-4 h-4" />
                   {t('common.actions.scale')}
                 </Button>
               </div>
@@ -591,7 +591,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
                     setIsRestartPopoverOpen(false)
                   }}
                 >
-                  <IconReload className="size-4" />
+                  <RotateCw className="size-4" />
                   {t('common.actions.restart')}
                 </Button>
               </DialogFooter>
@@ -680,7 +680,7 @@ export function DeploymentDetail(props: { namespace: string; name: string }) {
                     {t('common.actions.cancel')}
                   </Button>
                   <Button type="submit" disabled={isExposing}>
-                    <IconNetwork className="w-4 h-4 mr-2" />
+                    <Network className="w-4 h-4" />
                     {t('common.actions.expose')}
                   </Button>
                 </DialogFooter>

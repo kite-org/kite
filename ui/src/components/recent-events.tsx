@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { IconAlertTriangle, IconInfoCircle, IconX } from '@tabler/icons-react'
 import { formatDistanceToNow } from 'date-fns'
+import { AlertTriangle, Info, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { useResources } from '@/lib/api'
@@ -33,11 +33,11 @@ export function RecentEvents() {
   const getEventIcon = (type: string) => {
     switch (type.toLowerCase()) {
       case 'warning':
-        return <IconAlertTriangle className="size-4 text-yellow-600" />
+        return <AlertTriangle className="size-4 text-yellow-600" />
       case 'error':
-        return <IconX className="size-4 text-red-600" />
+        return <X className="size-4 text-red-600" />
       default:
-        return <IconInfoCircle className="size-4 text-blue-600" />
+        return <Info className="size-4 text-blue-600" />
     }
   }
 

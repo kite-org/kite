@@ -1,16 +1,16 @@
 import { useMemo, useState } from 'react'
-import {
-  IconArrowUp,
-  IconDownload,
-  IconEye,
-  IconFile,
-  IconFolder,
-  IconHome,
-  IconLoader,
-  IconRefresh,
-  IconUpload,
-} from '@tabler/icons-react'
 import { Container } from 'kubernetes-types/core/v1'
+import {
+  ArrowUp,
+  Download,
+  Eye,
+  File as FileIcon,
+  Folder,
+  Home,
+  Loader2,
+  RefreshCw,
+  Upload,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -159,7 +159,7 @@ export function PodFileBrowser({
             onClick={handleGoUp}
             disabled={currentPath === root}
           >
-            <IconArrowUp className="w-4 h-4" />
+            <ArrowUp className="w-4 h-4" />
           </Button>
           <Button
             variant="outline"
@@ -168,7 +168,7 @@ export function PodFileBrowser({
             onClick={() => handleNavigate(root)}
             disabled={currentPath === root}
           >
-            <IconHome className="w-4 h-4" />
+            <Home className="w-4 h-4" />
           </Button>
           <Input
             value={pathInput}
@@ -187,7 +187,7 @@ export function PodFileBrowser({
             size="icon"
             onClick={() => refetch()}
           >
-            <IconRefresh className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4" />
           </Button>
         </div>
         {!readOnly && (
@@ -206,9 +206,9 @@ export function PodFileBrowser({
               }`}
             >
               {isUploading ? (
-                <IconLoader className="w-4 h-4 animate-spin mr-2" />
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
               ) : (
-                <IconUpload className="w-4 h-4 mr-2" />
+                <Upload className="w-4 h-4 mr-2" />
               )}
               Upload
             </Label>
@@ -242,7 +242,7 @@ export function PodFileBrowser({
                 <TableRow>
                   <TableCell colSpan={8} className="h-24 text-center">
                     <div className="flex items-center justify-center gap-2">
-                      <IconLoader className="animate-spin" />
+                      <Loader2 className="animate-spin" />
                       <span>Loading files...</span>
                     </div>
                   </TableCell>
@@ -259,9 +259,9 @@ export function PodFileBrowser({
                   <TableRow key={file.name}>
                     <TableCell>
                       {file.isDir ? (
-                        <IconFolder className="w-4 h-4 text-blue-500" />
+                        <Folder className="w-4 h-4 text-blue-500" />
                       ) : (
-                        <IconFile className="w-4 h-4 text-gray-500" />
+                        <FileIcon className="w-4 h-4 text-gray-500" />
                       )}
                     </TableCell>
                     <TableCell>
@@ -303,7 +303,7 @@ export function PodFileBrowser({
                             aria-label="Preview file"
                             onClick={() => handlePreview(file.name)}
                           >
-                            <IconEye className="w-4 h-4" />
+                            <Eye className="w-4 h-4" />
                           </Button>
                         )}
                         <Button
@@ -321,7 +321,7 @@ export function PodFileBrowser({
                           }
                           onClick={() => handleDownload(file.name)}
                         >
-                          <IconDownload className="w-4 h-4" />
+                          <Download className="w-4 h-4" />
                         </Button>
                       </div>
                     </TableCell>

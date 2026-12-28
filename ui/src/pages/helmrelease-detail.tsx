@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import {
-  IconCircleCheckFilled,
-  IconExclamationCircle,
-} from '@tabler/icons-react'
 import * as yaml from 'js-yaml'
 import type { Container, Pod } from 'kubernetes-types/core/v1'
-import { Loader2 } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -658,7 +654,7 @@ function HelmReleaseHistoryTable({
   if (isLoading) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-muted-foreground">
+        <CardContent className="text-sm text-muted-foreground">
           {t('common.messages.loading')}
         </CardContent>
       </Card>
@@ -668,7 +664,7 @@ function HelmReleaseHistoryTable({
   if (isError) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-destructive">
+        <CardContent className="text-sm text-destructive">
           {translateError(error, t)}
         </CardContent>
       </Card>
@@ -1051,11 +1047,11 @@ function HelmReleaseTextCard({
   }
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-lg border-border/70 py-0 shadow-none">
-      <CardHeader className="px-3 py-2 !pb-2">
+    <Card variant="compact">
+      <CardHeader>
         <CardTitle className="text-balance text-sm">{title}</CardTitle>
       </CardHeader>
-      <CardContent className="px-3 pb-2 pt-0">
+      <CardContent>
         <pre className="m-0 whitespace-pre-wrap break-words text-sm leading-5 text-foreground/70">
           {content}
         </pre>
@@ -1554,7 +1550,7 @@ function UpgradeHelmReleaseDialog({
                     </SelectContent>
                   </Select>
                 ) : (
-                  <div className="flex h-9 items-center rounded-md border bg-muted/30 px-3 text-sm text-muted-foreground">
+                  <div className="flex h-8 items-center rounded-md border bg-muted/30 px-3 text-sm text-muted-foreground">
                     {isVersionLoading ? (
                       <>
                         <Loader2 className="mr-2 size-4 animate-spin" />
@@ -1980,9 +1976,9 @@ export function HelmReleaseDetail(props: { namespace: string; name: string }) {
             onClick={() => setAutoUpgradeDialogOpen(true)}
           >
             {autoUpgradeLastError ? (
-              <IconExclamationCircle className="size-4 fill-red-500 dark:fill-red-400" />
+              <AlertCircle className="size-4 text-destructive" />
             ) : isAutoUpgradeEnabled ? (
-              <IconCircleCheckFilled className="size-4 fill-green-500 dark:fill-green-400" />
+              <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
             ) : null}
             {t('helm.actions.autoUpgrade')}
           </Button>

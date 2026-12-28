@@ -1,13 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '@/contexts/auth-context'
-import {
-  IconEdit,
-  IconPlus,
-  IconShieldCheck,
-  IconTrash,
-} from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
+import { Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -190,7 +185,7 @@ export function RBACManagement() {
       {
         label: (
           <>
-            <IconShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4" />
             {t('common.actions.assign', 'Assign')}
           </>
         ),
@@ -202,7 +197,7 @@ export function RBACManagement() {
       {
         label: (
           <>
-            <IconEdit className="h-4 w-4" />
+            <Pencil className="h-4 w-4" />
             {t('common.actions.edit', 'Edit')}
           </>
         ),
@@ -215,7 +210,7 @@ export function RBACManagement() {
       {
         label: (
           <div className="inline-flex items-center gap-2 text-destructive">
-            <IconTrash className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
             {t('common.actions.delete', 'Delete')}
           </div>
         ),
@@ -411,7 +406,7 @@ export function RBACManagement() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <IconShieldCheck className="h-5 w-5" />
+                <ShieldCheck className="h-5 w-5" />
                 {t('common.fields.roles', 'Role Management')}
               </CardTitle>
             </div>
@@ -422,7 +417,7 @@ export function RBACManagement() {
               }}
               className="gap-2"
             >
-              <IconPlus className="h-4 w-4" />
+              <Plus className="h-4 w-4" />
               {t('common.actions.add', 'Add')} {t('common.fields.role', 'Role')}
             </Button>
           </div>
@@ -431,7 +426,7 @@ export function RBACManagement() {
           <ActionTable actions={actions} data={roles} columns={columns} />
           {roles.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              <IconShieldCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <ShieldCheck className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>
                 {t('common.messages.noItemsConfigured', {
                   resource: t('common.fields.roles', 'roles'),

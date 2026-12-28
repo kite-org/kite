@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { IconLoader } from '@tabler/icons-react'
 import { Service } from 'kubernetes-types/core/v1'
+import { Loader2 } from 'lucide-react'
 
 import { Column, SimpleTable } from './simple-table'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
@@ -60,7 +60,7 @@ export function ServiceTable(props: {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <IconLoader className="animate-spin mr-2" />
+        <Loader2 className="animate-spin mr-2" />
         Loading services...
       </div>
     )

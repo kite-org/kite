@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { IconCopy, IconLoader2 } from '@tabler/icons-react'
 import * as yaml from 'js-yaml'
+import { Copy, Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
@@ -386,9 +386,9 @@ function CloneResourceDialogContent({
         </Button>
         <Button onClick={() => void handleClone()} disabled={isCreating}>
           {isCreating ? (
-            <IconLoader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 animate-spin" />
           ) : (
-            <IconCopy className="size-4" />
+            <Copy className="size-4" />
           )}
           {isCreating ? t('cloneResource.creating') : t('cloneResource.create')}
         </Button>

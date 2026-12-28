@@ -1,16 +1,16 @@
 import { useCallback, useMemo, useState } from 'react'
-import {
-  IconCopy,
-  IconEye,
-  IconEyeOff,
-  IconKey,
-  IconPlug,
-  IconPlus,
-  IconShieldCheck,
-  IconTrash,
-} from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
+import {
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Plug,
+  Plus,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -123,9 +123,9 @@ export function APIKeyManagement() {
                 onClick={() => toggleKeyVisibility(apiKey.id)}
               >
                 {isVisible ? (
-                  <IconEyeOff className="h-4 w-4" />
+                  <EyeOff className="h-4 w-4" />
                 ) : (
-                  <IconEye className="h-4 w-4" />
+                  <Eye className="h-4 w-4" />
                 )}
               </Button>
               <Button
@@ -133,7 +133,7 @@ export function APIKeyManagement() {
                 size="sm"
                 onClick={() => copyToClipboard(apiKey.apiKey)}
               >
-                <IconCopy className="h-4 w-4" />
+                <Copy className="h-4 w-4" />
               </Button>
             </div>
           )
@@ -180,7 +180,7 @@ export function APIKeyManagement() {
       {
         label: (
           <>
-            <IconPlug className="h-4 w-4" />
+            <Plug className="h-4 w-4" />
             {t('apikeyManagement.actions.mcpConfig', 'MCP Config')}
           </>
         ),
@@ -189,7 +189,7 @@ export function APIKeyManagement() {
       {
         label: (
           <>
-            <IconShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4" />
             {t('common.actions.assign', 'Assign')}
           </>
         ),
@@ -198,7 +198,7 @@ export function APIKeyManagement() {
       {
         label: (
           <div className="inline-flex items-center gap-2 text-destructive">
-            <IconTrash className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
             {t('common.actions.delete', 'Delete')}
           </div>
         ),
@@ -288,7 +288,7 @@ export function APIKeyManagement() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <IconKey className="h-5 w-5" />
+                <KeyRound className="h-5 w-5" />
                 {t('common.fields.apiKeys', 'API Key')}
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-1">
@@ -299,7 +299,7 @@ export function APIKeyManagement() {
               </p>
             </div>
             <Button onClick={() => setShowDialog(true)}>
-              <IconPlus className="mr-2 h-4 w-4" />
+              <Plus className="h-4 w-4" />
               {t('apikeyManagement.actions.add', 'Add API Key')}
             </Button>
           </div>
@@ -307,7 +307,7 @@ export function APIKeyManagement() {
         <CardContent>
           {apiKeys.length === 0 && !isLoading ? (
             <div className="text-center py-8 text-muted-foreground">
-              <IconKey className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <KeyRound className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p className="text-lg font-medium">
                 {t('common.messages.noItemsConfigured', {
                   resource: t('common.fields.apiKeys', 'API keys'),
@@ -389,7 +389,7 @@ export function APIKeyManagement() {
                 className="absolute top-2 right-2"
                 onClick={() => copyToClipboard(mcpConfigJson)}
               >
-                <IconCopy className="mr-1.5 h-3.5 w-3.5" />
+                <Copy className="h-3.5 w-3.5" />
                 {t('common.actions.copy', 'Copy')}
               </Button>
             </div>

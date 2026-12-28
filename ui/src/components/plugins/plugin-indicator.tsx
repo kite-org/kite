@@ -1,5 +1,5 @@
 import { usePlugins } from '@/plugins/plugin-context'
-import { IconPuzzle } from '@tabler/icons-react'
+import { Puzzle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -23,7 +23,7 @@ export function PluginIndicator({ pluginId }: { pluginId?: string }) {
           role="img"
           aria-label={label}
         >
-          <IconPuzzle className="size-3" aria-hidden="true" />
+          <Puzzle className="size-3" aria-hidden="true" />
         </span>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>

@@ -223,7 +223,6 @@ export function ResourceTableToolbar<T>({
                 variant="ghost"
                 size="icon"
                 onClick={() => setSearchQuery('')}
-                className="h-9 w-9"
                 aria-label={t('resourceTable.clearFilters')}
               >
                 <XCircle className="h-4 w-4" />
@@ -313,8 +312,8 @@ export function ResourceTableToolbar<T>({
               </Button>
             )}
             {onCreateClick && (
-              <Button onClick={onCreateClick} className="gap-1">
-                <Plus className="h-2 w-2" />
+              <Button onClick={onCreateClick}>
+                <Plus className="size-4" />
                 {t('common.actions.create')}
               </Button>
             )}

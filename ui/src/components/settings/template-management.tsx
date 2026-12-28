@@ -1,12 +1,7 @@
 import { useMemo, useState } from 'react'
-import {
-  IconEdit,
-  IconPlus,
-  IconTemplate,
-  IconTrash,
-} from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
+import { LayoutTemplate, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -179,7 +174,7 @@ export function TemplateManagement() {
       {
         label: (
           <>
-            <IconEdit className="h-4 w-4" />
+            <Pencil className="h-4 w-4" />
             {t('common.actions.edit', 'Edit')}
           </>
         ),
@@ -188,7 +183,7 @@ export function TemplateManagement() {
       {
         label: (
           <div className="inline-flex items-center gap-2 text-destructive">
-            <IconTrash className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
             {t('common.actions.delete', 'Delete')}
           </div>
         ),
@@ -214,7 +209,7 @@ export function TemplateManagement() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <IconTemplate className="h-5 w-5" />
+                <LayoutTemplate className="h-5 w-5" />
                 {t('common.fields.templates', 'Templates')}
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-1">
@@ -225,7 +220,7 @@ export function TemplateManagement() {
               </p>
             </div>
             <Button onClick={() => handleOpenDialog()} className="gap-2">
-              <IconPlus className="h-4 w-4" />
+              <Plus className="h-4 w-4" />
               {t('common.actions.add', 'Add')}{' '}
               {t('common.fields.template', 'Template')}
             </Button>
@@ -235,7 +230,7 @@ export function TemplateManagement() {
           <ActionTable data={templates} columns={columns} actions={actions} />
           {templates.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              <IconTemplate className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <LayoutTemplate className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>
                 {t('common.messages.noItemsFound', {
                   resource: t('common.fields.templates', 'templates'),

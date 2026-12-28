@@ -269,7 +269,12 @@ export function ResponsiveTabs({
   if (isMobile) {
     return (
       <div className={cn('flex min-h-0 flex-col gap-4', className)}>
-        <div className={cn('shrink-0', stickyHeaderClassName)}>
+        <div
+          className={cn(
+            'flex shrink-0 flex-col gap-2',
+            stickyHeaderClassName
+          )}
+        >
           {stickyHeader}
           <Select value={value} onValueChange={handleValueChange}>
             <SelectTrigger className="w-full">
@@ -407,7 +412,7 @@ export function ResponsiveTabs({
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger
                   className={cn(
-                    'inline-flex h-10 flex-none items-center gap-1.5 border-b-2 border-transparent text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground focus-visible:outline-none',
+                    'inline-flex h-10 flex-none items-center gap-1.5 rounded-sm border-b-2 border-transparent text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
                     activeOverflowTab && 'border-primary text-primary'
                   )}
                 >

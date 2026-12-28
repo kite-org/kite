@@ -137,7 +137,7 @@ export function WorkloadRevisionsTable({
   if (isLoading) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-muted-foreground">
+        <CardContent className="text-sm text-muted-foreground">
           {t('common.messages.loading')}
         </CardContent>
       </Card>
@@ -147,7 +147,7 @@ export function WorkloadRevisionsTable({
   if (isError) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-destructive">
+        <CardContent className="text-sm text-destructive">
           {translateError(error, t)}
         </CardContent>
       </Card>

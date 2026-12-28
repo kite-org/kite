@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { IconLoader } from '@tabler/icons-react'
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -9,6 +8,7 @@ import {
   type PaginationState,
   type SortingState,
 } from '@tanstack/react-table'
+import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
@@ -201,7 +201,7 @@ export function PodTable(props: {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <IconLoader className="animate-spin mr-2" />
+        <Loader2 className="animate-spin mr-2" />
         {t('common.messages.loadingPods')}
       </div>
     )

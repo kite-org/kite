@@ -86,7 +86,7 @@ export function MonitoringToolbar({
         <div
           role="group"
           aria-label={t('monitoring.selectTimeRange')}
-          className="inline-flex h-9 items-center rounded-md border bg-muted/50 p-0.5"
+          className="inline-flex h-8 items-center rounded-md border bg-muted/50 p-0.5"
         >
           {TIME_RANGES.map((range) => {
             const active = !customRange && timeRange === range.value
@@ -150,13 +150,14 @@ export function MonitoringToolbar({
         </div>
 
         {/* Joined refresh + auto-refresh interval split control */}
-        <div className="inline-flex h-9 items-center rounded-md border bg-background shadow-xs">
+        <div className="inline-flex h-8 items-center rounded-md border bg-background shadow-xs">
           <button
             type="button"
             onClick={onRefresh}
             disabled={isFetching}
             title={t('common.actions.refresh')}
-            className="inline-flex h-full items-center justify-center border-r px-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+            aria-label={t('common.actions.refresh')}
+            className="inline-flex h-full items-center justify-center rounded-l-md border-r px-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
           >
             <RefreshCw
               className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')}
@@ -169,7 +170,7 @@ export function MonitoringToolbar({
           >
             <SelectTrigger
               aria-label={t('monitoring.selectRefreshInterval')}
-              className="h-full w-auto gap-1.5 rounded-none rounded-r-md border-0 bg-transparent px-2.5 text-xs font-medium shadow-none focus:ring-0 focus-visible:ring-0"
+              className="h-full data-[size=default]:h-full w-auto gap-1.5 rounded-none rounded-r-md border-0 bg-transparent px-2.5 py-0 text-xs font-medium shadow-none"
             >
               <span
                 className={cn(

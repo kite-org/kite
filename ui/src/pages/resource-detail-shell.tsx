@@ -13,13 +13,13 @@ import type {
   ResourceDetailShellContext,
 } from '@kite-dev/plugin-sdk/ui'
 import {
-  IconClipboardText,
-  IconCopy,
-  IconDots,
-  IconLoader,
-  IconRefresh,
-  IconTrash,
-} from '@tabler/icons-react'
+  ClipboardList,
+  Copy,
+  Loader2,
+  MoreHorizontal,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
@@ -124,36 +124,32 @@ export function ResourceDetailShell<T>({
 
   if (isLoading) {
     return (
-      <div className="p-6">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-center gap-2">
-              <IconLoader className="animate-spin" />
-              <span>
-                {loadingMessage ||
-                  t('detail.status.loading', { resource: resourceLabel })}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardContent className="py-8">
+          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            <span>
+              {loadingMessage ||
+                t('detail.status.loading', { resource: resourceLabel })}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
     )
   }
 
   if (error || !data) {
     if (!data && !error) {
       return (
-        <div className="p-6">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                {t('common.messages.resourceNotFound', {
-                  resource: resourceLabel,
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardContent className="py-8">
+            <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              {t('common.messages.resourceNotFound', {
+                resource: resourceLabel,
+              })}
+            </div>
+          </CardContent>
+        </Card>
       )
     }
 
@@ -182,16 +178,14 @@ export function ResourceDetailShell<T>({
         )}
       >
         <ResponsiveTabs
-          className={cn('min-h-0 flex-1', namespace ? 'gap-2' : 'gap-4')}
+          className="min-h-0 flex-1 gap-3"
           contentClassName="min-h-0 flex-1 overflow-y-auto"
           stickyHeader={
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="flex min-w-0 items-center gap-3">
                 {titleIcon}
                 <div className="min-w-0">
-                  <h1 className="truncate text-lg font-semibold tracking-tight">
-                    {name}
-                  </h1>
+                  <h1 className="truncate text-lg font-semibold">{name}</h1>
                   {namespace ? (
                     <p className="text-xs text-muted-foreground">
                       {t('common.fields.namespace')}: {namespace}
@@ -206,7 +200,7 @@ export function ResourceDetailShell<T>({
                   size="sm"
                   onClick={handleRefresh}
                 >
-                  <IconRefresh className="w-4 h-4" />
+                  <RefreshCw className="w-4 h-4" />
                   {t('common.actions.refresh')}
                 </Button>
                 {showDescribe ? (
@@ -215,7 +209,7 @@ export function ResourceDetailShell<T>({
                     size="sm"
                     onClick={() => setIsDescribeDialogOpen(true)}
                   >
-                    <IconClipboardText className="size-4" />
+                    <ClipboardList className="size-4" />
                     {t('common.actions.describe')}
                   </Button>
                 ) : null}
@@ -230,7 +224,7 @@ export function ResourceDetailShell<T>({
                         aria-label={t('common.actions.moreActions')}
                         title={t('common.actions.moreActions')}
                       >
-                        <IconDots className="size-4" />
+                        <MoreHorizontal className="size-4" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-40">
@@ -239,7 +233,7 @@ export function ResourceDetailShell<T>({
                         <DropdownMenuItem
                           onSelect={() => setIsCloneDialogOpen(true)}
                         >
-                          <IconCopy />
+                          <Copy />
                           {t('common.actions.clone')}
                         </DropdownMenuItem>
                       ) : null}
@@ -252,7 +246,7 @@ export function ResourceDetailShell<T>({
                             variant="destructive"
                             onSelect={() => setIsDeleteDialogOpen(true)}
                           >
-                            <IconTrash />
+                            <Trash2 />
                             {t('common.actions.delete')}
                           </DropdownMenuItem>
                         </>
@@ -264,10 +258,8 @@ export function ResourceDetailShell<T>({
             </div>
           }
           stickyHeaderClassName={cn(
-            'sticky z-40 bg-background px-4',
-            isIframe
-              ? 'top-0 -mx-4 lg:-mx-5 lg:px-5'
-              : 'top-(--header-height) -mx-4 -mt-4 pt-2 lg:-mx-5 lg:px-5'
+            'shrink-0 bg-background px-4',
+            isIframe ? '-mx-4 lg:-mx-5 lg:px-5' : '-mx-4 -mt-2 lg:-mx-5 lg:px-5'
           )}
           tabs={[...tabs, ...pluginTabs].map((tab) => ({
             value: tab.value,

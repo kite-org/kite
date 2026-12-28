@@ -68,7 +68,7 @@ function CRListPageContent() {
           handleViewYaml(crdData as CustomResourceDefinition)
         }}
       >
-        <Eye className="h-4 w-4 mr-1" />
+        <Eye className="h-4 w-4" />
         View YAML
       </Button>,
     ]

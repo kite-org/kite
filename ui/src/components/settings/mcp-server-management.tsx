@@ -1,13 +1,6 @@
 import { useState } from 'react'
-import {
-  IconEdit,
-  IconLoader2,
-  IconPlugConnected,
-  IconPlus,
-  IconRefresh,
-  IconTrash,
-} from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Loader2, Pencil, Plug, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -339,7 +332,7 @@ export function MCPServerManagement() {
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2">
-              <IconPlugConnected className="h-5 w-5" />
+              <Plug className="h-5 w-5" />
               {t('aiManagement.mcp.title', 'Remote MCP Servers')}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
@@ -350,7 +343,7 @@ export function MCPServerManagement() {
             </p>
           </div>
           <Button size="sm" onClick={() => openCreateDialog()}>
-            <IconPlus className="mr-1.5 h-4 w-4" />
+            <Plus className="h-4 w-4" />
             {t('aiManagement.mcp.addServer', 'Add Server')}
           </Button>
         </CardHeader>
@@ -377,7 +370,7 @@ export function MCPServerManagement() {
                     className="h-8 gap-1.5 text-xs"
                     onClick={() => openCreateDialog(preset)}
                   >
-                    <IconPlus className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" />
                     {preset.label}
                     {preset.badgeKey === 'ready' && (
                       <Badge
@@ -454,7 +447,7 @@ export function MCPServerManagement() {
                       onClick={() => openEditDialog(server)}
                       title={t('common.actions.edit', 'Edit')}
                     >
-                      <IconEdit className="h-4 w-4" />
+                      <Pencil className="h-4 w-4" />
                     </Button>
                     <Button
                       variant="outline"
@@ -463,7 +456,7 @@ export function MCPServerManagement() {
                       onClick={() => setDeletingServer(server)}
                       title={t('common.actions.delete', 'Delete')}
                     >
-                      <IconTrash className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -680,7 +673,7 @@ export function MCPServerManagement() {
                     }))
                   }
                 >
-                  <IconPlus className="mr-1 h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" />
                   {t('aiManagement.mcp.form.addHeader', 'Add Header')}
                 </Button>
               </div>
@@ -726,7 +719,7 @@ export function MCPServerManagement() {
                       }))
                     }
                   >
-                    <IconTrash className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               ))}
@@ -781,9 +774,9 @@ export function MCPServerManagement() {
                   onClick={() => testMutation.mutate()}
                 >
                   {testMutation.isPending ? (
-                    <IconLoader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <IconRefresh className="mr-1.5 h-3.5 w-3.5" />
+                    <RefreshCw className="h-3.5 w-3.5" />
                   )}
                   {t('aiManagement.mcp.tools.testButton', 'Test Connection')}
                 </Button>

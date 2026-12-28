@@ -231,11 +231,9 @@ export function PodMonitoring({
         {canComparePods && (
           <Button
             variant={effectivePerPod ? 'default' : 'outline'}
-            size="sm"
-            className="h-9"
             onClick={() => setPerPodMode((v) => !v)}
           >
-            <Layers className="mr-1.5 h-3.5 w-3.5" />
+            <Layers className="size-3.5" />
             {t('monitoring.perPodBreakdown')}
           </Button>
         )}

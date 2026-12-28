@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IconEdit, IconKey } from '@tabler/icons-react'
+import { KeyRound, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { OAuthProvider } from '@/types/api'
@@ -149,9 +149,9 @@ function OAuthProviderDialogContent({
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
           {isEditMode ? (
-            <IconEdit className="h-5 w-5" />
+            <Pencil className="h-5 w-5" />
           ) : (
-            <IconKey className="h-5 w-5" />
+            <KeyRound className="h-5 w-5" />
           )}
           {isEditMode
             ? t('oauthManagement.dialog.editTitle', 'Edit OAuth Provider')

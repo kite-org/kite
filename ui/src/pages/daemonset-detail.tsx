@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { IconReload } from '@tabler/icons-react'
 import { DaemonSet } from 'kubernetes-types/apps/v1'
 import type { Container } from 'kubernetes-types/core/v1'
+import { RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -344,7 +344,7 @@ export function DaemonSetDetail(props: { namespace: string; name: string }) {
         >
           <PopoverTrigger asChild>
             <Button variant="outline" size="sm">
-              <IconReload className="w-4 h-4" />
+              <RotateCw className="w-4 h-4" />
               Restart
             </Button>
           </PopoverTrigger>
@@ -372,7 +372,7 @@ export function DaemonSetDetail(props: { namespace: string; name: string }) {
                   }}
                   className="flex-1"
                 >
-                  <IconReload className="w-4 h-4 mr-2" />
+                  <RotateCw className="w-4 h-4" />
                   Restart
                 </Button>
               </div>

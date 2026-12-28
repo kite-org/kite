@@ -1,14 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import {
-  IconCopy,
-  IconEdit,
-  IconPlus,
-  IconServer,
-  IconTrash,
-  IconUpload,
-} from '@tabler/icons-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ColumnDef } from '@tanstack/react-table'
+import { Copy, Pencil, Plus, Server, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -86,7 +79,7 @@ export function ClusterManagement() {
         const badge = (
           <Badge
             variant="outline"
-            className="bg-violet-50 text-violet-700 border-violet-200"
+            className="border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/50 dark:text-violet-300"
           >
             {t('clusterManagement.type.clusterAgent', 'Cluster Agent')}
           </Badge>
@@ -108,7 +101,7 @@ export function ClusterManagement() {
         return (
           <Badge
             variant="outline"
-            className="bg-blue-50 text-blue-700 border-blue-200"
+            className="border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
           >
             {t('clusterManagement.type.inCluster', 'In-Cluster')}
           </Badge>
@@ -117,7 +110,7 @@ export function ClusterManagement() {
       return (
         <Badge
           variant="outline"
-          className="bg-gray-50 text-gray-700 border-gray-200"
+          className="border-border bg-muted/60 text-muted-foreground"
         >
           {t('clusterManagement.type.external', 'External')}
         </Badge>
@@ -234,7 +227,7 @@ export function ClusterManagement() {
       {
         label: (
           <>
-            <IconEdit className="h-4 w-4" />
+            <Pencil className="h-4 w-4" />
             {t('common.actions.edit', 'Edit')}
           </>
         ),
@@ -246,7 +239,7 @@ export function ClusterManagement() {
       {
         label: (
           <div className="inline-flex items-center gap-2 text-destructive">
-            <IconTrash className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
             {t('common.actions.delete', 'Delete')}
           </div>
         ),
@@ -442,7 +435,7 @@ export function ClusterManagement() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <IconServer className="h-5 w-5" />
+                <Server className="h-5 w-5" />
                 {t('clusterManagement.title', 'Cluster Management')}
               </CardTitle>
             </div>
@@ -455,7 +448,7 @@ export function ClusterManagement() {
                 }}
                 className="gap-2"
               >
-                <IconUpload className="size-4" />
+                <Upload className="size-4" />
                 {t('clusterManagement.actions.import', 'Import Clusters')}
               </Button>
               <Button
@@ -465,7 +458,7 @@ export function ClusterManagement() {
                 }}
                 className="gap-2"
               >
-                <IconPlus className="h-4 w-4" />
+                <Plus className="h-4 w-4" />
                 {t('clusterManagement.actions.add', 'Add Cluster')}
               </Button>
             </div>
@@ -475,7 +468,7 @@ export function ClusterManagement() {
           <ActionTable data={clusters} columns={columns} actions={actions} />
           {clusters.length === 0 && (
             <div className="text-center py-8 text-muted-foreground">
-              <IconServer className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <Server className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>
                 {t('clusterManagement.empty.title', 'No clusters configured')}
               </p>
@@ -582,7 +575,7 @@ export function ClusterManagement() {
                     }
                   }}
                 >
-                  <IconCopy className="size-4" />
+                  <Copy className="size-4" />
                 </Button>
               </div>
               {clusterAgentCopyError === 'command' && (
@@ -629,7 +622,7 @@ export function ClusterManagement() {
                         }
                       }}
                     >
-                      <IconCopy className="size-4" />
+                      <Copy className="size-4" />
                     </Button>
                   </div>
                 </div>
@@ -674,7 +667,7 @@ export function ClusterManagement() {
                       }
                     }}
                   >
-                    <IconCopy className="size-4" />
+                    <Copy className="size-4" />
                     {t('clusterManagement.clusterAgent.copyYaml', 'Copy YAML')}
                   </Button>
                 </div>
