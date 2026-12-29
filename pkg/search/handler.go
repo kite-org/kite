@@ -278,7 +278,8 @@ func filterCachedPrefixResults(results []common.SearchResult, query string, limi
 		if resourceType != "all" && result.ResourceType != resourceType {
 			continue
 		}
-		if strings.Contains(strings.ToLower(result.Name), queryLower) {
+		if strings.Contains(strings.ToLower(result.Name), queryLower) ||
+			utils.FuzzyMatch(result.Name, queryLower) {
 			filtered = append(filtered, result)
 			if len(filtered) >= limit {
 				break

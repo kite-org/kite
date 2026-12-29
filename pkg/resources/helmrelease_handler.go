@@ -16,6 +16,7 @@ import (
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/rbac"
 	"github.com/zxh326/kite/pkg/scheduler"
+	"github.com/zxh326/kite/pkg/utils"
 	"gorm.io/gorm"
 	"helm.sh/helm/v4/pkg/action"
 	release "helm.sh/helm/v4/pkg/release/v1"
@@ -218,7 +219,8 @@ func (h *HelmReleaseHandler) Search(c *gin.Context, q string, limit int64) ([]co
 	}
 	results := []common.SearchResult{}
 	for _, item := range list.Items {
-		if !strings.Contains(strings.ToLower(item.Name), strings.ToLower(q)) {
+		if !strings.Contains(strings.ToLower(item.Name), strings.ToLower(q)) &&
+			!utils.FuzzyMatch(item.Name, q) {
 			continue
 		}
 		results = append(results, common.SearchResult{
