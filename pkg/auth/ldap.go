@@ -166,7 +166,7 @@ func findLDAPUser(conn *ldap.Conn, cfg ldapConfig, username string) (*ldap.Entry
 		return nil, ErrLDAPNotConfigured
 	}
 
-	var entries []*ldap.Entry
+	entries := make(map[string]*ldap.Entry)
 	for _, base := range bases {
 		request := ldap.NewSearchRequest(
 			base,
@@ -183,12 +183,17 @@ func findLDAPUser(conn *ldap.Conn, cfg ldapConfig, username string) (*ldap.Entry
 		if err != nil {
 			return nil, fmt.Errorf("failed to search ldap user: %w", err)
 		}
-		entries = append(entries, result.Entries...)
+		for _, entry := range result.Entries {
+			entries[entry.DN] = entry
+		}
 	}
 	if len(entries) != 1 {
 		return nil, ErrLDAPInvalidCredentials
 	}
-	return entries[0], nil
+	for _, entry := range entries {
+		return entry, nil
+	}
+	return nil, ErrLDAPInvalidCredentials
 }
 
 func findLDAPGroups(conn *ldap.Conn, cfg ldapConfig, userDN string) (model.SliceString, error) {
