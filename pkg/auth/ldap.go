@@ -167,7 +167,6 @@ func findLDAPUser(conn *ldap.Conn, cfg ldapConfig, username string) (*ldap.Entry
 	}
 
 	var entries []*ldap.Entry
-	var searchErr error
 	for _, base := range bases {
 		request := ldap.NewSearchRequest(
 			base,
@@ -182,18 +181,9 @@ func findLDAPUser(conn *ldap.Conn, cfg ldapConfig, username string) (*ldap.Entry
 		)
 		result, err := conn.Search(request)
 		if err != nil {
-			if searchErr == nil {
-				searchErr = err
-			}
-			continue
+			return nil, fmt.Errorf("failed to search ldap user: %w", err)
 		}
 		entries = append(entries, result.Entries...)
-	}
-	if len(entries) == 0 {
-		if searchErr != nil {
-			return nil, fmt.Errorf("failed to search ldap user: %w", searchErr)
-		}
-		return nil, ErrLDAPInvalidCredentials
 	}
 	if len(entries) != 1 {
 		return nil, ErrLDAPInvalidCredentials

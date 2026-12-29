@@ -21,7 +21,7 @@ type LDAPSetting struct {
 	UseStartTLS          bool         `json:"useStartTLS" gorm:"column:use_starttls;type:boolean;not null;default:false"`
 	BindDN               string       `json:"bindDn" gorm:"column:bind_dn;type:varchar(500)"`
 	BindPassword         SecretString `json:"bindPassword" gorm:"column:bind_password;type:text"`
-	UserBaseDN           string       `json:"userBaseDn" gorm:"column:user_base_dn;type:varchar(500)"`
+	UserBaseDN           string       `json:"userBaseDn" gorm:"column:user_base_dn;type:text"`
 	UserFilter           string       `json:"userFilter" gorm:"column:user_filter;type:varchar(500);default:'(uid=%s)'"`
 	UsernameAttribute    string       `json:"usernameAttribute" gorm:"column:username_attribute;type:varchar(100);default:'uid'"`
 	DisplayNameAttribute string       `json:"displayNameAttribute" gorm:"column:display_name_attribute;type:varchar(100);default:'cn'"`
