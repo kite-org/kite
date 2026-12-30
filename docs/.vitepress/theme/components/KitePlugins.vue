@@ -2,7 +2,11 @@
 import {
   IconArrowUpRight,
   IconCertificate,
+  IconChartAreaLine,
   IconFolder,
+  IconGitBranch,
+  IconKey,
+  IconRefresh,
   IconRoute,
   IconSailboat,
   IconShieldCheck,
@@ -11,9 +15,14 @@ import {
 } from "@tabler/icons-vue";
 import { useData } from "vitepress";
 import { computed } from "vue";
-import GitHubStarCount from "./GitHubStarCount.vue";
+import SiteFooter from "./SiteFooter.vue";
+import SiteHeader from "./SiteHeader.vue";
 
 const pluginIcons = {
+  argocd: IconGitBranch,
+  flux: IconRefresh,
+  "cluster-monitor": IconChartAreaLine,
+  "external-secrets": IconKey,
   "resource-map": IconSitemap,
   "aggregated-logs": IconTerminal2,
   "cert-manager": IconCertificate,
@@ -25,21 +34,8 @@ const pluginIcons = {
 
 const content = {
   en: {
-    homeHref: "/",
-    docsHref: "/guide/",
-    pluginsHref: "/plugins/",
     pluginDocsHref: "/plugins/introduction",
-    homeLabel: "Kite home",
-    navigationLabel: "Primary navigation",
     skipLabel: "Skip to content",
-    starLabel: "View Kite stars on GitHub",
-    nav: {
-      desktop: "Desktop",
-      docs: "Docs",
-      plugins: "Plugins",
-      community: "Community",
-      github: "GitHub",
-    },
     hero: {
       eyebrow: "Plugin Ecosystem",
       firstLine: "Tailor Kite to",
@@ -52,6 +48,42 @@ const content = {
     listLabel: "Official plugins",
     sourceLabel: "View source",
     plugins: [
+      {
+        id: "argocd",
+        eyebrow: "GitOps",
+        name: "Argo CD",
+        description:
+          "Track and operate Argo CD Applications, ApplicationSets, and Projects directly over Kubernetes RBAC—with sync, refresh, history, managed resource links, and inline workload tabs.",
+        repoHref:
+          "https://github.com/kite-org/kite-plugins/tree/main/plugins/argocd",
+      },
+      {
+        id: "flux",
+        eyebrow: "GitOps",
+        name: "Flux CD",
+        description:
+          "Monitor and manage Flux Kustomizations, HelmReleases, and Git/OCI/Helm sources from a single dashboard with reconcile, suspend, and resume controls.",
+        repoHref:
+          "https://github.com/kite-org/kite-plugins/tree/main/plugins/flux",
+      },
+      {
+        id: "cluster-monitor",
+        eyebrow: "Observability",
+        name: "Cluster Monitor",
+        description:
+          "Deep Prometheus visibility across cluster capacity, sortable node metrics, Top 10 container diagnostics (OOMKilled, CPU throttling), and control plane health (API Server, etcd, CoreDNS).",
+        repoHref:
+          "https://github.com/kite-org/kite-plugins/tree/main/plugins/cluster-monitor",
+      },
+      {
+        id: "external-secrets",
+        eyebrow: "Secrets & Security",
+        name: "External Secrets",
+        description:
+          "Inspect ExternalSecrets, SecretStores, ClusterSecretStores, and PushSecrets with failure filters and one-click force sync—without ever exposing secret values.",
+        repoHref:
+          "https://github.com/kite-org/kite-plugins/tree/main/plugins/external-secrets",
+      },
       {
         id: "resource-map",
         eyebrow: "Topology & Health",
@@ -129,21 +161,8 @@ const content = {
     },
   },
   zh: {
-    homeHref: "/zh/",
-    docsHref: "/zh/guide/",
-    pluginsHref: "/zh/plugins/",
     pluginDocsHref: "/zh/plugins/introduction",
-    homeLabel: "Kite 首页",
-    navigationLabel: "主导航",
     skipLabel: "跳至主要内容",
-    starLabel: "在 GitHub 上查看 Kite 星标数",
-    nav: {
-      desktop: "桌面版",
-      docs: "文档",
-      plugins: "插件",
-      community: "社区",
-      github: "GitHub",
-    },
     hero: {
       eyebrow: "插件生态",
       firstLine: "按你的技术栈，",
@@ -156,6 +175,42 @@ const content = {
     listLabel: "官方插件列表",
     sourceLabel: "查看源码",
     plugins: [
+      {
+        id: "argocd",
+        eyebrow: "GitOps",
+        name: "Argo CD",
+        description:
+          "无需单独配置 Argo CD 账号或 Token，直接基于 Kubernetes RBAC 查看并操作 Applications、ApplicationSets 与 Projects，支持 Sync/Refresh、同步历史及工作负载内嵌标签页。",
+        repoHref:
+          "https://github.com/kite-org/kite-plugins/tree/main/plugins/argocd",
+      },
+      {
+        id: "flux",
+        eyebrow: "GitOps",
+        name: "Flux CD",
+        description:
+          "在一个仪表盘中统一监控和管理 Flux Kustomizations、HelmReleases 及 Git/OCI/Helm 源，支持 Reconcile、挂起与恢复等日常操作。",
+        repoHref:
+          "https://github.com/kite-org/kite-plugins/tree/main/plugins/flux",
+      },
+      {
+        id: "cluster-monitor",
+        eyebrow: "深度监控",
+        name: "Cluster Monitor",
+        description:
+          "基于 Prometheus 提供集群、节点、Top 10 容器诊断（OOMKilled、CPU 限流、接近上限）以及 API Server / etcd / CoreDNS 等控制面组件的深度可观测视图。",
+        repoHref:
+          "https://github.com/kite-org/kite-plugins/tree/main/plugins/cluster-monitor",
+      },
+      {
+        id: "external-secrets",
+        eyebrow: "密钥与安全",
+        name: "External Secrets",
+        description:
+          "集中查看 ExternalSecrets、SecretStores 与 PushSecrets 的同步状态与异常原因，支持一键 Force Sync 并在 Secret 详情页内嵌关联状态，全程不读取明文密钥值。",
+        repoHref:
+          "https://github.com/kite-org/kite-plugins/tree/main/plugins/external-secrets",
+      },
       {
         id: "resource-map",
         eyebrow: "拓扑与健康状态",
@@ -235,9 +290,8 @@ const content = {
 };
 
 const { lang } = useData();
-const copy = computed(() =>
-  lang.value.startsWith("zh") ? content.zh : content.en,
-);
+const isZh = computed(() => lang.value.startsWith("zh"));
+const copy = computed(() => (isZh.value ? content.zh : content.en));
 const plugins = computed(() =>
   copy.value.plugins.map((plugin) => ({
     ...plugin,
@@ -247,42 +301,10 @@ const plugins = computed(() =>
 </script>
 
 <template>
-  <div id="top" class="kite-home">
+  <div id="top" class="kite-home" :class="{ 'kite-home--zh': isZh }">
     <a class="skip-link" href="#main-content">{{ copy.skipLabel }}</a>
 
-    <header class="site-header">
-      <div class="site-shell site-header__inner">
-        <a class="brand" :href="copy.homeHref" :aria-label="copy.homeLabel">
-          <img src="/logo.svg" alt="" width="35" height="35" />
-          <span>Kite</span>
-        </a>
-
-        <nav class="site-nav" :aria-label="copy.navigationLabel">
-          <a :href="`${copy.homeHref}#desktop`">{{ copy.nav.desktop }}</a>
-          <a :href="copy.docsHref">{{ copy.nav.docs }}</a>
-          <a :href="copy.pluginsHref" aria-current="page">
-            {{ copy.nav.plugins }}
-          </a>
-          <a
-            class="nav__optional"
-            href="https://join.slack.com/t/kite-dashboard/shared_invite/zt-3cl9mccs7-eQZ1_t6IoTPHZkxXED1ceg"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {{ copy.nav.community }}
-          </a>
-          <a
-            class="nav__optional"
-            href="https://github.com/kite-org/kite"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {{ copy.nav.github }}
-          </a>
-          <GitHubStarCount :aria-label="copy.starLabel" />
-        </nav>
-      </div>
-    </header>
+    <SiteHeader active="plugins" />
 
     <main id="main-content">
       <section
@@ -322,8 +344,8 @@ const plugins = computed(() =>
               :is="plugin.icon"
               class="plugin-card__icon"
               aria-hidden="true"
-              :size="24"
-              :stroke-width="1.5"
+              :size="22"
+              :stroke-width="1.6"
             />
             <span class="eyebrow plugin-card__eyebrow">{{ plugin.eyebrow }}</span>
           </div>
@@ -339,8 +361,8 @@ const plugins = computed(() =>
             {{ copy.sourceLabel }}
             <IconArrowUpRight
               aria-hidden="true"
-              :size="16"
-              :stroke-width="1.6"
+              :size="15"
+              :stroke-width="1.7"
             />
           </a>
         </article>
@@ -374,219 +396,8 @@ const plugins = computed(() =>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="site-shell site-footer__inner">
-        <div>
-          <img src="/logo.svg" alt="" width="35" height="35" />
-          <strong>Kite</strong>
-        </div>
-        <a
-          class="arrow-link"
-          href="https://github.com/kite-org/kite"
-          target="_blank"
-          rel="noreferrer"
-        >
-          GitHub
-          <IconArrowUpRight aria-hidden="true" :size="16" :stroke-width="1.6" />
-        </a>
-      </div>
-    </footer>
+    <SiteFooter active="plugins" />
   </div>
 </template>
 
-<style scoped src="./kite-home.css"></style>
-
-<style scoped>
-.plugins-hero {
-  padding: 84px 12px 64px;
-}
-
-.plugins-hero .eyebrow {
-  margin-bottom: 24px;
-}
-
-.plugins-hero h1,
-.plugin-card h2,
-.plugins-build h2 {
-  margin: 0;
-  border: 0;
-  padding: 0;
-  font-family: "Cormorant Garamond", Georgia, serif;
-  font-weight: 400;
-  text-wrap: balance;
-}
-
-.plugins-hero h1 {
-  max-width: 780px;
-  font-size: clamp(50px, 5vw, 74px);
-  line-height: 0.98;
-}
-
-.plugins-hero h1 span {
-  display: block;
-  color: var(--blue);
-}
-
-.plugins-hero > p {
-  max-width: 680px;
-  margin: 32px 0 0;
-  color: var(--muted);
-  font-size: clamp(15px, 1.3vw, 17px);
-  line-height: 1.75;
-  text-wrap: pretty;
-}
-
-.plugin-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-}
-
-.plugin-card {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 36px 36px 38px;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: rgba(250, 249, 246, 0.9);
-}
-
-.plugin-card__header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.plugin-card__icon {
-  flex: 0 0 auto;
-  color: var(--blue);
-}
-
-.plugin-card__eyebrow {
-  margin-bottom: 0;
-}
-
-.plugin-card h2 {
-  font-size: 32px;
-  line-height: 1.05;
-}
-
-.plugin-card p {
-  margin: 16px 0 28px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.75;
-  text-wrap: pretty;
-}
-
-.plugin-card__link {
-  margin-top: auto;
-  align-self: flex-start;
-}
-
-.plugins-build {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.72fr);
-  align-items: center;
-  gap: 72px;
-  padding: 88px 12px 96px;
-}
-
-.plugins-build .eyebrow {
-  margin-bottom: 22px;
-}
-
-.plugins-build h2 {
-  max-width: 600px;
-  font-size: clamp(38px, 3.6vw, 54px);
-  line-height: 1.04;
-}
-
-.plugins-build__copy p {
-  max-width: 580px;
-  margin: 24px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.75;
-  text-wrap: pretty;
-}
-
-.plugins-build__links {
-  border: 1px solid var(--line);
-  background: var(--paper);
-}
-
-.plugins-build__link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 26px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.plugins-build__link + .plugins-build__link {
-  border-top: 1px solid var(--line);
-}
-
-.plugins-build__link svg {
-  flex: 0 0 auto;
-  color: var(--blue);
-}
-
-.plugins-build__link:hover {
-  color: var(--blue);
-  background: rgba(23, 105, 224, 0.04);
-}
-
-@media (max-width: 980px) {
-  .plugins-hero {
-    padding: 64px 0 48px;
-  }
-
-  .plugin-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .plugins-build {
-    grid-template-columns: 1fr;
-    gap: 36px;
-    padding: 68px 0 76px;
-  }
-}
-
-@media (max-width: 720px) {
-  .plugins-hero {
-    padding: 54px 0 36px;
-  }
-
-  .plugins-hero h1 {
-    font-size: clamp(40px, 12.5vw, 52px);
-  }
-
-  .plugins-hero > p {
-    margin-top: 24px;
-    font-size: 14px;
-  }
-
-  .plugin-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .plugin-card {
-    padding: 28px 24px 30px;
-  }
-
-  .plugins-build {
-    padding: 56px 0 64px;
-  }
-
-  .plugins-build__link {
-    padding: 18px 20px;
-  }
-}
-</style>
+<style src="./kite-home.css"></style>

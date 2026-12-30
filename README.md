@@ -8,14 +8,14 @@
 
 Kite is a lightweight, open-source Kubernetes workspace for multi-cluster operations, observability, access control, and AI-assisted troubleshooting.
 
-Use **Kite Desktop (Beta)** on macOS and Windows, or deploy Kite as a shared web console.
+Use **Kite Desktop (Beta)** on macOS, Windows, and Linux, or deploy Kite as a shared web console.
 
 [![Release](https://img.shields.io/github/v/release/kite-org/kite?style=flat-square&logo=github&label=Release)](https://github.com/kite-org/kite/releases)
 [![Stars](https://img.shields.io/github/stars/kite-org/kite?style=flat-square&logo=github&label=Stars)](https://github.com/kite-org/kite/stargazers)
 [![Downloads](https://img.shields.io/github/downloads/kite-org/kite/total?style=flat-square&logo=github&label=Downloads)](https://github.com/kite-org/kite/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](LICENSE)
 
-[**Documentation**](https://kitehq.dev) · [**Releases**](https://github.com/kite-org/kite/releases) · [**Community**](https://join.slack.com/t/kite-dashboard/shared_invite/zt-3cl9mccs7-eQZ1_t6IoTPHZkxXED1ceg)
+[**Live Demo**](https://demo.kitehq.dev) · [**Documentation**](https://kitehq.dev) · [**Plugins**](https://kitehq.dev/plugins/) · [**Releases**](https://github.com/kite-org/kite/releases) · [**Community**](https://join.slack.com/t/kite-dashboard/shared_invite/zt-3cl9mccs7-eQZ1_t6IoTPHZkxXED1ceg)
 
 **English** · [中文](./README_zh.md)
 
@@ -28,31 +28,40 @@ Use **Kite Desktop (Beta)** on macOS and Windows, or deploy Kite as a shared web
 ### Observe
 
 - Monitor CPU, memory, and network usage with per-cluster Prometheus integrations.
-- Stream and filter pod logs, then inspect events, conditions, and related resources in context.
+- Stream and filter live Pod logs, then inspect events, conditions, and related resources in context.
 
 ### Operate
 
-- Manage core Kubernetes resources, CRDs, and Helm releases across multiple clusters.
-- Edit live YAML, scale or restart workloads, and use browser-based pod, node, and kubectl terminals.
-- Find resources with global search and access pods or services through the built-in Kube Proxy.
+- Manage core Kubernetes resources, CRDs, and Helm releases (including App Catalog, upgrades, and rollbacks) across multiple clusters.
+- Edit live YAML, scale or restart workloads, open browser-based Pod, Node, and `kubectl` terminals, jump anywhere with `⌘K` global search, and reach internal Services via built-in Kube Proxy.
+
+### Connect Any Cluster
+
+- Connect via local kubeconfig, in-cluster config, or managed cloud authentication (EKS, GKE, AKS).
+- Use **Kite Cluster Agent** to connect private, edge, or NAT-behind clusters over an outbound tunnel without exposing your Kubernetes API server.
 
 ### Govern
 
-- Support OAuth, LDAP, local accounts, MFA, and passkey login.
-- Control access with RBAC and per-cluster permissions, backed by audit logs for resource changes.
+- Authenticate with OAuth / OIDC, LDAP, local accounts, MFA, and Passkeys.
+- Enforce per-cluster RBAC and **Kubernetes user impersonation**, backed by audit logs with reviewable YAML diffs.
 
-### Work with AI
+### AI Workspace & Built-in MCP
 
-- Inspect resources, logs, and Prometheus metrics with the built-in AI assistant.
-- Review and confirm write operations before execution; the assistant respects the current user's RBAC permissions.
+- Investigate incidents in the built-in **AI Workspace** with Prometheus charts, Pod logs, and human-in-the-loop YAML diff confirmation—strictly under the current user's RBAC permissions.
+- Connect external coding agents like Claude Code, Cursor, and VS Code to Kite's built-in `/mcp` server using RBAC-scoped API keys and full audit logging.
+
+### Extensible Plugins
+
+- Install official plugins from the built-in catalog or npm—including **Argo CD**, **Flux CD**, **Cluster Monitor**, **External Secrets**, **Istio**, **Gateway API**, **Resource Map**, **Aggregated Logs**, **cert-manager**, **PVC File Browser**, and **Admission Policies**.
+- Build custom React extensions for your internal platform with `@kite-dev/plugin-sdk` without forking Kite.
 
 ## Quick Start
 
 ### Kite Desktop (Beta)
 
-Manage your clusters with local kubeconfig files on macOS and Windows, without deploying a Kite server.
+Manage your clusters with local kubeconfig files on macOS, Windows, and Linux—without deploying a Kite server.
 
-Download: [macOS DMG](https://github.com/kite-org/kite/releases/latest/download/kite-darwin-arm64.dmg) · [Windows x64 installer](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.exe).
+Download: [macOS DMG](https://github.com/kite-org/kite/releases/latest/download/kite-darwin-arm64.dmg) · [Windows x64](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.exe) · [Linux .deb](https://github.com/kite-org/kite/releases/latest/download/kite-linux-amd64.deb) · [Linux install script](https://github.com/kite-org/kite/releases/latest/download/kite-linux-install.sh).
 
 On macOS (Apple Silicon, macOS 13+), you can also install with Homebrew:
 
@@ -127,12 +136,13 @@ make build
 
 | Topic                                  | Guide                                                                                                                           |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop (Beta)                         | [Desktop guide](./docs/guide/desktop.md)                                                                                        |
-| Installation and exposure              | [Installation](https://kitehq.dev/guide/installation)                                                                           |
-| Users, authentication, and permissions | [User management](https://kitehq.dev/config/user-management) · [RBAC](https://kitehq.dev/config/rbac-config)                    |
+| Desktop (Beta)                         | [Desktop guide](https://kitehq.dev/guide/desktop)                                                                               |
+| Installation and exposure              | [Installation](https://kitehq.dev/guide/installation) · [Chart values](https://kitehq.dev/config/chart-values)                  |
+| Users, authentication, and permissions | [User management](https://kitehq.dev/config/user-management) · [RBAC](https://kitehq.dev/config/rbac-config) · [Impersonation](https://kitehq.dev/config/impersonation) |
 | Monitoring                             | [Prometheus setup](https://kitehq.dev/config/prometheus-setup)                                                                  |
 | Operations                             | [Helm management](https://kitehq.dev/guide/helm-management) · [Kite Cluster Agent](https://kitehq.dev/guide/kite-cluster-agent) |
-| AI                                     | [AI assistant](https://kitehq.dev/guide/ai-assistant)                                                                           |
+| AI & MCP                               | [AI assistant](https://kitehq.dev/guide/ai-assistant) · [MCP server](https://kitehq.dev/guide/mcp-server)                       |
+| Plugins                                | [Plugin catalog & SDK](https://kitehq.dev/plugins/)                                                                             |
 | API                                    | [API documentation](https://kitehq.dev/api/authentication)                                                                      |
 
 ## Community

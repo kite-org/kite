@@ -8,14 +8,14 @@
 
 Kite 是一个轻量、开源的 Kubernetes 工作空间，面向多集群运维、可观测性、访问控制与 AI 辅助排障。
 
-你可以在 macOS 和 Windows 上使用 **Kite 桌面版（Beta）**，也可以将 Kite 部署为共享 Web 控制台。
+你可以在 macOS、Windows 和 Linux 上使用 **Kite 桌面版（Beta）**，也可以将 Kite 部署为共享 Web 控制台。
 
 [![Release](https://img.shields.io/github/v/release/kite-org/kite?style=flat-square&logo=github&label=Release)](https://github.com/kite-org/kite/releases)
 [![Stars](https://img.shields.io/github/stars/kite-org/kite?style=flat-square&logo=github&label=Stars)](https://github.com/kite-org/kite/stargazers)
 [![Downloads](https://img.shields.io/github/downloads/kite-org/kite/total?style=flat-square&logo=github&label=Downloads)](https://github.com/kite-org/kite/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg?style=flat-square)](LICENSE)
 
-[**文档**](https://kitehq.dev/zh/) · [**版本发布**](https://github.com/kite-org/kite/releases) · [**社区**](https://join.slack.com/t/kite-dashboard/shared_invite/zt-3cl9mccs7-eQZ1_t6IoTPHZkxXED1ceg)
+[**在线体验**](https://demo.kitehq.dev) · [**文档**](https://kitehq.dev/zh/) · [**插件**](https://kitehq.dev/zh/plugins/) · [**版本发布**](https://github.com/kite-org/kite/releases) · [**社区**](https://join.slack.com/t/kite-dashboard/shared_invite/zt-3cl9mccs7-eQZ1_t6IoTPHZkxXED1ceg)
 
 [English](./README.md) · **中文**
 
@@ -32,27 +32,36 @@ Kite 是一个轻量、开源的 Kubernetes 工作空间，面向多集群运维
 
 ### 运维
 
-- 跨多个集群管理 Kubernetes 核心资源、CRD 和 Helm Release。
-- 在线编辑 YAML、扩缩容或重启工作负载，并使用面向 Pod、Node 和 kubectl 的 Web 终端。
-- 通过全局搜索快速定位资源，或使用内置 Kube Proxy 直接访问 Pod 和 Service。
+- 跨多个集群管理 Kubernetes 核心资源、CRD 与 Helm Release（含应用目录、升级与回滚）。
+- 在线编辑 YAML、扩缩容或重启工作负载，使用 Pod / Node / `kubectl` Web 终端、`⌘K` 全局搜索，并通过内置 Kube Proxy 访问内部 Service。
 
-### 治理
+### 灵活接入任意集群
 
-- 支持 OAuth、LDAP、本地账户、MFA 和 Passkey 登录。
-- 通过 RBAC 和集群访问权限控制操作范围，并使用审计日志追踪资源变更。
+- 支持本地 kubeconfig、in-cluster 模式以及云托管集群认证（EKS / GKE / AKS）。
+- 通过轻量级 **Kite Cluster Agent** 经由出向隧道接入私网、边缘或 NAT 后的集群，无需将 Kubernetes API Server 暴露到公网。
 
-### AI 辅助
+### 治理与审计
 
-- 使用内置 AI 助手检查资源、日志和 Prometheus 指标。
-- 写操作执行前需要用户确认，且 AI 助手遵循当前用户的 RBAC 权限。
+- 支持 OAuth / OIDC、LDAP、本地账户、MFA 与 Passkey 登录。
+- 细粒度多集群 RBAC 与 **Kubernetes 身份模拟（Impersonation）**，配合可审阅 YAML Diff 的完整操作审计日志。
+
+### AI Workspace 与内置 MCP
+
+- 使用内置 **AI Workspace** 串联资源状态、Pod 日志与 Prometheus 图表定位根因，所有写操作均经 YAML Diff 人工确认且遵循当前用户 RBAC 权限。
+- 内置 `/mcp` Server，支持将 Claude Code、Cursor、VS Code 通过绑定 RBAC 角色的 API Key 安全接入集群并全程留痕审计。
+
+### 插件生态
+
+- 从内置目录或 npm 一键安装官方插件，包括 **Argo CD**、**Flux CD**、**Cluster Monitor**、**External Secrets**、**Istio**、**Gateway API**、**Resource Map**、**Aggregated Logs**、**cert-manager**、**PVC File Browser** 与 **Admission Policies**。
+- 使用 `@kite-dev/plugin-sdk` 为内部平台编写 React 扩展，无需复刻或重新编译 Kite。
 
 ## 快速开始
 
 ### Kite 桌面版（Beta）
 
-在 macOS 和 Windows 上使用本地 kubeconfig 管理集群，无需部署 Kite 服务。
+在 macOS、Windows 和 Linux 上使用本地 kubeconfig 管理集群，无需部署 Kite 服务。
 
-下载安装包：[macOS DMG](https://github.com/kite-org/kite/releases/latest/download/kite-darwin-arm64.dmg) · [Windows x64](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.exe)。
+下载安装包：[macOS DMG](https://github.com/kite-org/kite/releases/latest/download/kite-darwin-arm64.dmg) · [Windows x64](https://github.com/kite-org/kite/releases/latest/download/kite-windows-amd64.exe) · [Linux .deb](https://github.com/kite-org/kite/releases/latest/download/kite-linux-amd64.deb) · [Linux 安装脚本](https://github.com/kite-org/kite/releases/latest/download/kite-linux-install.sh)。
 
 macOS（Apple Silicon，macOS 13+）也可以通过 Homebrew 安装：
 
@@ -127,12 +136,13 @@ make build
 
 | 主题             | 指南                                                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 桌面版（Beta）   | [桌面版指南](./docs/zh/guide/desktop.md)                                                                                       |
-| 安装与访问       | [安装指南](https://kitehq.dev/zh/guide/installation)                                                                            |
-| 用户、认证和权限 | [用户管理](https://kitehq.dev/zh/config/user-management) · [RBAC](https://kitehq.dev/zh/config/rbac-config)                     |
+| 桌面版（Beta）   | [桌面版指南](https://kitehq.dev/zh/guide/desktop)                                                                               |
+| 安装与访问       | [安装指南](https://kitehq.dev/zh/guide/installation) · [Chart Values](https://kitehq.dev/zh/config/chart-values)                |
+| 用户、认证和权限 | [用户管理](https://kitehq.dev/zh/config/user-management) · [RBAC](https://kitehq.dev/zh/config/rbac-config) · [身份模拟](https://kitehq.dev/zh/config/impersonation) |
 | 监控             | [Prometheus 配置](https://kitehq.dev/zh/config/prometheus-setup)                                                                |
 | 运维             | [Helm 管理](https://kitehq.dev/zh/guide/helm-management) · [Kite Cluster Agent](https://kitehq.dev/zh/guide/kite-cluster-agent) |
-| AI               | [AI 助手](https://kitehq.dev/zh/guide/ai-assistant)                                                                             |
+| AI 与 MCP        | [AI 助手](https://kitehq.dev/zh/guide/ai-assistant) · [MCP Server](https://kitehq.dev/zh/guide/mcp-server)                      |
+| 插件生态         | [插件目录与 SDK](https://kitehq.dev/zh/plugins/)                                                                                |
 | API              | [API 文档](https://kitehq.dev/zh/api/authentication)                                                                            |
 
 ## 社区
