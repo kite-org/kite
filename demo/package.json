@@ -1,0 +1,17 @@
+{
+  "name": "kite-demo",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Standalone pure-frontend static demo site for Kite",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:all": "node scripts/build.mjs --build-ui",
+    "preview": "node scripts/preview.mjs",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.5",
+    "typescript": "^5.8.3"
+  }
+}
