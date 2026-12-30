@@ -174,7 +174,6 @@ const ReasoningBlock: ReasoningMessagePartComponent = ({ text }) => {
 
 function createUserMessage(compact: boolean) {
   return function UserMessage() {
-    const { capabilities } = useAuth()
     return (
       <MessagePrimitive.Root
         className={`group flex w-full flex-col items-end px-4 py-2 ${
@@ -184,19 +183,17 @@ function createUserMessage(compact: boolean) {
         <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 text-md leading-relaxed text-primary-foreground whitespace-pre-wrap break-words">
           <MessagePrimitive.Parts />
         </div>
-        {capabilities.aiEnabled && (
-          <ActionBarPrimitive.Root
-            hideWhenRunning
-            autohide="not-last"
-            className="mt-1 flex items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-          >
-            <ActionBarPrimitive.Edit asChild>
-              <Button variant="ghost" size="icon" className="h-6 w-6">
-                <Pencil className="h-3 w-3" />
-              </Button>
-            </ActionBarPrimitive.Edit>
-          </ActionBarPrimitive.Root>
-        )}
+        <ActionBarPrimitive.Root
+          hideWhenRunning
+          autohide="not-last"
+          className="mt-1 flex items-center gap-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+        >
+          <ActionBarPrimitive.Edit asChild>
+            <Button variant="ghost" size="icon" className="h-6 w-6">
+              <Pencil className="h-3 w-3" />
+            </Button>
+          </ActionBarPrimitive.Edit>
+        </ActionBarPrimitive.Root>
       </MessagePrimitive.Root>
     )
   }
@@ -205,17 +202,12 @@ function createUserMessage(compact: boolean) {
 function createEditComposer(compact: boolean) {
   return function EditComposer() {
     const { t } = useTranslation()
-    const { capabilities } = useAuth()
-    const aiEnabled = capabilities.aiEnabled
     return (
       <div
         className={`flex w-full px-4 py-2 ${compact ? '' : 'mx-auto max-w-3xl'}`}
       >
         <ComposerPrimitive.Root className="flex w-full flex-col rounded-xl border bg-muted/20 p-2.5">
-          <ComposerPrimitive.Input
-            disabled={!aiEnabled}
-            className="min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-md focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-          />
+          <ComposerPrimitive.Input className="min-h-[48px] w-full resize-none bg-transparent px-2 py-1 text-md focus:outline-none" />
           <div className="mt-2 flex items-center justify-end gap-2">
             <ComposerPrimitive.Cancel asChild>
               <Button size="sm" variant="ghost" className="h-7 text-xs">
@@ -223,7 +215,7 @@ function createEditComposer(compact: boolean) {
               </Button>
             </ComposerPrimitive.Cancel>
             <ComposerPrimitive.Send asChild>
-              <Button size="sm" disabled={!aiEnabled} className="h-7 text-xs">
+              <Button size="sm" className="h-7 text-xs">
                 {t('common.actions.send', 'Send')}
               </Button>
             </ComposerPrimitive.Send>
@@ -236,7 +228,6 @@ function createEditComposer(compact: boolean) {
 
 function createAssistantMessage(compact: boolean) {
   return function AssistantMessage() {
-    const { capabilities } = useAuth()
     return (
       <MessagePrimitive.Root
         className={`group flex w-full flex-col px-4 py-3 ${
@@ -274,13 +265,11 @@ function createAssistantMessage(compact: boolean) {
                 <Copy className="h-3 w-3" />
               </Button>
             </ActionBarPrimitive.Copy>
-            {capabilities.aiEnabled && (
-              <ActionBarPrimitive.Reload asChild>
-                <Button variant="ghost" size="icon" className="h-6 w-6">
-                  <RefreshCw className="h-3 w-3" />
-                </Button>
-              </ActionBarPrimitive.Reload>
-            )}
+            <ActionBarPrimitive.Reload asChild>
+              <Button variant="ghost" size="icon" className="h-6 w-6">
+                <RefreshCw className="h-3 w-3" />
+              </Button>
+            </ActionBarPrimitive.Reload>
           </ActionBarPrimitive.Root>
         </div>
       </MessagePrimitive.Root>
@@ -956,13 +945,13 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
           }`}
         />
 
-        <div className="flex items-center justify-between gap-2 px-3 pb-2">
-          <div
-            className={cn(
-              'flex shrink-0 items-center gap-1',
-              !aiEnabled && 'pointer-events-none'
-            )}
-          >
+        <div
+          className={cn(
+            'flex items-center justify-between gap-2 px-3 pb-2',
+            !aiEnabled && 'pointer-events-none'
+          )}
+        >
+          <div className="flex shrink-0 items-center gap-1">
             <ResourceMentionPicker onInsert={handleInsertMention} />
 
             <Tooltip>
@@ -988,15 +977,8 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
           </div>
 
           <div className="flex min-w-0 items-center gap-1">
-            <div
-              className={cn(
-                'flex min-w-0 items-center gap-1',
-                !aiEnabled && 'pointer-events-none'
-              )}
-            >
-              <ModelPicker />
-              <EffortPicker />
-            </div>
+            <ModelPicker />
+            <EffortPicker />
             {isRunning ? (
               <ComposerPrimitive.Cancel asChild>
                 <Button

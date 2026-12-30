@@ -3,7 +3,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type KeyboardEvent,
   type PointerEvent,
 } from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
@@ -27,7 +26,6 @@ const MAX_WIDTH_RATIO = 0.65
 const DEFAULT_WIDTH_RATIO = 0.44
 const DEFAULT_MIN_WIDTH = 420
 const DEFAULT_MAX_WIDTH = 600
-const KEYBOARD_RESIZE_STEP = 24
 
 function loadStoredWidth(): number | null {
   try {
@@ -183,27 +181,6 @@ export function AIChatbox() {
     saveStoredWidth(null)
   }, [])
 
-  const onResizeKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault()
-        const delta =
-          e.key === 'ArrowLeft' ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP
-        const nextWidth = Math.min(
-          bounds.maxWidth,
-          Math.max(bounds.minWidth, panelWidth + delta)
-        )
-        latestWidthRef.current = nextWidth
-        setStoredWidth(nextWidth)
-        saveStoredWidth(nextWidth)
-      } else if (e.key === 'Home' || e.key === 'Enter') {
-        e.preventDefault()
-        resetWidth()
-      }
-    },
-    [bounds.maxWidth, bounds.minWidth, panelWidth, resetWidth]
-  )
-
   if (!isVisible) return null
 
   return (
@@ -232,26 +209,21 @@ export function AIChatbox() {
         >
           <div
             role="separator"
-            tabIndex={0}
             aria-orientation="vertical"
             aria-label={t('aiWorkspace.resizePanel', 'Resize AI panel')}
-            aria-valuemin={bounds.minWidth}
-            aria-valuemax={bounds.maxWidth}
-            aria-valuenow={Math.round(panelWidth)}
-            className="group absolute inset-y-0 -left-1 z-20 flex w-2 cursor-col-resize items-stretch justify-center focus-visible:outline-none"
+            className="group absolute inset-y-0 -left-1 z-20 flex w-2 cursor-col-resize items-stretch justify-center"
             onPointerDown={onResizePointerDown}
             onPointerMove={onResizePointerMove}
             onPointerUp={stopDragging}
             onPointerCancel={stopDragging}
             onDoubleClick={resetWidth}
-            onKeyDown={onResizeKeyDown}
           >
             <div
               className={cn(
                 'h-full w-0.5 transition-colors',
                 isDragging
                   ? 'bg-primary/60'
-                  : 'bg-transparent group-hover:bg-primary/35 group-focus-visible:bg-primary/60'
+                  : 'bg-transparent group-hover:bg-primary/35'
               )}
             />
           </div>

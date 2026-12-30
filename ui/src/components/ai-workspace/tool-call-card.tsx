@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '@/contexts/auth-context'
 import type { ToolCallMessagePartProps } from '@assistant-ui/react'
 import {
   AlertTriangle,
@@ -118,8 +117,6 @@ export function K8sToolCallCard({
   compact = false,
 }: ToolCallMessagePartProps & { compact?: boolean }) {
   const { t } = useTranslation()
-  const { capabilities } = useAuth()
-  const aiEnabled = capabilities.aiEnabled
   const {
     mode,
     allowAutoApprove,
@@ -443,16 +440,14 @@ export function K8sToolCallCard({
             <Button
               size="sm"
               className="h-7 gap-1 px-3 text-xs"
-              disabled={!aiEnabled || (mode === 'readonly' && !mcpTool)}
+              disabled={mode === 'readonly' && !mcpTool}
               title={
-                !aiEnabled
-                  ? t('aiWorkspace.disabledTitle', 'AI is not enabled')
-                  : mode === 'readonly' && !mcpTool
-                    ? t(
-                        'aiWorkspace.readonlyTooltip',
-                        'Read-only diagnostics: mutations and pod exec are disabled'
-                      )
-                    : undefined
+                mode === 'readonly' && !mcpTool
+                  ? t(
+                      'aiWorkspace.readonlyTooltip',
+                      'Read-only diagnostics: mutations and pod exec are disabled'
+                    )
+                  : undefined
               }
               onClick={() => addResult({ action: 'confirm' })}
             >
@@ -464,12 +459,6 @@ export function K8sToolCallCard({
                 size="sm"
                 variant="secondary"
                 className="h-7 gap-1 px-2.5 text-xs"
-                disabled={!aiEnabled}
-                title={
-                  !aiEnabled
-                    ? t('aiWorkspace.disabledTitle', 'AI is not enabled')
-                    : undefined
-                }
                 onClick={() => addResult({ action: 'confirm_all' })}
               >
                 {t(
@@ -482,12 +471,6 @@ export function K8sToolCallCard({
               size="sm"
               variant="outline"
               className="h-7 gap-1 px-3 text-xs"
-              disabled={!aiEnabled}
-              title={
-                !aiEnabled
-                  ? t('aiWorkspace.disabledTitle', 'AI is not enabled')
-                  : undefined
-              }
               onClick={() => addResult({ action: 'deny' })}
             >
               <XCircle className="h-3.5 w-3.5" />
@@ -516,13 +499,7 @@ export function K8sToolCallCard({
                   <button
                     key={option.value}
                     type="button"
-                    disabled={!aiEnabled}
-                    title={
-                      !aiEnabled
-                        ? t('aiWorkspace.disabledTitle', 'AI is not enabled')
-                        : undefined
-                    }
-                    className="rounded-md border bg-background px-3 py-2 text-left transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-background"
+                    className="rounded-md border bg-background px-3 py-2 text-left transition-colors hover:bg-muted"
                     onClick={() =>
                       addResult({
                         action: 'submit',
@@ -640,29 +617,13 @@ export function K8sToolCallCard({
                   )
                 })}
                 <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    className="h-8"
-                    disabled={!aiEnabled}
-                    title={
-                      !aiEnabled
-                        ? t('aiWorkspace.disabledTitle', 'AI is not enabled')
-                        : undefined
-                    }
-                    onClick={handleSubmitForm}
-                  >
+                  <Button size="sm" className="h-8" onClick={handleSubmitForm}>
                     {interruptPayload.submitLabel || 'Continue'}
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
                     className="h-8"
-                    disabled={!aiEnabled}
-                    title={
-                      !aiEnabled
-                        ? t('aiWorkspace.disabledTitle', 'AI is not enabled')
-                        : undefined
-                    }
                     onClick={() => addResult({ action: 'deny' })}
                   >
                     {t('common.actions.cancel', 'Cancel')}

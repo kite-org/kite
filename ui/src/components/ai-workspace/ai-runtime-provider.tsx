@@ -1155,7 +1155,7 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
   const onNew = useCallback(
     async (appendMessage: AppendMessage) => {
       const text = buildUserTextFromAppend(appendMessage)
-      if (!capabilities.aiEnabled || !text || isRunning) return
+      if (!text || isRunning) return
 
       let threadId = currentThreadIdRef.current
       if (!threadId) {
@@ -1194,13 +1194,13 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
       setMessages(nextMessages)
       await runChatStream(threadId, requestMessages, nextMessages, assistantId)
     },
-    [buildUserTextFromAppend, capabilities.aiEnabled, isRunning, runChatStream]
+    [buildUserTextFromAppend, isRunning, runChatStream]
   )
 
   const onEdit = useCallback(
     async (appendMessage: AppendMessage) => {
       const text = buildUserTextFromAppend(appendMessage)
-      if (!capabilities.aiEnabled || !text || isRunning) return
+      if (!text || isRunning) return
 
       let threadId = currentThreadIdRef.current
       if (!threadId) {
@@ -1245,12 +1245,12 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
       setMessages(nextMessages)
       await runChatStream(threadId, requestMessages, nextMessages, assistantId)
     },
-    [buildUserTextFromAppend, capabilities.aiEnabled, isRunning, runChatStream]
+    [buildUserTextFromAppend, isRunning, runChatStream]
   )
 
   const onReload = useCallback(
     async (parentId: string | null) => {
-      if (!capabilities.aiEnabled || isRunning) return
+      if (isRunning) return
       const threadId = currentThreadIdRef.current
       if (!threadId) return
 
@@ -1282,7 +1282,7 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
       setMessages(nextMessages)
       await runChatStream(threadId, requestMessages, nextMessages, assistantId)
     },
-    [capabilities.aiEnabled, isRunning, runChatStream]
+    [isRunning, runChatStream]
   )
 
   const respondToTool = useCallback(
@@ -1291,7 +1291,7 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
       action: 'confirm' | 'confirm_all' | 'deny' | 'submit',
       values?: Record<string, unknown>
     ) => {
-      if (!capabilities.aiEnabled || isRunning) return
+      if (isRunning) return
       let targetAssistantId: string | null = null
       let sessionId = ''
       let targetToolName = ''
@@ -1426,7 +1426,6 @@ export function KiteAIRuntimeProvider({ children }: { children: ReactNode }) {
       }
     },
     [
-      capabilities.aiEnabled,
       clusterKey,
       finalizeAssistantStatus,
       handleStreamEvent,
