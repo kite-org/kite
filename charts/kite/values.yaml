@@ -365,7 +365,8 @@ gateway:
                 type: PathPrefix
                 value: /
           timeouts:
-            request: "120s"
+            # "0s" disables the total request timeout for long-lived SSE streams.
+            request: "0s"
     # Example: additional route for different hostname/path
     # - name: kite-api
     #   annotations: {}
