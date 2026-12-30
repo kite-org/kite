@@ -148,7 +148,8 @@ export function CronJobDetail(props: { namespace: string; name: string }) {
   )
 
   const handleRefresh = async () => {
-    await Promise.all([refetchCronJob(), refetchJobs()])
+    const [result] = await Promise.all([refetchCronJob(), refetchJobs()])
+    return result
   }
 
   const handleSaveYaml = async (content: CronJob, original: CronJob) => {
