@@ -9,7 +9,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/zxh326/kite/pkg/cluster"
-	"k8s.io/klog/v2"
 )
 
 func HandleChat(c *gin.Context) {
@@ -54,8 +53,6 @@ func HandleChat(c *gin.Context) {
 
 	agent.ProcessChat(c, &req, sendEvent)
 
-	// Stop the ticker before "done" so a keepalive can never trail the
-	// terminating event.
 	stopKeepalive()
 	sendEvent(AgentEvent{Type: "done", Data: struct{}{}})
 }
@@ -121,29 +118,24 @@ func HandleContinue(c *gin.Context) {
 	sendEvent(AgentEvent{Type: "done", Data: struct{}{}})
 }
 
-// sseKeepaliveInterval is how often an idle stream emits a comment line. An
-// agent turn is legitimately silent while a tool runs or the model thinks, and
-// ingress-nginx closes a connection after 60s with no bytes from the backend
-// (proxy-read-timeout), so silence has to be broken well inside that window.
 const sseKeepaliveInterval = 20 * time.Second
 
-// prepareSSE wires the SSE headers and returns a send function plus a stop
-// function. Writes are mutex-guarded because the keepalive ticker runs on its
-// own goroutine and gin's ResponseWriter is not safe for concurrent use. Always
-// `defer stop()` — it ends the ticker goroutine.
 func prepareSSE(c *gin.Context) (send func(AgentEvent), stop func()) {
 	c.Header("Content-Type", "text/event-stream")
 	c.Header("Cache-Control", "no-cache")
 	c.Header("Connection", "keep-alive")
 	c.Header("X-Accel-Buffering", "no")
 
+	w := c.Writer
+	ctxDone := c.Request.Context().Done()
+
 	var mu sync.Mutex
 	send = func(event AgentEvent) {
 		data := MarshalSSEEvent(event)
 		mu.Lock()
 		defer mu.Unlock()
-		_, _ = fmt.Fprint(c.Writer, data)
-		c.Writer.Flush()
+		_, _ = fmt.Fprint(w, data)
+		w.Flush()
 	}
 
 	done := make(chan struct{})
@@ -155,13 +147,9 @@ func prepareSSE(c *gin.Context) (send func(AgentEvent), stop func()) {
 			select {
 			case <-done:
 				return
-			case <-c.Request.Context().Done():
+			case <-ctxDone:
 				return
 			case <-ticker.C:
-				// An SSE comment line: clients ignore it per spec, proxies see
-				// traffic. Written through the same lock as real events, and
-				// re-checked under it: a tick that fired as stop ran must not
-				// write after stop has returned.
 				mu.Lock()
 				select {
 				case <-done:
@@ -169,11 +157,10 @@ func prepareSSE(c *gin.Context) (send func(AgentEvent), stop func()) {
 					return
 				default:
 				}
-				_, err := fmt.Fprint(c.Writer, ": keepalive\n\n")
-				c.Writer.Flush()
+				_, err := fmt.Fprint(w, ": keepalive\n\n")
+				w.Flush()
 				mu.Unlock()
 				if err != nil {
-					klog.V(4).Infof("SSE keepalive write failed, stopping: %v", err)
 					return
 				}
 			}
