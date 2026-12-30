@@ -336,12 +336,12 @@ export function AIManagement() {
                     htmlFor="ai-settings-floating-chat"
                     className="text-sm font-medium"
                   >
-                    {t('aiManagement.floatingChat.title', 'Floating AI Button')}
+                    {t('aiManagement.floatingChat.title', 'Show Ask AI Panel')}
                   </Label>
                   <p className="text-xs text-muted-foreground">
                     {t(
                       'aiManagement.floatingChat.description',
-                      'Show the quick-access AI button in the bottom-right corner. You can still open AI from the sidebar when hidden.'
+                      'Show the Ask AI button in the top header to open the docked right-side AI panel. You can still open AI from the sidebar when hidden.'
                     )}
                   </p>
                 </div>

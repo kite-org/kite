@@ -64,13 +64,18 @@ function AppContent() {
     <>
       <SidebarProvider>
         <AppSidebar variant="inset" />
-        <SidebarInset className="min-h-0 overflow-hidden">
-          <SiteHeader />
-          <div className="@container/main flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-4 py-4 scrollbar-hide lg:px-5">
-            <ErrorBoundary>
-              <Outlet />
-            </ErrorBoundary>
+        <SidebarInset className="min-h-0 flex-row overflow-hidden">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <SiteHeader />
+            <div className="@container/main flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-4 py-4 scrollbar-hide lg:px-5">
+              <ErrorBoundary>
+                <Outlet />
+              </ErrorBoundary>
+            </div>
           </div>
+          <ErrorBoundary fallback={null}>
+            <AIChatbox />
+          </ErrorBoundary>
         </SidebarInset>
       </SidebarProvider>
       {isOpen ? (
@@ -81,9 +86,6 @@ function AppContent() {
           <FloatingTerminal />
         </ErrorBoundary>
       ) : null}
-      <ErrorBoundary fallback={null}>
-        <AIChatbox />
-      </ErrorBoundary>
       <Toaster />
     </>
   )

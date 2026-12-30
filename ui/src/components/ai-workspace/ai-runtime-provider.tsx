@@ -132,7 +132,8 @@ function rehydrateMessages(raw: unknown): ThreadMessage[] {
 }
 
 // Display-only: hide inlined attachment blocks that leak into stored titles.
-function formatThreadTitle(title: string): string {
+// eslint-disable-next-line react-refresh/only-export-components
+export function formatThreadTitle(title: string): string {
   // Titles are truncated, so the last placeholder may be missing its "]".
   const fileName = title.match(/\[Attached file: ([^\]\n…]+)/)?.[1]?.trim()
   const text = title

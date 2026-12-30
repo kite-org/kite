@@ -152,8 +152,8 @@ export function DynamicBreadcrumb() {
         orientation="vertical"
         className="mx-2 hidden data-[orientation=vertical]:h-4 md:block"
       />
-      <Breadcrumb className="hidden md:block">
-        <BreadcrumbList>
+      <Breadcrumb className="hidden min-w-0 md:block">
+        <BreadcrumbList className="flex-nowrap truncate">
           {breadcrumbs.map((crumb, index) => (
             <div key={index} className="flex items-center">
               {index > 0 && <BreadcrumbSeparator />}

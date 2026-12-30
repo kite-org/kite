@@ -1,15 +1,18 @@
 import { useState } from 'react'
+import { useAIChatContext } from '@/contexts/ai-chat-context'
 import { useAuth } from '@/contexts/auth-context'
 import { useTerminal } from '@/contexts/terminal-context'
-import { Plus, Puzzle, Settings, TerminalSquare } from 'lucide-react'
+import { Plus, Puzzle, Settings, Sparkles, TerminalSquare } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { cn } from '@/lib/utils'
 import { useCluster } from '@/hooks/use-cluster'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
+import { useAIWorkspace } from '@/components/ai-workspace/ai-runtime-provider'
 
 import { CreateResourceDialog } from './create-resource-dialog'
 import { DynamicBreadcrumb } from './dynamic-breadcrumb'
@@ -25,21 +28,59 @@ export function SiteHeader() {
   const { user, capabilities } = useAuth()
   const { clusters, currentCluster } = useCluster()
   const { toggleTerminal, isOpen } = useTerminal()
+  const {
+    isAvailable: isAIChatAvailable,
+    isOpen: isAIChatOpen,
+    toggleChat: toggleAIChat,
+  } = useAIChatContext()
+  const { threadAttention } = useAIWorkspace()
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const isAdmin = user?.isAdmin() ?? false
   const isImpersonating =
     clusters.find((cluster) => cluster.name === currentCluster)?.impersonate ??
     false
   const kubectlEnabled = capabilities.kubectlEnabled && !isImpersonating
+  const hasApprovalAttention = Array.from(threadAttention.values()).includes(
+    'approval'
+  )
 
   return (
     <>
-      <header className="z-30 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
-        <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-5">
-          <SidebarTrigger className="-ml-1" />
+      <header className="@container/header z-30 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
+        <div className="flex w-full min-w-0 items-center gap-1 px-4 lg:gap-2 lg:px-5">
+          <SidebarTrigger className="-ml-1 shrink-0" />
           <DynamicBreadcrumb />
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <Search className="mr-1" />
+            {isAIChatAvailable && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={toggleAIChat}
+                title={t('aiWorkspace.askAI', 'Ask AI')}
+                aria-label={t('aiWorkspace.askAI', 'Ask AI')}
+                aria-pressed={isAIChatOpen}
+                aria-expanded={isAIChatOpen}
+                className={cn(
+                  'relative mr-1 h-8 gap-1.5 px-2.5 text-xs font-medium',
+                  isAIChatOpen &&
+                    'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+                )}
+              >
+                <Sparkles className="size-3.5 shrink-0" />
+                <span className="hidden sm:inline">
+                  {t('aiWorkspace.askAI', 'Ask AI')}
+                </span>
+                {!isAIChatOpen && threadAttention.size > 0 ? (
+                  <span
+                    className={cn(
+                      'size-1.5 rounded-full',
+                      hasApprovalAttention ? 'bg-amber-500' : 'bg-primary'
+                    )}
+                  />
+                ) : null}
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
