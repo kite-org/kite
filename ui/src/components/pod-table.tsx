@@ -231,6 +231,9 @@ export function PodTable(props: {
           pagination={pagination}
           setPagination={setPagination}
           shrinkFirstColumn={false}
+          getColumnClassName={(columnId) =>
+            columnId === 'name' ? 'w-full max-w-0 min-w-48' : undefined
+          }
           showAllPageSize={false}
         />
       </CardContent>
