@@ -62,17 +62,23 @@ export function SiteHeader() {
                 aria-pressed={isAIChatOpen}
                 aria-expanded={isAIChatOpen}
                 className={cn(
-                  'relative mr-1 h-8 gap-1.5 px-2.5 text-xs font-medium',
+                  'relative mr-1 h-8 w-8 gap-1.5 px-0 text-xs font-medium @md/header:w-auto @md/header:px-2.5',
                   isAIChatOpen &&
                     'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
                 )}
               >
                 <Sparkles className="size-3.5 shrink-0" />
-                <span className="hidden sm:inline">
+                <span className="hidden @md/header:inline">
                   {t('aiWorkspace.askAI', 'Ask AI')}
                 </span>
                 {!isAIChatOpen && threadAttention.size > 0 ? (
                   <span
+                    role="status"
+                    aria-label={
+                      hasApprovalAttention
+                        ? t('aiWorkspace.approvalRequired')
+                        : t('aiWorkspace.newReply')
+                    }
                     className={cn(
                       'size-1.5 rounded-full',
                       hasApprovalAttention ? 'bg-amber-500' : 'bg-primary'
@@ -108,24 +114,21 @@ export function SiteHeader() {
               </Button>
             )}
             {!isMobile && (
-              <>
-                <Separator
-                  orientation="vertical"
-                  className="mx-1 data-[orientation=vertical]:h-4"
-                />
-                {isAdmin && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => navigate('/settings')}
-                    title="Settings"
-                    aria-label="Settings"
-                    className="hidden sm:flex"
-                  >
-                    <Settings className="size-4" />
-                  </Button>
-                )}
-              </>
+              <Separator
+                orientation="vertical"
+                className="mx-1 hidden data-[orientation=vertical]:h-4 @lg/header:block"
+              />
+            )}
+            {!isMobile && isAdmin && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => navigate('/settings')}
+                title="Settings"
+                aria-label="Settings"
+              >
+                <Settings className="size-4" />
+              </Button>
             )}
             {isAdmin && (
               <Button variant="ghost" size="icon" asChild>
@@ -139,10 +142,10 @@ export function SiteHeader() {
               </Button>
             )}
             {!isMobile && (
-              <>
+              <div className="hidden items-center gap-1 @lg/header:flex">
                 <LanguageToggle />
                 <ModeToggle />
-              </>
+              </div>
             )}
             <UserMenu />
           </div>

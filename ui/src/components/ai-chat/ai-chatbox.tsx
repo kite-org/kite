@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent,
   type PointerEvent,
 } from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
@@ -26,6 +27,7 @@ const MAX_WIDTH_RATIO = 0.65
 const DEFAULT_WIDTH_RATIO = 0.44
 const DEFAULT_MIN_WIDTH = 420
 const DEFAULT_MAX_WIDTH = 600
+const KEYBOARD_RESIZE_STEP = 24
 
 function loadStoredWidth(): number | null {
   try {
@@ -38,6 +40,18 @@ function loadStoredWidth(): number | null {
   }
 }
 
+function saveStoredWidth(width: number | null) {
+  try {
+    if (width === null) {
+      localStorage.removeItem(PANEL_WIDTH_STORAGE_KEY)
+    } else {
+      localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(Math.round(width)))
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function getBounds(containerWidth: number) {
   const maxWidth = Math.max(
     MIN_WIDTH,
@@ -46,11 +60,10 @@ function getBounds(containerWidth: number) {
       Math.floor(containerWidth - MIN_MAIN_WIDTH)
     )
   )
-  const minWidth = Math.min(MIN_WIDTH, maxWidth)
   const defaultWidth = Math.min(
     maxWidth,
     Math.max(
-      minWidth,
+      MIN_WIDTH,
       Math.min(
         DEFAULT_MAX_WIDTH,
         Math.max(
@@ -60,7 +73,7 @@ function getBounds(containerWidth: number) {
       )
     )
   )
-  return { minWidth, maxWidth, defaultWidth }
+  return { minWidth: MIN_WIDTH, maxWidth, defaultWidth }
 }
 
 export function AIChatbox() {
@@ -68,7 +81,7 @@ export function AIChatbox() {
   const isMobile = useIsMobile()
   const { isAvailable, isOpen, closeChat } = useAIChatContext()
 
-  const asideRef = useRef<HTMLElement>(null)
+  const anchorRef = useRef<HTMLDivElement>(null)
   const [containerWidth, setContainerWidth] = useState(() => window.innerWidth)
   const [storedWidth, setStoredWidth] = useState<number | null>(() =>
     loadStoredWidth()
@@ -80,9 +93,13 @@ export function AIChatbox() {
   const startWidthRef = useRef(0)
   const latestWidthRef = useRef<number | null>(storedWidth)
 
+  const isVisible = isAvailable && isOpen
+  const useDrawer = isMobile || containerWidth < MIN_WIDTH + MIN_MAIN_WIDTH
+  const showDockedPanel = isVisible && !useDrawer
+
   useEffect(() => {
-    if (!isOpen || isMobile) return
-    const parent = asideRef.current?.parentElement
+    if (!isVisible) return
+    const parent = anchorRef.current?.parentElement
     if (!parent) return
 
     const updateWidth = () => {
@@ -95,7 +112,14 @@ export function AIChatbox() {
     const observer = new ResizeObserver(updateWidth)
     observer.observe(parent)
     return () => observer.disconnect()
-  }, [isMobile, isOpen])
+  }, [isVisible])
+
+  useEffect(() => {
+    if (!showDockedPanel && (draggingRef.current || isDragging)) {
+      draggingRef.current = false
+      setIsDragging(false)
+    }
+  }, [isDragging, showDockedPanel])
 
   useEffect(() => {
     if (!isDragging) return
@@ -117,20 +141,13 @@ export function AIChatbox() {
     draggingRef.current = false
     setIsDragging(false)
     if (latestWidthRef.current !== null) {
-      try {
-        localStorage.setItem(
-          PANEL_WIDTH_STORAGE_KEY,
-          String(Math.round(latestWidthRef.current))
-        )
-      } catch {
-        // ignore storage errors
-      }
+      saveStoredWidth(latestWidthRef.current)
     }
   }, [])
 
   const onResizePointerDown = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || isMobile) return
+      if (e.button !== 0 || useDrawer) return
       draggingRef.current = true
       setIsDragging(true)
       startXRef.current = e.clientX
@@ -138,14 +155,14 @@ export function AIChatbox() {
       latestWidthRef.current = panelWidth
       e.currentTarget.setPointerCapture(e.pointerId)
     },
-    [isMobile, panelWidth]
+    [panelWidth, useDrawer]
   )
 
   const onResizePointerMove = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {
-      if (!draggingRef.current || isMobile) return
+      if (!draggingRef.current || useDrawer) return
       const parentWidth =
-        asideRef.current?.parentElement?.clientWidth || containerWidth
+        anchorRef.current?.parentElement?.clientWidth || containerWidth
       const { minWidth, maxWidth } = getBounds(parentWidth)
       const nextWidth = Math.min(
         maxWidth,
@@ -157,69 +174,91 @@ export function AIChatbox() {
       latestWidthRef.current = nextWidth
       setStoredWidth(nextWidth)
     },
-    [containerWidth, isMobile]
+    [containerWidth, useDrawer]
   )
 
-  const onResizeDoubleClick = useCallback(() => {
+  const resetWidth = useCallback(() => {
     latestWidthRef.current = null
     setStoredWidth(null)
-    try {
-      localStorage.removeItem(PANEL_WIDTH_STORAGE_KEY)
-    } catch {
-      // ignore storage errors
-    }
+    saveStoredWidth(null)
   }, [])
 
-  if (!isAvailable || !isOpen) return null
+  const onResizeKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        const delta =
+          e.key === 'ArrowLeft' ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP
+        const nextWidth = Math.min(
+          bounds.maxWidth,
+          Math.max(bounds.minWidth, panelWidth + delta)
+        )
+        latestWidthRef.current = nextWidth
+        setStoredWidth(nextWidth)
+        saveStoredWidth(nextWidth)
+      } else if (e.key === 'Home' || e.key === 'Enter') {
+        e.preventDefault()
+        resetWidth()
+      }
+    },
+    [bounds.maxWidth, bounds.minWidth, panelWidth, resetWidth]
+  )
 
-  if (isMobile) {
-    return (
-      <Sheet open={isOpen} onOpenChange={(open) => !open && closeChat()}>
-        <SheetContent
-          side="right"
-          className="w-full gap-0 p-0 sm:max-w-md [&>button]:hidden"
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>{t('aiWorkspace.askAI', 'Ask AI')}</SheetTitle>
-            <SheetDescription>
-              {t('aiWorkspace.welcomeSubtitle')}
-            </SheetDescription>
-          </SheetHeader>
-          <AIChatPanel onClose={closeChat} />
-        </SheetContent>
-      </Sheet>
-    )
-  }
+  if (!isVisible) return null
 
   return (
-    <aside
-      ref={asideRef}
-      aria-label={t('aiWorkspace.askAI', 'Ask AI')}
-      className="relative flex h-full shrink-0 flex-col border-l bg-background"
-      style={{ width: panelWidth }}
-    >
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize AI panel"
-        className="group absolute inset-y-0 -left-1 z-20 flex w-2 cursor-col-resize items-stretch justify-center"
-        onPointerDown={onResizePointerDown}
-        onPointerMove={onResizePointerMove}
-        onPointerUp={stopDragging}
-        onPointerCancel={stopDragging}
-        onDoubleClick={onResizeDoubleClick}
-      >
-        <div
-          className={cn(
-            'h-full w-0.5 transition-colors',
-            isDragging
-              ? 'bg-primary/60'
-              : 'bg-transparent group-hover:bg-primary/35'
-          )}
-        />
-      </div>
+    <>
+      <div ref={anchorRef} className="hidden" aria-hidden="true" />
+      {useDrawer ? (
+        <Sheet open={isOpen} onOpenChange={(open) => !open && closeChat()}>
+          <SheetContent
+            side="right"
+            className="w-full gap-0 p-0 sm:max-w-md [&>button]:hidden"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>{t('aiWorkspace.askAI', 'Ask AI')}</SheetTitle>
+              <SheetDescription>
+                {t('aiWorkspace.welcomeSubtitle')}
+              </SheetDescription>
+            </SheetHeader>
+            <AIChatPanel onClose={closeChat} />
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <aside
+          aria-label={t('aiWorkspace.askAI', 'Ask AI')}
+          className="relative flex h-full shrink-0 flex-col border-l bg-background"
+          style={{ width: panelWidth }}
+        >
+          <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label={t('aiWorkspace.resizePanel', 'Resize AI panel')}
+            aria-valuemin={bounds.minWidth}
+            aria-valuemax={bounds.maxWidth}
+            aria-valuenow={Math.round(panelWidth)}
+            className="group absolute inset-y-0 -left-1 z-20 flex w-2 cursor-col-resize items-stretch justify-center focus-visible:outline-none"
+            onPointerDown={onResizePointerDown}
+            onPointerMove={onResizePointerMove}
+            onPointerUp={stopDragging}
+            onPointerCancel={stopDragging}
+            onDoubleClick={resetWidth}
+            onKeyDown={onResizeKeyDown}
+          >
+            <div
+              className={cn(
+                'h-full w-0.5 transition-colors',
+                isDragging
+                  ? 'bg-primary/60'
+                  : 'bg-transparent group-hover:bg-primary/35 group-focus-visible:bg-primary/60'
+              )}
+            />
+          </div>
 
-      <AIChatPanel onClose={closeChat} />
-    </aside>
+          <AIChatPanel onClose={closeChat} />
+        </aside>
+      )}
+    </>
   )
 }

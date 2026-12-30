@@ -1313,6 +1313,7 @@
     "askAI": "Ask AI",
     "newConversation": "New conversation",
     "switchConversation": "Switch conversation",
+    "resizePanel": "Resize AI panel",
     "newThread": "New",
     "openWorkspace": "Open full view",
     "toggleSidebar": "Toggle threads",

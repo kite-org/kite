@@ -119,6 +119,12 @@ export function AIChatPanel({ onClose }: { onClose: () => void }) {
                     </span>
                     {attention ? (
                       <span
+                        role="status"
+                        aria-label={
+                          attention === 'approval'
+                            ? t('aiWorkspace.approvalRequired')
+                            : t('aiWorkspace.newReply')
+                        }
                         className={cn(
                           'size-1.5 shrink-0 rounded-full',
                           attention === 'approval'

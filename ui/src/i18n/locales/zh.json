@@ -1327,6 +1327,7 @@
     "askAI": "Ask AI",
     "newConversation": "新会话",
     "switchConversation": "切换会话",
+    "resizePanel": "调整 AI 面板宽度",
     "newThread": "新建会话",
     "openWorkspace": "全屏打开",
     "toggleSidebar": "切换会话列表",
