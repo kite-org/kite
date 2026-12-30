@@ -276,8 +276,8 @@ func requestOrigin(c *gin.Context) string {
 		return origin
 	}
 	scheme := "http"
-	if c.Request != nil && (c.Request.TLS != nil || strings.EqualFold(c.Request.Header.Get("X-Forwarded-Proto"), "https")) {
-		scheme = "https"
+	if c.Request != nil {
+		scheme = c.Scheme()
 	}
 	host := strings.TrimSpace(common.Host)
 	if host == "" && c.Request != nil {
@@ -293,7 +293,7 @@ func requestOrigin(c *gin.Context) string {
 }
 
 func setCookie(c *gin.Context, name string, value string, maxAge int) {
-	secure := strings.HasPrefix(common.Host, "https://") || (c.Request != nil && (c.Request.TLS != nil || strings.EqualFold(c.Request.Header.Get("X-Forwarded-Proto"), "https")))
+	secure := strings.HasPrefix(common.Host, "https://") || (c.Request != nil && c.Scheme() == "https")
 	c.SetSameSite(http.SameSiteLaxMode)
 	c.SetCookie(name, value, maxAge, "/", "", secure, true)
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -31,17 +32,12 @@ func getRequestHost(c *gin.Context) string {
 	if common.Host != "" {
 		return common.Host
 	}
-	proto := c.Request.Header.Get("X-Forwarded-Proto")
-	host := c.Request.Header.Get("X-Forwarded-Host")
-	if proto != "" && host != "" {
-		return proto + "://" + host
+	host := strings.TrimSpace(c.GetHeader("X-Forwarded-Host"))
+	if host == "" {
+		host = c.Request.Host
 	}
-	if c.Request.Host != "" {
-		scheme := "https"
-		if c.Request.TLS == nil {
-			scheme = "http"
-		}
-		return scheme + "://" + c.Request.Host
+	if host != "" {
+		return c.Scheme() + "://" + host
 	}
 
 	return "http://localhost"

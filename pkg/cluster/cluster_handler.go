@@ -20,10 +20,7 @@ import (
 // clusterAgentServerURL derives the Kite server URL from the request context,
 // using common.Host / X-Forwarded-Host / request host and common.Base.
 func clusterAgentServerURL(c *gin.Context) string {
-	scheme := "http"
-	if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
-		scheme = "https"
-	}
+	scheme := c.Scheme()
 	host := strings.TrimSpace(common.Host)
 	if host == "" {
 		host = strings.TrimSpace(c.GetHeader("X-Forwarded-Host"))

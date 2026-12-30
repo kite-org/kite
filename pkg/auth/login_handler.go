@@ -442,7 +442,7 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 }
 
 func setCookieSecure(c *gin.Context, name, value string, maxAge int) {
-	secure := strings.HasPrefix(common.Host, "https://") || (c.Request != nil && (c.Request.TLS != nil || strings.EqualFold(c.Request.Header.Get("X-Forwarded-Proto"), "https")))
+	secure := strings.HasPrefix(common.Host, "https://") || (c.Request != nil && c.Scheme() == "https")
 
 	c.SetSameSite(http.SameSiteLaxMode)
 	if maxAge > 0 {
