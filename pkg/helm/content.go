@@ -188,10 +188,10 @@ func toHelmChart(repository model.HelmRepository, generated time.Time, entry *re
 
 func sortHelmChartVersions(versions []helmChartVersion) {
 	sort.SliceStable(versions, func(i, j int) bool {
-		if cmp := compareTimes(versions[i].PublishedAt, versions[j].PublishedAt); cmp != 0 {
+		if cmp := compareChartVersions(versions[i].Version, versions[j].Version); cmp != 0 {
 			return cmp > 0
 		}
-		return compareChartVersions(versions[i].Version, versions[j].Version) > 0
+		return compareTimes(versions[i].PublishedAt, versions[j].PublishedAt) > 0
 	})
 }
 
