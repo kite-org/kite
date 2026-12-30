@@ -956,13 +956,13 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
           }`}
         />
 
-        <div
-          className={cn(
-            'flex items-center justify-between gap-2 px-3 pb-2',
-            !aiEnabled && 'pointer-events-none'
-          )}
-        >
-          <div className="flex shrink-0 items-center gap-1">
+        <div className="flex items-center justify-between gap-2 px-3 pb-2">
+          <div
+            className={cn(
+              'flex shrink-0 items-center gap-1',
+              !aiEnabled && 'pointer-events-none'
+            )}
+          >
             <ResourceMentionPicker onInsert={handleInsertMention} />
 
             <Tooltip>
@@ -988,8 +988,15 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
           </div>
 
           <div className="flex min-w-0 items-center gap-1">
-            <ModelPicker />
-            <EffortPicker />
+            <div
+              className={cn(
+                'flex min-w-0 items-center gap-1',
+                !aiEnabled && 'pointer-events-none'
+              )}
+            >
+              <ModelPicker />
+              <EffortPicker />
+            </div>
             {isRunning ? (
               <ComposerPrimitive.Cancel asChild>
                 <Button

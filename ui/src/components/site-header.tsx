@@ -54,20 +54,20 @@ export function SiteHeader() {
             <Search className="mr-1" />
             {isAIChatAvailable && (
               <Button
-                variant="outline"
-                size="sm"
+                variant="ghost"
                 onClick={toggleAIChat}
                 title={t('aiWorkspace.askAI', 'Ask AI')}
                 aria-label={t('aiWorkspace.askAI', 'Ask AI')}
                 aria-pressed={isAIChatOpen}
                 aria-expanded={isAIChatOpen}
                 className={cn(
-                  'relative mr-1 h-8 w-8 gap-1.5 px-0 text-xs font-medium @md/header:w-auto @md/header:px-2.5',
-                  isAIChatOpen &&
-                    'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+                  'relative h-8 w-8 gap-1.5 px-0 text-sm font-medium @md/header:w-auto @md/header:px-2.5',
+                  isAIChatOpen
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-foreground/85 hover:text-foreground'
                 )}
               >
-                <Sparkles className="size-3.5 shrink-0" />
+                <Sparkles className="size-4 shrink-0" />
                 <span className="hidden @md/header:inline">
                   {t('aiWorkspace.askAI', 'Ask AI')}
                 </span>
@@ -80,7 +80,7 @@ export function SiteHeader() {
                         : t('aiWorkspace.newReply')
                     }
                     className={cn(
-                      'size-1.5 rounded-full',
+                      'absolute top-1.5 right-1.5 size-1.5 rounded-full @md/header:static',
                       hasApprovalAttention ? 'bg-amber-500' : 'bg-primary'
                     )}
                   />

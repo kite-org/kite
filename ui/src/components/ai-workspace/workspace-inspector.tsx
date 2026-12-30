@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useAuth } from '@/contexts/auth-context'
 import {
   AlertTriangle,
   Box,
@@ -36,6 +37,8 @@ interface TouchedResource {
 
 export function WorkspaceInspector() {
   const { t } = useTranslation()
+  const { capabilities } = useAuth()
+  const aiEnabled = capabilities.aiEnabled
   const { actualTheme } = useTheme()
   const { monoFontFamily } = useFont()
   const {
@@ -209,17 +212,19 @@ export function WorkspaceInspector() {
             {inspectedTool.interrupt?.kind === 'confirmation' && (
               <div className="flex items-center justify-between gap-2 border-t bg-muted/30 px-3 py-2.5">
                 <span className="text-xs text-muted-foreground">
-                  {t(
-                    'aiWorkspace.confirmMutationHint',
-                    'Review changes before applying to cluster'
-                  )}
+                  {!aiEnabled
+                    ? t('aiWorkspace.disabledTitle', 'AI is not enabled')
+                    : t(
+                        'aiWorkspace.confirmMutationHint',
+                        'Review changes before applying to cluster'
+                      )}
                 </span>
                 <div className="flex items-center gap-2">
                   <Button
                     size="sm"
                     variant="outline"
                     className="h-7 gap-1 text-xs"
-                    disabled={isRunning}
+                    disabled={!aiEnabled || isRunning}
                     onClick={() =>
                       void respondToTool(inspectedTool.toolCallId, 'deny')
                     }
@@ -232,7 +237,7 @@ export function WorkspaceInspector() {
                       size="sm"
                       variant="secondary"
                       className="h-7 gap-1 text-xs"
-                      disabled={isRunning}
+                      disabled={!aiEnabled || isRunning}
                       onClick={() =>
                         void respondToTool(
                           inspectedTool.toolCallId,
@@ -249,7 +254,7 @@ export function WorkspaceInspector() {
                   <Button
                     size="sm"
                     className="h-7 gap-1 text-xs"
-                    disabled={isRunning || mode === 'readonly'}
+                    disabled={!aiEnabled || isRunning || mode === 'readonly'}
                     onClick={() =>
                       void respondToTool(inspectedTool.toolCallId, 'confirm')
                     }
