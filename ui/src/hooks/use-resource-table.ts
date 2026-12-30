@@ -49,6 +49,11 @@ export function useResourceTable<T>({
     onColumnVisibilityChange: state.setColumnVisibility,
     onGlobalFilterChange: state.setSearchQuery,
     getRowId,
+    // Column filters come from the toolbar's exact-value dropdowns.
+    defaultColumn: {
+      filterFn: (row, columnId, filterValue) =>
+        String(row.getValue(columnId) ?? '') === String(filterValue),
+    },
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
