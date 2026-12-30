@@ -90,10 +90,17 @@ export function ResourceDetailShell<T>({
   usePageTitle(name ? `${name} (${resourceLabel})` : resourceLabel)
 
   const handleRefresh = useCallback(async () => {
-    setRefreshKey((prev) => prev + 1)
     setIsRefreshing(true)
     try {
-      await onRefresh()
+      const result = await onRefresh()
+      const failed =
+        typeof result === 'object' &&
+        result !== null &&
+        'isError' in result &&
+        Boolean((result as { isError?: unknown }).isError)
+      if (!failed) {
+        setRefreshKey((prev) => prev + 1)
+      }
     } finally {
       setIsRefreshing(false)
     }
