@@ -46,6 +46,13 @@ func withPrometheusAuth(rt http.RoundTripper, auth PrometheusAuth, prometheusURL
 	}
 }
 
+func prometheusAuthForConfiguredURL(configuredURL string, auth PrometheusAuth) PrometheusAuth {
+	if strings.TrimSpace(configuredURL) == "" {
+		return PrometheusAuth{}
+	}
+	return auth
+}
+
 func prometheusAuthFromCluster(cluster *model.Cluster) PrometheusAuth {
 	if cluster == nil {
 		return PrometheusAuth{}

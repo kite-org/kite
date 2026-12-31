@@ -159,8 +159,12 @@ func TestClusterPrometheusCredentials(t *testing.T) {
 	if passwordOnlyCreate.Code != http.StatusBadRequest {
 		t.Fatalf("password-only create status = %d, want %d: %s", passwordOnlyCreate.Code, http.StatusBadRequest, passwordOnlyCreate.Body.String())
 	}
+	missingURLCreate := performClusterRequest(router, http.MethodPost, "/clusters", `{"name":"missing-url","config":"config","prometheusUsername":"user","prometheusPassword":"secret"}`)
+	if missingURLCreate.Code != http.StatusBadRequest {
+		t.Fatalf("missing URL create status = %d, want %d: %s", missingURLCreate.Code, http.StatusBadRequest, missingURLCreate.Body.String())
+	}
 
-	secondary := performClusterRequest(router, http.MethodPost, "/clusters", `{"name":"secondary","config":"config","prometheusUsername":" user ","prometheusPassword":"secret"}`)
+	secondary := performClusterRequest(router, http.MethodPost, "/clusters", `{"name":"secondary","config":"config","prometheusURL":"https://prom.example.com","prometheusUsername":" user ","prometheusPassword":"secret"}`)
 	if secondary.Code != http.StatusCreated {
 		t.Fatalf("secondary create status = %d: %s", secondary.Code, secondary.Body.String())
 	}
@@ -185,7 +189,7 @@ func TestClusterPrometheusCredentials(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loading empty cluster: %v", err)
 	}
-	invalidDefault := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", emptyCluster.ID), `{"prometheusUsername":"new-user","isDefault":true}`)
+	invalidDefault := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", emptyCluster.ID), `{"prometheusURL":"https://prom.example.com","prometheusUsername":"new-user","isDefault":true}`)
 	if invalidDefault.Code != http.StatusBadRequest {
 		t.Fatalf("invalid default update status = %d, want %d: %s", invalidDefault.Code, http.StatusBadRequest, invalidDefault.Body.String())
 	}
@@ -196,12 +200,16 @@ func TestClusterPrometheusCredentials(t *testing.T) {
 	if !primaryCluster.IsDefault {
 		t.Fatal("failed credential validation cleared the existing default")
 	}
-	invalidPasswordOnly := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", emptyCluster.ID), `{"prometheusPassword":"secret"}`)
+	invalidPasswordOnly := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", emptyCluster.ID), `{"prometheusURL":"https://prom.example.com","prometheusPassword":"secret"}`)
 	if invalidPasswordOnly.Code != http.StatusBadRequest {
 		t.Fatalf("password-only update status = %d, want %d: %s", invalidPasswordOnly.Code, http.StatusBadRequest, invalidPasswordOnly.Body.String())
 	}
 
-	passwordUpdate := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", secondaryCluster.ID), `{"prometheusPassword":"new-secret"}`)
+	clearURL := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", secondaryCluster.ID), `{"prometheusURL":""}`)
+	if clearURL.Code != http.StatusBadRequest {
+		t.Fatalf("clearing URL with retained credentials status = %d, want %d: %s", clearURL.Code, http.StatusBadRequest, clearURL.Body.String())
+	}
+	passwordUpdate := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", secondaryCluster.ID), `{"prometheusURL":"https://prom.example.com","prometheusPassword":"new-secret"}`)
 	if passwordUpdate.Code != http.StatusOK {
 		t.Fatalf("password-only update status = %d: %s", passwordUpdate.Code, passwordUpdate.Body.String())
 	}
@@ -212,7 +220,18 @@ func TestClusterPrometheusCredentials(t *testing.T) {
 	if string(secondaryCluster.PrometheusPassword) != "new-secret" {
 		t.Fatalf("updated password = %q", secondaryCluster.PrometheusPassword)
 	}
-	clearCredentials := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", secondaryCluster.ID), `{"prometheusUsername":""}`)
+	keepPassword := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", secondaryCluster.ID), `{"prometheusURL":"https://prom.example.com","prometheusUsername":"renamed-user"}`)
+	if keepPassword.Code != http.StatusOK {
+		t.Fatalf("username-only update status = %d: %s", keepPassword.Code, keepPassword.Body.String())
+	}
+	secondaryCluster, err = model.GetClusterByID(secondaryCluster.ID)
+	if err != nil {
+		t.Fatalf("reloading renamed cluster: %v", err)
+	}
+	if secondaryCluster.PrometheusUsername != "renamed-user" || string(secondaryCluster.PrometheusPassword) != "new-secret" {
+		t.Fatalf("credentials after username-only update = %q / %q", secondaryCluster.PrometheusUsername, secondaryCluster.PrometheusPassword)
+	}
+	clearCredentials := performClusterRequest(router, http.MethodPut, fmt.Sprintf("/clusters/%d", secondaryCluster.ID), `{"prometheusURL":"https://prom.example.com","prometheusUsername":""}`)
 	if clearCredentials.Code != http.StatusOK {
 		t.Fatalf("clear credentials status = %d: %s", clearCredentials.Code, clearCredentials.Body.String())
 	}

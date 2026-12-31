@@ -62,6 +62,13 @@ func NormalizePrometheusCredentials(username, password string) (string, string, 
 	return username, password, nil
 }
 
+func ValidatePrometheusAuthURL(username, prometheusURL string) error {
+	if username != "" && strings.TrimSpace(prometheusURL) == "" {
+		return errors.New("prometheusURL is required when Prometheus credentials are set")
+	}
+	return nil
+}
+
 func AddCluster(cluster *Cluster) error {
 	return DB.Create(cluster).Error
 }

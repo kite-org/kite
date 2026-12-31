@@ -339,18 +339,22 @@ func TestApplyClustersPrometheusCredentials(t *testing.T) {
 		t.Fatalf("AddCluster: %v", err)
 	}
 
-	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusUsername: "user"}}); err == nil {
+	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusURL: "https://prom.example.com", PrometheusUsername: "user"}}); err == nil {
 		t.Fatal("applyClusters accepted a username without a password")
 	}
 	if _, err := model.GetClusterByName("keep"); err != nil {
 		t.Fatalf("failed config load did not roll back: %v", err)
 	}
-	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusPassword: "secret"}}); err == nil {
+	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusURL: "https://prom.example.com", PrometheusPassword: "secret"}}); err == nil {
 		t.Fatal("applyClusters accepted a password without a username")
+	}
+	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusUsername: "user", PrometheusPassword: "secret"}}); err == nil {
+		t.Fatal("applyClusters accepted credentials without an explicit Prometheus URL")
 	}
 
 	if err := applyClusters([]ClusterConfig{{
 		Name:               "configured",
+		PrometheusURL:      "https://prom.example.com",
 		PrometheusUsername: " user ",
 		PrometheusPassword: "secret",
 	}}); err != nil {

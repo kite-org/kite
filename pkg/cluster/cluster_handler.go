@@ -18,6 +18,11 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 )
 
+var (
+	errPrometheusUsernameRequired = errors.New("prometheus username is required when password is set")
+	errPrometheusPasswordRequired = errors.New("prometheus password is required when username is set")
+)
+
 // clusterAgentServerURL derives the Kite server URL from the request context,
 // using common.Host / X-Forwarded-Host / request host and common.Base.
 func clusterAgentServerURL(c *gin.Context) string {
@@ -132,6 +137,10 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 	var err error
 	req.PrometheusUsername, req.PrometheusPassword, err = model.NormalizePrometheusCredentials(req.PrometheusUsername, req.PrometheusPassword)
 	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := model.ValidatePrometheusAuthURL(req.PrometheusUsername, req.PrometheusURL); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -281,13 +290,21 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		"impersonate_groups_prefix":   req.ImpersonateGroupsPrefix,
 	}
 
-	credentialUpdates, passwordOnly, err := prometheusCredentialUpdates(req.PrometheusUsername, req.PrometheusPassword, cluster)
+	credentialUpdates, passwordOnly, preserveStoredPassword, err := prometheusCredentialUpdates(req.PrometheusUsername, req.PrometheusPassword, cluster)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	for key, value := range credentialUpdates {
 		updates[key] = value
+	}
+	resultingPrometheusUsername := cluster.PrometheusUsername
+	if req.PrometheusUsername != nil {
+		resultingPrometheusUsername = strings.TrimSpace(*req.PrometheusUsername)
+	}
+	if err := model.ValidatePrometheusAuthURL(resultingPrometheusUsername, req.PrometheusURL); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 
 	if req.InCluster != nil {
@@ -311,27 +328,10 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 		updates["config"] = model.SecretString(req.Config)
 	}
 
-	errMissingPrometheusUsername := errors.New("prometheus username is required when password is set")
 	clearDefault := req.IsDefault != nil && *req.IsDefault && !cluster.IsDefault
-	err = model.DB.Transaction(func(tx *gorm.DB) error {
-		if clearDefault {
-			if err := tx.Model(&model.Cluster{}).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
-				return err
-			}
-		}
-		if passwordOnly {
-			var current model.Cluster
-			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "prometheus_username").First(&current, cluster.ID).Error; err != nil {
-				return err
-			}
-			if current.PrometheusUsername == "" {
-				return errMissingPrometheusUsername
-			}
-		}
-		return tx.Model(cluster).Updates(updates).Error
-	})
+	err = updateClusterWithCredentialGuard(cluster, updates, clearDefault, passwordOnly, preserveStoredPassword)
 	if err != nil {
-		if errors.Is(err, errMissingPrometheusUsername) {
+		if errors.Is(err, errPrometheusUsernameRequired) || errors.Is(err, errPrometheusPasswordRequired) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -344,7 +344,30 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "cluster updated successfully"})
 }
 
-func prometheusCredentialUpdates(username, password *string, cluster *model.Cluster) (map[string]interface{}, bool, error) {
+func updateClusterWithCredentialGuard(cluster *model.Cluster, updates map[string]interface{}, clearDefault, passwordOnly, preserveStoredPassword bool) error {
+	return model.DB.Transaction(func(tx *gorm.DB) error {
+		if clearDefault {
+			if err := tx.Model(&model.Cluster{}).Where("is_default = ?", true).Update("is_default", false).Error; err != nil {
+				return err
+			}
+		}
+		if passwordOnly || preserveStoredPassword {
+			var current model.Cluster
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "prometheus_username", "prometheus_password").First(&current, cluster.ID).Error; err != nil {
+				return err
+			}
+			if passwordOnly && current.PrometheusUsername == "" {
+				return errPrometheusUsernameRequired
+			}
+			if preserveStoredPassword && current.PrometheusPassword == "" {
+				return errPrometheusPasswordRequired
+			}
+		}
+		return tx.Model(cluster).Updates(updates).Error
+	})
+}
+
+func prometheusCredentialUpdates(username, password *string, cluster *model.Cluster) (map[string]interface{}, bool, bool, error) {
 	updates := make(map[string]interface{})
 	if username != nil {
 		prometheusUsername := strings.TrimSpace(*username)
@@ -352,24 +375,27 @@ func prometheusCredentialUpdates(username, password *string, cluster *model.Clus
 		switch {
 		case prometheusUsername == "":
 			if password != nil && *password != "" {
-				return nil, false, errors.New("prometheus username is required when password is set")
+				return nil, false, false, errors.New("prometheus username is required when password is set")
 			}
 			updates["prometheus_password"] = model.SecretString("")
+			return updates, false, false, nil
 		case password != nil && *password != "":
 			updates["prometheus_password"] = model.SecretString(*password)
+			return updates, false, false, nil
 		case cluster.PrometheusPassword == "":
-			return nil, false, errors.New("prometheus password is required when username is set")
+			return nil, false, false, errors.New("prometheus password is required when username is set")
+		default:
+			return updates, false, true, nil
 		}
-		return updates, false, nil
 	}
 	if password != nil && *password != "" {
 		if cluster.PrometheusUsername == "" {
-			return nil, false, errors.New("prometheus username is required when password is set")
+			return nil, false, false, errors.New("prometheus username is required when password is set")
 		}
 		updates["prometheus_password"] = model.SecretString(*password)
-		return updates, true, nil
+		return updates, true, false, nil
 	}
-	return updates, false, nil
+	return updates, false, false, nil
 }
 
 func (cm *ClusterManager) DeleteCluster(c *gin.Context) {
