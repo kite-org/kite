@@ -87,7 +87,7 @@ export function JobDetail(props: { namespace: string; name: string }) {
 
   const handleRefresh = async () => {
     refetchPods()
-    const [, result] = await Promise.all([refetchJob(), refetchEvents()])
+    const [result] = await Promise.all([refetchJob(), refetchEvents()])
     return result
   }
 
