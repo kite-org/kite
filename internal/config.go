@@ -156,11 +156,14 @@ func tokenizeEnvVars(data []byte) ([]byte, *strings.Replacer) {
 	}
 
 	var replacements []string
-	count := 0
+	tokens := make(map[string]string)
 	tokenized := os.Expand(raw, func(name string) string {
-		token := fmt.Sprintf("%s%d_", prefix, count)
-		count++
-		replacements = append(replacements, token, os.Getenv(name))
+		token, ok := tokens[name]
+		if !ok {
+			token = fmt.Sprintf("%s%d_", prefix, len(tokens))
+			tokens[name] = token
+			replacements = append(replacements, token, os.Getenv(name))
+		}
 		return token
 	})
 	return []byte(tokenized), strings.NewReplacer(replacements...)
