@@ -351,6 +351,9 @@ func TestApplyClustersPrometheusCredentials(t *testing.T) {
 	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusUsername: "user", PrometheusPassword: "secret"}}); err == nil {
 		t.Fatal("applyClusters accepted credentials without an explicit Prometheus URL")
 	}
+	if err := applyClusters([]ClusterConfig{{Name: "invalid", PrometheusURL: "http://prometheus.monitoring.svc.cluster.local:9090", PrometheusUsername: "user", PrometheusPassword: "secret"}}); err == nil {
+		t.Fatal("applyClusters accepted cluster-local credentials for a remote kubeconfig cluster")
+	}
 
 	if err := applyClusters([]ClusterConfig{{
 		Name:               "configured",

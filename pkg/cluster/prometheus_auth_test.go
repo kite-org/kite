@@ -105,3 +105,37 @@ func TestForUserRejectsClusterLocalBasicAuth(t *testing.T) {
 		t.Fatalf("ForUser() error = %v", err)
 	}
 }
+
+func TestValidatePrometheusAuth(t *testing.T) {
+	tests := []struct {
+		name         string
+		username     string
+		url          string
+		impersonate  bool
+		inCluster    bool
+		clusterAgent bool
+		wantError    string
+	}{
+		{name: "no credentials", url: ""},
+		{name: "remote external URL", username: "user", url: "https://prom.example.com"},
+		{name: "in-cluster service", username: "user", url: "http://prometheus.monitoring.svc.cluster.local:9090", inCluster: true},
+		{name: "cluster agent service", username: "user", url: "http://prometheus.monitoring.svc.cluster.local:9090", clusterAgent: true},
+		{name: "missing URL", username: "user", wantError: "prometheusURL is required"},
+		{name: "remote cluster-local", username: "user", url: "http://prometheus.monitoring.svc.cluster.local:9090", wantError: "requires an in-cluster or cluster-agent connection"},
+		{name: "impersonated cluster-local", username: "user", url: "http://prometheus.monitoring.svc.cluster.local:9090", inCluster: true, impersonate: true, wantError: "not supported with Kubernetes impersonation"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := model.ValidatePrometheusAuth(tt.username, tt.url, tt.impersonate, tt.inCluster, tt.clusterAgent)
+			if tt.wantError == "" {
+				if err != nil {
+					t.Fatalf("ValidatePrometheusAuth() error = %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantError) {
+				t.Fatalf("ValidatePrometheusAuth() error = %v, want substring %q", err, tt.wantError)
+			}
+		})
+	}
+}

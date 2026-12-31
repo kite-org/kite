@@ -140,13 +140,13 @@ func (cm *ClusterManager) CreateCluster(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := model.ValidatePrometheusAuthURL(req.PrometheusUsername, req.PrometheusURL); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
 	if req.ClusterAgent {
 		req.InCluster = false
 		req.Config = ""
+	}
+	if err := model.ValidatePrometheusAuth(req.PrometheusUsername, req.PrometheusURL, req.Impersonate, req.InCluster, req.ClusterAgent); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
 	}
 
 	if _, err := model.GetClusterByName(req.Name); err == nil {
@@ -302,7 +302,18 @@ func (cm *ClusterManager) UpdateCluster(c *gin.Context) {
 	if req.PrometheusUsername != nil {
 		resultingPrometheusUsername = strings.TrimSpace(*req.PrometheusUsername)
 	}
-	if err := model.ValidatePrometheusAuthURL(resultingPrometheusUsername, req.PrometheusURL); err != nil {
+	resultingImpersonate := cluster.Impersonate
+	if req.Impersonate != nil {
+		resultingImpersonate = *req.Impersonate
+	}
+	resultingInCluster := cluster.InCluster
+	if req.InCluster != nil {
+		resultingInCluster = *req.InCluster
+	}
+	if cluster.ClusterAgent {
+		resultingInCluster = false
+	}
+	if err := model.ValidatePrometheusAuth(resultingPrometheusUsername, req.PrometheusURL, resultingImpersonate, resultingInCluster, cluster.ClusterAgent); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

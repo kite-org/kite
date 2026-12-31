@@ -62,9 +62,25 @@ func NormalizePrometheusCredentials(username, password string) (string, string, 
 	return username, password, nil
 }
 
-func ValidatePrometheusAuthURL(username, prometheusURL string) error {
-	if username != "" && strings.TrimSpace(prometheusURL) == "" {
+func IsClusterLocalPrometheusURL(urlStr string) bool {
+	return strings.Contains(urlStr, ".svc.cluster.local") || strings.Contains(urlStr, ".svc:")
+}
+
+func ValidatePrometheusAuth(username, prometheusURL string, impersonate, inCluster, clusterAgent bool) error {
+	if username == "" {
+		return nil
+	}
+	if strings.TrimSpace(prometheusURL) == "" {
 		return errors.New("prometheusURL is required when Prometheus credentials are set")
+	}
+	if !IsClusterLocalPrometheusURL(prometheusURL) {
+		return nil
+	}
+	if impersonate {
+		return errors.New("prometheus basic auth for cluster-local URLs is not supported with Kubernetes impersonation")
+	}
+	if !inCluster && !clusterAgent {
+		return errors.New("prometheus basic auth for cluster-local URLs requires an in-cluster or cluster-agent connection")
 	}
 	return nil
 }

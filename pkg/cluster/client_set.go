@@ -155,7 +155,7 @@ func newClientSetWithOptions(ctx context.Context, name string, k8sConfig *rest.C
 }
 
 func isClusterLocalURL(urlStr string) bool {
-	return strings.Contains(urlStr, ".svc.cluster.local") || strings.Contains(urlStr, ".svc:")
+	return model.IsClusterLocalPrometheusURL(urlStr)
 }
 
 func createK8sProxyTransport(k8sConfig *rest.Config, prometheusURL string) (*k8sProxyTransport, error) {

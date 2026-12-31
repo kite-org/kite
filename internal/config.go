@@ -283,7 +283,7 @@ func applyClusters(clusters []ClusterConfig) error {
 			if err != nil {
 				return fmt.Errorf("cluster %q: %w", c.Name, err)
 			}
-			if err := model.ValidatePrometheusAuthURL(prometheusUsername, c.PrometheusURL); err != nil {
+			if err := model.ValidatePrometheusAuth(prometheusUsername, c.PrometheusURL, c.Impersonate, c.InCluster, false); err != nil {
 				return fmt.Errorf("cluster %q: %w", c.Name, err)
 			}
 			cluster := &model.Cluster{
