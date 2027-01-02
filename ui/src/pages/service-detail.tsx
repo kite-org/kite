@@ -56,12 +56,13 @@ export function ServiceDetail(props: { name: string; namespace?: string }) {
     useResourcesEvents('services', name, namespace)
 
   const handleRefresh = async () => {
-    await Promise.all([
+    const [result] = await Promise.all([
       refetch(),
       refetchPods(),
       refetchEndpoints(),
       endpointSlicesQuery.refetch(),
     ])
+    return result
   }
 
   const handleSaveYaml = async (content: Service, original: Service) => {

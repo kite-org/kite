@@ -116,8 +116,9 @@ export function NodeDetail(props: { name: string }) {
   }
 
   const handleRefresh = async () => {
-    await refetch()
+    const result = await refetch()
     await refetchRelated()
+    return result
   }
 
   const handleDrain = async () => {
