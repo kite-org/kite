@@ -28,6 +28,10 @@ async function loadMonaco(): Promise<ReactMonacoModule> {
     getWorker: () => new workerModule.default(),
   }
 
+  // Expose the API like the AMD build does (window.monaco) so e2e tests can
+  // drive editors via monaco.editor.getEditors()/getDiffEditors().
+  ;(self as { monaco?: unknown }).monaco = monacoApi
+
   loadedMonacoApi = monacoApi as MonacoApi
   reactMonaco.loader.config({
     monaco: loadedMonacoApi,
