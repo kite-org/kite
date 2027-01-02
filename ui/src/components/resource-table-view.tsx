@@ -41,6 +41,7 @@ interface ResourceTableViewProps<T> {
   pagination: PaginationState
   setPagination: React.Dispatch<React.SetStateAction<PaginationState>>
   shrinkFirstColumn?: boolean
+  getColumnClassName?: (columnId: string) => string | undefined
   showAllPageSize?: boolean
   pageSizeOptions?: number[]
 }
@@ -62,6 +63,7 @@ export function ResourceTableView<T>({
   pagination,
   setPagination,
   shrinkFirstColumn = true,
+  getColumnClassName,
   showAllPageSize = true,
   pageSizeOptions = [10, 20, 50, 100],
 }: ResourceTableViewProps<T>) {
@@ -83,7 +85,11 @@ export function ResourceTableView<T>({
         {row.getVisibleCells().map((cell, index) => (
           <TableCell
             key={cell.id}
-            className={`align-middle ${index <= 1 ? 'text-left' : 'text-center'}`}
+            className={cn(
+              'align-middle',
+              index <= 1 ? 'text-left' : 'text-center',
+              getColumnClassName?.(cell.column.id)
+            )}
           >
             {cell.column.columnDef.cell
               ? flexRender(cell.column.columnDef.cell, cell.getContext())
@@ -198,7 +204,10 @@ export function ResourceTableView<T>({
                       {headerGroup.headers.map((header, index) => (
                         <TableHead
                           key={header.id}
-                          className={index <= 1 ? 'text-left' : 'text-center'}
+                          className={cn(
+                            index <= 1 ? 'text-left' : 'text-center',
+                            getColumnClassName?.(header.column.id)
+                          )}
                         >
                           {header.isPlaceholder ? null : header.column.getCanSort() ? (
                             <Button
