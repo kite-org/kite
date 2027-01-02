@@ -11,6 +11,8 @@ import (
 type clusterSpec struct {
 	config                    model.SecretString
 	prometheusURL             string
+	prometheusUsername        string
+	prometheusPassword        model.SecretString
 	inCluster                 bool
 	clusterAgent              bool
 	agentGeneration           uint64
@@ -122,6 +124,8 @@ func (cm *ClusterManager) nextClusterState(current *clusterState, cluster *model
 	spec := clusterSpec{
 		config:                    cluster.Config,
 		prometheusURL:             cluster.PrometheusURL,
+		prometheusUsername:        cluster.PrometheusUsername,
+		prometheusPassword:        cluster.PrometheusPassword,
 		inCluster:                 cluster.InCluster,
 		clusterAgent:              cluster.ClusterAgent,
 		agentGeneration:           agentGeneration,

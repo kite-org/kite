@@ -12,6 +12,8 @@ type Cluster struct {
 	Description               string       `json:"description" gorm:"type:text"`
 	Config                    SecretString `json:"config" gorm:"type:text"`
 	PrometheusURL             string       `json:"prometheus_url,omitempty" gorm:"type:text"`
+	PrometheusUsername        string       `json:"prometheus_username,omitempty" gorm:"type:varchar(255)"`
+	PrometheusPassword        SecretString `json:"-" gorm:"type:text"`
 	InCluster                 bool         `json:"in_cluster" gorm:"type:boolean;default:false"`
 	ClusterAgent              bool         `json:"clusterAgent" gorm:"type:boolean;default:false"`
 	ClusterAgentTokenHash     string       `json:"-" gorm:"type:varchar(64);index"`
@@ -42,6 +44,43 @@ func ValidateImpersonationPrefixes(usernamePrefix, groupsPrefix string) error {
 		if err := ValidateImpersonationIdentity(prefix); err != nil {
 			return fmt.Errorf("invalid impersonation prefix: %w", err)
 		}
+	}
+	return nil
+}
+
+func NormalizePrometheusCredentials(username, password string) (string, string, error) {
+	username = strings.TrimSpace(username)
+	if username == "" {
+		if password != "" {
+			return "", "", errors.New("prometheus username is required when password is set")
+		}
+		return "", "", nil
+	}
+	if password == "" {
+		return "", "", errors.New("prometheus password is required when username is set")
+	}
+	return username, password, nil
+}
+
+func IsClusterLocalPrometheusURL(urlStr string) bool {
+	return strings.Contains(urlStr, ".svc.cluster.local") || strings.Contains(urlStr, ".svc:")
+}
+
+func ValidatePrometheusAuth(username, prometheusURL string, impersonate, inCluster, clusterAgent bool) error {
+	if username == "" {
+		return nil
+	}
+	if strings.TrimSpace(prometheusURL) == "" {
+		return errors.New("prometheusURL is required when Prometheus credentials are set")
+	}
+	if !IsClusterLocalPrometheusURL(prometheusURL) {
+		return nil
+	}
+	if impersonate {
+		return errors.New("prometheus basic auth for cluster-local URLs is not supported with Kubernetes impersonation")
+	}
+	if !inCluster && !clusterAgent {
+		return errors.New("prometheus basic auth for cluster-local URLs requires an in-cluster or cluster-agent connection")
 	}
 	return nil
 }

@@ -240,6 +240,8 @@ config:
 | `description`               | string  | 集群描述                                                               | 否   |
 | `config`                    | string  | Kubeconfig YAML 内容                                                   | 否 * |
 | `prometheusURL`             | string  | Prometheus 端点 URL                                                    | 否   |
+| `prometheusUsername`        | string  | Prometheus HTTP Basic Auth 用户名                                      | 否   |
+| `prometheusPassword`        | string  | Prometheus HTTP Basic Auth 密码                                        | 否   |
 | `inCluster`                 | boolean | 使用集群内服务账号                                                     | 否   |
 | `impersonate`               | boolean | 启用 [Kubernetes 身份模拟](./impersonation)（默认 `false`）            | 否   |
 | `impersonateUsernamePrefix` | string  | `Impersonate-User` 用户名前缀（可选，如 `oidc:`）                      | 否   |
