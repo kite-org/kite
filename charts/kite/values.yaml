@@ -134,6 +134,12 @@ extraEnvs:
   # - name: "EXAMPLE_ENV"
   #   value: "example_value"
 
+# Additional init containers to run before the main container starts.
+initContainers: []
+# - name: wait-for-database
+#   image: busybox:1.36
+#   command: ["sh", "-c", "until nc -z db 5432; do sleep 2; done"]
+
 # Application configuration from values
 # When enabled, the specified sections become read-only in the UI.
 # You can either provide an existing Secret containing a config.yaml key,

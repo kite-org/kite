@@ -145,6 +145,33 @@ RENDERED_PG="$TEMP_DIR/rendered-custom-postgres.yaml"
 
 echo "✅ Postgres rendered content looks correct"
 
+# Test with additional init containers
+echo "🔧 Testing with custom values (initContainers)..."
+cat > "$TEMP_DIR/test-values-init.yaml" << EOF
+initContainers:
+  - name: wait-for-database
+    image: busybox:1.36
+    command: ["sh", "-c", "echo ready"]
+EOF
+
+if helm template test-release "$CHART_DIR" --show-only templates/deployment.yaml -f "$TEMP_DIR/test-values-init.yaml" > "$TEMP_DIR/rendered-custom-init.yaml"; then
+        echo "✅ Custom values (initContainers) rendering successful"
+else
+        echo "❌ Custom values (initContainers) rendering failed"
+        exit 1
+fi
+
+RENDERED_INIT="$TEMP_DIR/rendered-custom-init.yaml"
+if ! awk '
+    /^      initContainers:$/ { in_init = 1; next }
+    in_init && /^      [^ ]/ { in_init = 0 }
+    in_init && (/^        - image: busybox:1\.36$/ || /^          image: busybox:1\.36$/) { image = 1 }
+    in_init && (/^        - name: wait-for-database$/ || /^          name: wait-for-database$/) { name = 1 }
+    END { exit !(image && name) }
+' "$RENDERED_INIT"; then
+    fail "configured init container not found at Deployment.spec.template.spec.initContainers"
+fi
+
 # Clean up
 rm -rf "$TEMP_DIR"
 
