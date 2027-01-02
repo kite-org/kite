@@ -274,7 +274,7 @@ The super user is created on first startup if it doesn't exist. On subsequent st
 | `useStartTLS`          | boolean | Use StartTLS for `ldap://`           | `false`        |
 | `bindDn`               | string  | Service account DN                   |                |
 | `bindPassword`         | string  | Service account password             |                |
-| `userBaseDn`           | string  | Base DN for user searches            |                |
+| `userBaseDn`           | string  | User search base DN(s); separate multiple DNs with newlines |                |
 | `userFilter`           | string  | User search filter                   | `(uid=%s)`     |
 | `usernameAttribute`    | string  | Username attribute                   | `uid`          |
 | `displayNameAttribute` | string  | Display name attribute               | `cn`           |
