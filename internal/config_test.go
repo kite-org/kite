@@ -332,6 +332,34 @@ func TestLoadConfigFromFile_EnvExpansion(t *testing.T) {
 	}
 }
 
+func TestReadConfigFile_RepeatedEnvAnchor(t *testing.T) {
+	t.Setenv("ANCHOR", "common")
+
+	configYAML := `superUser:
+  username: &${ANCHOR} admin
+  password: *${ANCHOR}
+`
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(configPath, []byte(configYAML), 0o600); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	cfg, _, err := readConfigFile(configPath)
+	if err != nil {
+		t.Fatalf("readConfigFile: %v", err)
+	}
+	if cfg.SuperUser == nil {
+		t.Fatal("superUser is nil")
+	}
+	if cfg.SuperUser.Username != "admin" {
+		t.Errorf("username = %q, want %q", cfg.SuperUser.Username, "admin")
+	}
+	if cfg.SuperUser.Password != "admin" {
+		t.Errorf("password = %q, want %q", cfg.SuperUser.Password, "admin")
+	}
+}
+
 // TestLoadConfigFromFile_PartialConfig tests that only configured sections become managed.
 func TestLoadConfigFromFile_PartialConfig(t *testing.T) {
 	setupTestDB(t)
