@@ -216,21 +216,35 @@ func (h *HelmReleaseHandler) Search(c *gin.Context, q string, limit int64) ([]co
 	if err != nil {
 		return nil, err
 	}
-	results := []common.SearchResult{}
+	queryLower := strings.ToLower(q)
+	var exact, partial, fuzzy []common.SearchResult
 	for _, item := range list.Items {
-		if !strings.Contains(strings.ToLower(item.Name), strings.ToLower(q)) {
+		match := classifySearchMatch(item.Name, queryLower, false)
+		if match == searchNoMatch {
 			continue
 		}
-		results = append(results, common.SearchResult{
+		result := common.SearchResult{
 			ID:           helmReleaseID(item),
 			Name:         item.Name,
 			Namespace:    item.Namespace,
 			ResourceType: string(common.HelmReleases),
 			CreatedAt:    item.CreationTimestamp.String(),
-		})
-		if limit > 0 && int64(len(results)) >= limit {
-			break
 		}
+		switch match {
+		case searchExactMatch:
+			exact = append(exact, result)
+		case searchPartialMatch:
+			partial = append(partial, result)
+		case searchFuzzyMatch:
+			fuzzy = append(fuzzy, result)
+		}
+	}
+	results := make([]common.SearchResult, 0, len(exact)+len(partial)+len(fuzzy))
+	results = append(results, exact...)
+	results = append(results, partial...)
+	results = append(results, fuzzy...)
+	if limit > 0 && int64(len(results)) > limit {
+		results = results[:limit]
 	}
 	return results, nil
 }

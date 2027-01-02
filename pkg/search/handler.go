@@ -278,12 +278,14 @@ func filterCachedPrefixResults(results []common.SearchResult, query string, limi
 		if resourceType != "all" && result.ResourceType != resourceType {
 			continue
 		}
-		if strings.Contains(strings.ToLower(result.Name), queryLower) {
+		if strings.Contains(strings.ToLower(result.Name), queryLower) ||
+			utils.FuzzyMatch(result.Name, queryLower) {
 			filtered = append(filtered, result)
-			if len(filtered) >= limit {
-				break
-			}
 		}
+	}
+	sortResults(filtered, queryLower)
+	if len(filtered) > limit {
+		filtered = filtered[:limit]
 	}
 	return filtered, true
 }
@@ -295,32 +297,30 @@ func getResourceOrder(resourceType string) int {
 	return len(searchResourceOrder) // Default to the end if not found
 }
 
-// sortResults sorts the search results with exact matches first, then by resource type
+func searchMatchRank(name, queryLower string) int {
+	nameLower := strings.ToLower(name)
+	switch {
+	case nameLower == queryLower:
+		return 0
+	case strings.Contains(nameLower, queryLower):
+		return 1
+	case utils.FuzzyMatch(nameLower, queryLower):
+		return 2
+	default:
+		return 3
+	}
+}
+
+// sortResults orders results by match quality (exact, substring, fuzzy), then by resource type.
 func sortResults(results []common.SearchResult, query string) {
-	var exactMatches, partialMatches []common.SearchResult
-
-	for _, result := range results {
-		if strings.ToLower(result.Name) == query {
-			exactMatches = append(exactMatches, result)
-		} else {
-			partialMatches = append(partialMatches, result)
+	queryLower := strings.ToLower(query)
+	sort.SliceStable(results, func(i, j int) bool {
+		rankI, rankJ := searchMatchRank(results[i].Name, queryLower), searchMatchRank(results[j].Name, queryLower)
+		if rankI != rankJ {
+			return rankI < rankJ
 		}
-	}
-
-	// sort by resources
-	sortByResources := func(a, b common.SearchResult) bool {
-		return getResourceOrder(a.ResourceType) < getResourceOrder(b.ResourceType)
-	}
-
-	sort.SliceStable(exactMatches, func(i, j int) bool {
-		return sortByResources(exactMatches[i], exactMatches[j])
+		return getResourceOrder(results[i].ResourceType) < getResourceOrder(results[j].ResourceType)
 	})
-	sort.SliceStable(partialMatches, func(i, j int) bool {
-		return sortByResources(partialMatches[i], partialMatches[j])
-	})
-
-	// Combine results
-	copy(results, append(exactMatches, partialMatches...))
 }
 
 func normalizeSearchLimit(limit int) int {

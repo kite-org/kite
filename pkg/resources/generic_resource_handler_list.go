@@ -12,6 +12,7 @@ import (
 	"github.com/zxh326/kite/pkg/common"
 	"github.com/zxh326/kite/pkg/model"
 	"github.com/zxh326/kite/pkg/rbac"
+	"github.com/zxh326/kite/pkg/utils"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/fields"
@@ -139,6 +140,32 @@ func (h *GenericResourceHandler[T, V]) List(c *gin.Context) {
 	c.JSON(http.StatusOK, object)
 }
 
+type searchMatch int
+
+const (
+	searchNoMatch searchMatch = iota
+	searchExactMatch
+	searchPartialMatch
+	searchFuzzyMatch
+)
+
+func classifySearchMatch(name, queryLower string, labelSearch bool) searchMatch {
+	if labelSearch {
+		return searchPartialMatch
+	}
+	nameLower := strings.ToLower(name)
+	if nameLower == queryLower {
+		return searchExactMatch
+	}
+	if strings.Contains(nameLower, queryLower) {
+		return searchPartialMatch
+	}
+	if utils.FuzzyMatch(nameLower, queryLower) {
+		return searchFuzzyMatch
+	}
+	return searchNoMatch
+}
+
 func (h *GenericResourceHandler[T, V]) Search(c *gin.Context, q string, limit int64) ([]common.SearchResult, error) {
 	if !h.enableSearch || q == "" {
 		return nil, nil
@@ -168,12 +195,7 @@ func (h *GenericResourceHandler[T, V]) Search(c *gin.Context, q string, limit in
 		return nil, err
 	}
 
-	var exact []common.SearchResult
-	partialCap := int64(0)
-	if limit > 0 {
-		partialCap = limit
-	}
-	partial := make([]common.SearchResult, 0, partialCap)
+	var exact, partial, fuzzy []common.SearchResult
 	queryLower := strings.ToLower(q)
 
 	for _, item := range items {
@@ -183,12 +205,17 @@ func (h *GenericResourceHandler[T, V]) Search(c *gin.Context, q string, limit in
 			continue
 		}
 		name := obj.GetName()
-		isExact := !isLabelSearch && strings.EqualFold(name, q)
-		if !isLabelSearch && !isExact && !strings.Contains(strings.ToLower(name), queryLower) {
+		match := classifySearchMatch(name, queryLower, isLabelSearch)
+		if match == searchNoMatch {
 			continue
 		}
-		if !isExact && limit > 0 && int64(len(partial)) >= limit {
-			continue
+		if limit > 0 {
+			if match == searchPartialMatch && int64(len(partial)) >= limit {
+				continue
+			}
+			if match == searchFuzzyMatch && int64(len(fuzzy)) >= limit {
+				continue
+			}
 		}
 		if h.Name() == string(common.Namespaces) {
 			if !rbac.CanAccessNamespace(user, cs.Name, name) {
@@ -210,22 +237,23 @@ func (h *GenericResourceHandler[T, V]) Search(c *gin.Context, q string, limit in
 			ResourceType: h.name,
 			CreatedAt:    obj.GetCreationTimestamp().String(),
 		}
-		if isExact {
+		switch match {
+		case searchExactMatch:
 			exact = append(exact, result)
-			if limit > 0 && int64(len(exact)) >= limit {
-				break
-			}
-		} else {
+		case searchPartialMatch:
 			partial = append(partial, result)
-			if isLabelSearch && limit > 0 && int64(len(partial)) >= limit {
-				break
-			}
+		case searchFuzzyMatch:
+			fuzzy = append(fuzzy, result)
+		}
+		if limit > 0 && int64(len(exact)) >= limit {
+			break
 		}
 	}
 
-	results := make([]common.SearchResult, 0, len(exact)+len(partial))
+	results := make([]common.SearchResult, 0, len(exact)+len(partial)+len(fuzzy))
 	results = append(results, exact...)
 	results = append(results, partial...)
+	results = append(results, fuzzy...)
 	if limit > 0 && int64(len(results)) > limit {
 		results = results[:limit]
 	}
