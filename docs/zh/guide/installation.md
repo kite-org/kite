@@ -10,6 +10,12 @@
 - Helm v4，或支持 OCI chart 的 Helm v3.8+
 - MySQL/PostgreSQL 数据库，或本地存储用于 sqlite
 
+## Kubernetes 版本兼容性
+
+Kite 没有针对每个 Kubernetes 次要版本或发行版发布单独的认证兼容矩阵。Kite 通过 `k8s.io/client-go` 访问 Kubernetes API；例如，v0.16.0 至 v0.19.0 版本使用 client-go v0.36.4。该依赖版本**并不要求**集群运行相同的 Kubernetes 次要版本。客户端库与集群的兼容性说明见上游 [client-go 兼容矩阵](https://github.com/kubernetes/client-go#compatibility-matrix)。
+
+反馈集群兼容问题时，请附上 Kite 版本、Kubernetes 版本与发行版，以及受影响的资源或 API。你所部署 Kite 版本对应标签中的 `go.mod` 是确认其确切 client-go 版本的权威依据。
+
 ## 安装方式
 
 ### 方式一：Helm Chart（推荐）
