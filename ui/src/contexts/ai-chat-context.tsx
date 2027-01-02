@@ -3,15 +3,18 @@ import {
   ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react'
+import { useAuth } from '@/contexts/auth-context'
 import { useLocation, useParams } from 'react-router-dom'
 
 import { toSingularResource } from '@/components/ai-chat/ai-chat-utils'
 import { PageContext } from '@/components/ai-workspace/types'
 
 interface AIChatContextType {
+  isAvailable: boolean
   isOpen: boolean
   openChat: () => void
   closeChat: () => void
@@ -23,8 +26,22 @@ const AIChatContext = createContext<AIChatContextType | undefined>(undefined)
 
 export function AIChatProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
+  const { capabilities } = useAuth()
   const location = useLocation()
   const params = useParams()
+
+  const isOnAIWorkspace = /^\/ai\/?$/.test(location.pathname)
+  const isAvailable = Boolean(
+    capabilities.aiEnabled &&
+    (capabilities.aiFloatingEnabled ?? true) &&
+    !isOnAIWorkspace
+  )
+
+  useEffect(() => {
+    if (isOnAIWorkspace) {
+      setIsOpen(false)
+    }
+  }, [isOnAIWorkspace])
 
   const openChat = useCallback(() => {
     setIsOpen(true)
@@ -65,6 +82,7 @@ export function AIChatProvider({ children }: { children: ReactNode }) {
   return (
     <AIChatContext.Provider
       value={{
+        isAvailable,
         isOpen,
         openChat,
         closeChat,

@@ -6,198 +6,231 @@ import {
   type PointerEvent,
 } from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
-import { useAuth } from '@/contexts/auth-context'
-import { useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 
+import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-mobile'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { AIChatPanel } from '@/components/ai-chat/ai-chat-panel'
-import { AIChatTrigger } from '@/components/ai-chat/ai-chat-trigger'
 
-const MIN_HEIGHT = 200
-const DESKTOP_DEFAULT_HEIGHT_RATIO = 0.62
-const MIN_WIDTH = 320
-const DEFAULT_WIDTH = 420
-const DESKTOP_MARGIN = 16
-const MOBILE_DEFAULT_HEIGHT_RATIO = 0.62
+const PANEL_WIDTH_STORAGE_KEY = 'kite-ai-panel-width'
+const MIN_WIDTH = 360
+const MIN_MAIN_WIDTH = 380
+const MAX_WIDTH_RATIO = 0.65
+const DEFAULT_WIDTH_RATIO = 0.44
+const DEFAULT_MIN_WIDTH = 420
+const DEFAULT_MAX_WIDTH = 600
 
-export function AIChatbox() {
-  const isMobile = useIsMobile()
-  const { isOpen, openChat, closeChat } = useAIChatContext()
-  const { capabilities } = useAuth()
-  const aiEnabled = capabilities.aiEnabled
-  const aiFloatingEnabled = capabilities.aiFloatingEnabled ?? true
-  const { pathname } = useLocation()
-  const shouldShowAIChatbox = !/^\/(settings|ai)\/?$/.test(pathname)
+function loadStoredWidth(): number | null {
+  try {
+    const raw = localStorage.getItem(PANEL_WIDTH_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = Number(raw)
+    return Number.isFinite(parsed) && parsed >= MIN_WIDTH ? parsed : null
+  } catch {
+    return null
+  }
+}
 
-  const [height, setHeight] = useState(() =>
-    Math.round(
-      (window.visualViewport?.height ?? window.innerHeight) *
-        DESKTOP_DEFAULT_HEIGHT_RATIO
+function saveStoredWidth(width: number | null) {
+  try {
+    if (width === null) {
+      localStorage.removeItem(PANEL_WIDTH_STORAGE_KEY)
+    } else {
+      localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(Math.round(width)))
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getBounds(containerWidth: number) {
+  const maxWidth = Math.max(
+    MIN_WIDTH,
+    Math.min(
+      Math.floor(containerWidth * MAX_WIDTH_RATIO),
+      Math.floor(containerWidth - MIN_MAIN_WIDTH)
     )
   )
-  const [width, setWidth] = useState(DEFAULT_WIDTH)
-  const [viewportSize, setViewportSize] = useState(() => ({
-    width: window.visualViewport?.width ?? window.innerWidth,
-    height: window.visualViewport?.height ?? window.innerHeight,
-  }))
-  const heightDragging = useRef(false)
-  const widthDragging = useRef(false)
-  const startY = useRef(0)
-  const startH = useRef(0)
-  const startX = useRef(0)
-  const startW = useRef(0)
+  const defaultWidth = Math.min(
+    maxWidth,
+    Math.max(
+      MIN_WIDTH,
+      Math.min(
+        DEFAULT_MAX_WIDTH,
+        Math.max(
+          DEFAULT_MIN_WIDTH,
+          Math.round(containerWidth * DEFAULT_WIDTH_RATIO)
+        )
+      )
+    )
+  )
+  return { minWidth: MIN_WIDTH, maxWidth, defaultWidth }
+}
 
-  const getDesktopBounds = useCallback((vw: number, vh: number) => {
-    const maxWidth = Math.max(MIN_WIDTH, Math.min(720, vw - DESKTOP_MARGIN))
-    const minWidth = Math.min(MIN_WIDTH, maxWidth)
-    const maxHeight = Math.max(MIN_HEIGHT, vh * 0.85)
-    const minHeight = Math.min(MIN_HEIGHT, maxHeight)
-    return { minWidth, maxWidth, minHeight, maxHeight }
-  }, [])
+export function AIChatbox() {
+  const { t } = useTranslation()
+  const isMobile = useIsMobile()
+  const { isAvailable, isOpen, closeChat } = useAIChatContext()
+
+  const anchorRef = useRef<HTMLDivElement>(null)
+  const [containerWidth, setContainerWidth] = useState(() => window.innerWidth)
+  const [storedWidth, setStoredWidth] = useState<number | null>(() =>
+    loadStoredWidth()
+  )
+  const [isDragging, setIsDragging] = useState(false)
+
+  const draggingRef = useRef(false)
+  const startXRef = useRef(0)
+  const startWidthRef = useRef(0)
+  const latestWidthRef = useRef<number | null>(storedWidth)
+
+  const isVisible = isAvailable && isOpen
+  const useDrawer = isMobile || containerWidth < MIN_WIDTH + MIN_MAIN_WIDTH
+  const showDockedPanel = isVisible && !useDrawer
 
   useEffect(() => {
-    const updateViewport = () =>
-      setViewportSize({
-        width: window.visualViewport?.width ?? window.innerWidth,
-        height: window.visualViewport?.height ?? window.innerHeight,
-      })
+    if (!isVisible) return
+    const parent = anchorRef.current?.parentElement
+    if (!parent) return
 
-    updateViewport()
-    window.addEventListener('resize', updateViewport)
-    window.visualViewport?.addEventListener('resize', updateViewport)
+    const updateWidth = () => {
+      if (parent.clientWidth > 0) {
+        setContainerWidth(parent.clientWidth)
+      }
+    }
+
+    updateWidth()
+    const observer = new ResizeObserver(updateWidth)
+    observer.observe(parent)
+    return () => observer.disconnect()
+  }, [isVisible])
+
+  useEffect(() => {
+    if (!showDockedPanel && (draggingRef.current || isDragging)) {
+      draggingRef.current = false
+      setIsDragging(false)
+    }
+  }, [isDragging, showDockedPanel])
+
+  useEffect(() => {
+    if (!isDragging) return
+    const prevUserSelect = document.body.style.userSelect
+    document.body.style.userSelect = 'none'
     return () => {
-      window.removeEventListener('resize', updateViewport)
-      window.visualViewport?.removeEventListener('resize', updateViewport)
+      document.body.style.userSelect = prevUserSelect
+    }
+  }, [isDragging])
+
+  const bounds = getBounds(containerWidth)
+  const panelWidth =
+    storedWidth !== null
+      ? Math.min(bounds.maxWidth, Math.max(bounds.minWidth, storedWidth))
+      : bounds.defaultWidth
+
+  const stopDragging = useCallback(() => {
+    if (!draggingRef.current) return
+    draggingRef.current = false
+    setIsDragging(false)
+    if (latestWidthRef.current !== null) {
+      saveStoredWidth(latestWidthRef.current)
     }
   }, [])
 
-  useEffect(() => {
-    if (isMobile) return
-    const bounds = getDesktopBounds(viewportSize.width, viewportSize.height)
-    setWidth((prev) =>
-      Math.min(bounds.maxWidth, Math.max(bounds.minWidth, prev))
-    )
-    setHeight((prev) =>
-      Math.min(bounds.maxHeight, Math.max(bounds.minHeight, prev))
-    )
-  }, [getDesktopBounds, isMobile, viewportSize.height, viewportSize.width])
-
-  const desktopBounds = getDesktopBounds(
-    viewportSize.width,
-    viewportSize.height
-  )
-  const desktopWidth = Math.min(
-    desktopBounds.maxWidth,
-    Math.max(desktopBounds.minWidth, width)
-  )
-  const desktopHeight = Math.min(
-    desktopBounds.maxHeight,
-    Math.max(desktopBounds.minHeight, height)
-  )
-
-  const onPointerDown = useCallback(
-    (e: PointerEvent) => {
-      if (isMobile) return
-      heightDragging.current = true
-      startY.current = e.clientY
-      startH.current = height
-      ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+  const onResizePointerDown = useCallback(
+    (e: PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || useDrawer) return
+      draggingRef.current = true
+      setIsDragging(true)
+      startXRef.current = e.clientX
+      startWidthRef.current = panelWidth
+      latestWidthRef.current = panelWidth
+      e.currentTarget.setPointerCapture(e.pointerId)
     },
-    [height, isMobile]
+    [panelWidth, useDrawer]
   )
 
-  const onPointerMove = useCallback(
-    (e: PointerEvent) => {
-      if (!heightDragging.current || isMobile) return
-      const { minHeight, maxHeight } = getDesktopBounds(
-        window.innerWidth,
-        window.innerHeight
-      )
-      const newH = Math.min(
-        maxHeight,
-        Math.max(minHeight, startH.current + (startY.current - e.clientY))
-      )
-      setHeight(newH)
-    },
-    [getDesktopBounds, isMobile]
-  )
-
-  const onPointerUp = useCallback(() => {
-    heightDragging.current = false
-  }, [])
-
-  const onWidthPointerDown = useCallback(
-    (e: PointerEvent) => {
-      if (isMobile) return
-      widthDragging.current = true
-      startX.current = e.clientX
-      startW.current = width
-      ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-    },
-    [isMobile, width]
-  )
-
-  const onWidthPointerMove = useCallback(
-    (e: PointerEvent) => {
-      if (!widthDragging.current || isMobile) return
-      const { minWidth, maxWidth } = getDesktopBounds(
-        window.innerWidth,
-        window.innerHeight
-      )
-      const newW = Math.min(
+  const onResizePointerMove = useCallback(
+    (e: PointerEvent<HTMLDivElement>) => {
+      if (!draggingRef.current || useDrawer) return
+      const parentWidth =
+        anchorRef.current?.parentElement?.clientWidth || containerWidth
+      const { minWidth, maxWidth } = getBounds(parentWidth)
+      const nextWidth = Math.min(
         maxWidth,
-        Math.max(minWidth, startW.current + (startX.current - e.clientX))
+        Math.max(
+          minWidth,
+          startWidthRef.current + (startXRef.current - e.clientX)
+        )
       )
-      setWidth(newW)
+      latestWidthRef.current = nextWidth
+      setStoredWidth(nextWidth)
     },
-    [getDesktopBounds, isMobile]
+    [containerWidth, useDrawer]
   )
 
-  const onWidthPointerUp = useCallback(() => {
-    widthDragging.current = false
+  const resetWidth = useCallback(() => {
+    latestWidthRef.current = null
+    setStoredWidth(null)
+    saveStoredWidth(null)
   }, [])
 
-  if (!shouldShowAIChatbox || !aiEnabled || !aiFloatingEnabled) return null
-
-  if (!isOpen) {
-    return <AIChatTrigger onOpen={openChat} />
-  }
+  if (!isVisible) return null
 
   return (
-    <div
-      className={`fixed z-50 flex flex-col border bg-background shadow-2xl ${
-        isMobile ? 'left-2 right-2 rounded-lg' : 'bottom-4 right-4 rounded-lg'
-      }`}
-      style={
-        isMobile
-          ? {
-              bottom: `calc(env(safe-area-inset-bottom, 0px) + 0.5rem)`,
-              height: `${MOBILE_DEFAULT_HEIGHT_RATIO * 100}%`,
-            }
-          : {
-              width: desktopWidth,
-              height: desktopHeight,
-            }
-      }
-    >
-      {!isMobile && (
-        <div
-          className="absolute -top-1 left-4 right-4 z-10 h-2 cursor-ns-resize"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-        />
-      )}
-      {!isMobile && (
-        <div
-          className="absolute -left-1 top-11 bottom-0 z-10 w-2 cursor-ew-resize"
-          onPointerDown={onWidthPointerDown}
-          onPointerMove={onWidthPointerMove}
-          onPointerUp={onWidthPointerUp}
-        />
-      )}
+    <>
+      <div ref={anchorRef} className="hidden" aria-hidden="true" />
+      {useDrawer ? (
+        <Sheet open={isOpen} onOpenChange={(open) => !open && closeChat()}>
+          <SheetContent
+            side="right"
+            className="w-full gap-0 p-0 sm:max-w-md [&>button]:hidden"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>{t('aiWorkspace.askAI', 'Ask AI')}</SheetTitle>
+              <SheetDescription>
+                {t('aiWorkspace.welcomeSubtitle')}
+              </SheetDescription>
+            </SheetHeader>
+            <AIChatPanel onClose={closeChat} />
+          </SheetContent>
+        </Sheet>
+      ) : (
+        <aside
+          aria-label={t('aiWorkspace.askAI', 'Ask AI')}
+          className="relative flex h-full shrink-0 flex-col border-l bg-background"
+          style={{ width: panelWidth }}
+        >
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t('aiWorkspace.resizePanel', 'Resize AI panel')}
+            className="group absolute inset-y-0 -left-1 z-20 flex w-2 cursor-col-resize items-stretch justify-center"
+            onPointerDown={onResizePointerDown}
+            onPointerMove={onResizePointerMove}
+            onPointerUp={stopDragging}
+            onPointerCancel={stopDragging}
+            onDoubleClick={resetWidth}
+          >
+            <div
+              className={cn(
+                'h-full w-0.5 transition-colors',
+                isDragging
+                  ? 'bg-primary/60'
+                  : 'bg-transparent group-hover:bg-primary/35'
+              )}
+            />
+          </div>
 
-      <AIChatPanel onClose={closeChat} />
-    </div>
+          <AIChatPanel onClose={closeChat} />
+        </aside>
+      )}
+    </>
   )
 }

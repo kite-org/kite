@@ -1239,8 +1239,8 @@
       "provider": "Provider"
     },
     "floatingChat": {
-      "title": "Show Floating AI Button",
-      "description": "Show the quick-access AI button in the bottom-right corner. You can still open AI from the sidebar when hidden."
+      "title": "Show Ask AI Panel",
+      "description": "Show the Ask AI button in the top header to open the docked right-side AI panel. You can still open AI from the sidebar when hidden."
     },
     "autoApprove": {
       "title": "Allow Auto-approve Mode",
@@ -1310,6 +1310,10 @@
   },
   "aiWorkspace": {
     "title": "AI",
+    "askAI": "Ask AI",
+    "newConversation": "New conversation",
+    "switchConversation": "Switch conversation",
+    "resizePanel": "Resize AI panel",
     "newThread": "New",
     "openWorkspace": "Open full view",
     "toggleSidebar": "Toggle threads",
@@ -1345,6 +1349,8 @@
     "noResourcesTouched": "Kubernetes resources inspected during this investigation will appear here.",
     "disabledTitle": "AI is not enabled",
     "disabledDescription": "Configure an OpenAI or Anthropic provider in Settings to start diagnosing your Kubernetes clusters with Kite AI.",
+    "disabledDescriptionNonAdmin": "Ask an administrator to configure an AI provider in Settings to start diagnosing your Kubernetes clusters with Kite AI.",
+    "goToSettings": "Go to Settings",
     "tabs": {
       "diff": "YAML Diff",
       "output": "Tool Output",

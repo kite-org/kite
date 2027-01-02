@@ -1253,8 +1253,8 @@
       "provider": "模型提供方"
     },
     "floatingChat": {
-      "title": "显示右下角 AI 悬浮窗",
-      "description": "在页面右下角显示快捷 AI 入口，关闭后仍可从左侧导航进入 AI 工作台"
+      "title": "显示顶部 Ask AI 入口",
+      "description": "在顶部栏显示 Ask AI 按钮以打开右侧 AI 面板，关闭后仍可从左侧导航进入 AI 工作台"
     },
     "autoApprove": {
       "title": "允许本会话免确认模式",
@@ -1324,6 +1324,10 @@
   },
   "aiWorkspace": {
     "title": "AI",
+    "askAI": "Ask AI",
+    "newConversation": "新会话",
+    "switchConversation": "切换会话",
+    "resizePanel": "调整 AI 面板宽度",
     "newThread": "新建会话",
     "openWorkspace": "全屏打开",
     "toggleSidebar": "切换会话列表",
@@ -1359,6 +1363,8 @@
     "noResourcesTouched": "本次排查过程中涉及的 Kubernetes 资源将自动汇总在此处。",
     "disabledTitle": "尚未启用 AI",
     "disabledDescription": "请在设置中配置 OpenAI 或 Anthropic 模型提供方，即可使用 Kite AI 排查集群问题。",
+    "disabledDescriptionNonAdmin": "请联系管理员在设置中配置 AI 模型提供方，即可使用 Kite AI 排查集群问题。",
+    "goToSettings": "前往设置",
     "tabs": {
       "diff": "YAML Diff",
       "output": "工具输出",

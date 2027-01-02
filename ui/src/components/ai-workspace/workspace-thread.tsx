@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useAIChatContext } from '@/contexts/ai-chat-context'
+import { useAuth } from '@/contexts/auth-context'
 import {
   ActionBarPrimitive,
   AttachmentPrimitive,
@@ -36,6 +37,7 @@ import {
   Pencil,
   RefreshCw,
   ScanSearch,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -47,6 +49,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown, { type Components } from 'react-markdown'
+import { Link } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 
 import { apiClient } from '@/lib/api-client'
@@ -707,7 +710,10 @@ function formatResourceMention(item: SearchResultItem): string {
 
 function WorkspaceComposer({ compact }: { compact: boolean }) {
   const { t } = useTranslation()
+  const { user, capabilities } = useAuth()
   const { isRunning } = useAIWorkspace()
+  const aiEnabled = capabilities.aiEnabled
+  const isAdmin = user?.isAdmin() ?? false
   const aui = useAui()
   const inputRef = useRef<HTMLTextAreaElement | null>(null)
   const [mention, setMention] = useState<ActiveMention | null>(null)
@@ -820,12 +826,50 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
 
   return (
     <div
-      className={`shrink-0 bg-background ${compact ? 'border-t p-2.5' : 'px-4 pb-4 pt-2'}`}
+      className={`shrink-0 bg-background ${compact ? 'px-3 pb-3 pt-2' : 'px-4 pb-4 pt-2'}`}
     >
+      {!aiEnabled && (
+        <div
+          className={`mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5 text-sm ${
+            compact ? '' : 'mx-auto max-w-3xl'
+          }`}
+        >
+          <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
+            <Sparkles className="mt-0.5 size-4 shrink-0 text-amber-600 sm:mt-0 dark:text-amber-400" />
+            <div className="min-w-0 text-left">
+              <span className="font-medium text-foreground">
+                {t('aiWorkspace.disabledTitle', 'AI is not enabled')}
+              </span>
+              <span className="mx-1.5 text-muted-foreground">·</span>
+              <span className="text-xs text-muted-foreground">
+                {isAdmin
+                  ? t(
+                      'aiWorkspace.disabledDescription',
+                      'Configure an OpenAI or Anthropic provider in Settings to start diagnosing your Kubernetes clusters with Kite AI.'
+                    )
+                  : t(
+                      'aiWorkspace.disabledDescriptionNonAdmin',
+                      'Ask an administrator to configure an AI provider in Settings to start diagnosing your Kubernetes clusters with Kite AI.'
+                    )}
+              </span>
+            </div>
+          </div>
+          {isAdmin && (
+            <Button asChild size="sm" className="h-7 shrink-0 gap-1.5 text-xs">
+              <Link to="/settings?tab=ai">
+                <Settings className="size-3.5" />
+                {t('aiWorkspace.goToSettings', 'Go to Settings')}
+              </Link>
+            </Button>
+          )}
+        </div>
+      )}
       <ComposerPrimitive.Root
-        className={`@container/composer relative flex w-full flex-col rounded-2xl border bg-background shadow-xs focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 ${
-          compact ? '' : 'mx-auto max-w-3xl'
-        }`}
+        className={cn(
+          '@container/composer relative flex w-full flex-col rounded-2xl border bg-background shadow-xs focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15',
+          !compact && 'mx-auto max-w-3xl',
+          !aiEnabled && 'opacity-60'
+        )}
       >
         {mention && (
           <div className="absolute right-0 bottom-full left-0 z-40 mb-1.5 max-w-sm overflow-hidden rounded-xl border bg-popover p-1.5 shadow-lg">
@@ -876,7 +920,8 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
         <ComposerPrimitive.Input
           ref={inputRef}
           rows={compact ? 1 : 2}
-          autoFocus
+          autoFocus={aiEnabled}
+          disabled={!aiEnabled}
           onChange={(e) => syncMentionFromInput(e.currentTarget)}
           onClick={(e) => syncMentionFromInput(e.currentTarget)}
           onKeyUp={(e) => {
@@ -895,12 +940,17 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
             'aiWorkspace.composerPlaceholder',
             'Ask anything... Type @ to mention a resource'
           )}
-          className={`max-h-48 w-full resize-none bg-transparent px-4 pt-2.5 pb-1.5 text-md placeholder:text-muted-foreground/70 focus:outline-none ${
+          className={`max-h-48 w-full resize-none bg-transparent px-4 pt-2.5 pb-1.5 text-md placeholder:text-muted-foreground/70 focus:outline-none disabled:cursor-not-allowed ${
             compact ? 'min-h-[40px]' : 'min-h-[52px]'
           }`}
         />
 
-        <div className="flex items-center justify-between gap-2 px-3 pb-2">
+        <div
+          className={cn(
+            'flex items-center justify-between gap-2 px-3 pb-2',
+            !aiEnabled && 'pointer-events-none'
+          )}
+        >
           <div className="flex shrink-0 items-center gap-1">
             <ResourceMentionPicker onInsert={handleInsertMention} />
 
@@ -940,7 +990,11 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
               </ComposerPrimitive.Cancel>
             ) : (
               <ComposerPrimitive.Send asChild>
-                <Button size="icon" className="ml-1 h-7 w-7 rounded-full">
+                <Button
+                  size="icon"
+                  disabled={!aiEnabled}
+                  className="ml-1 h-7 w-7 rounded-full"
+                >
                   <ArrowUp className="h-4 w-4" />
                 </Button>
               </ComposerPrimitive.Send>
@@ -954,9 +1008,11 @@ function WorkspaceComposer({ compact }: { compact: boolean }) {
 
 function EmptyState({ compact }: { compact: boolean }) {
   const { t } = useTranslation()
+  const { capabilities } = useAuth()
   const { pageContext } = useAIChatContext()
   const { isLoadingThread } = useAIWorkspace()
   const { currentCluster } = useCluster()
+  const aiEnabled = capabilities.aiEnabled
 
   if (isLoadingThread) {
     return (
@@ -1026,18 +1082,49 @@ function EmptyState({ compact }: { compact: boolean }) {
           {t('aiWorkspace.emptyContext', { cluster: currentCluster })}
         </p>
       ) : null}
-      <div className="mt-5 grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
+      <div
+        className={
+          compact
+            ? 'mt-6 flex w-full max-w-md flex-col gap-2'
+            : 'mt-5 grid w-full grid-cols-1 gap-2 sm:grid-cols-3'
+        }
+      >
         {suggestions.map(({ key, icon: Icon, prompt }) => (
           <ThreadPrimitive.Suggestion key={key} prompt={prompt} send asChild>
             <button
               type="button"
-              className="group flex flex-col gap-1.5 rounded-lg border bg-card p-3 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm"
+              disabled={!aiEnabled}
+              className={cn(
+                compact
+                  ? 'group flex items-start gap-3 rounded-xl border bg-card px-3.5 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/40'
+                  : 'group flex flex-col gap-1.5 rounded-lg border bg-card p-3 text-left transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:bg-muted/40 hover:shadow-sm',
+                !aiEnabled &&
+                  'cursor-not-allowed opacity-60 hover:translate-y-0 hover:border-border hover:bg-card hover:shadow-none'
+              )}
             >
-              <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-                <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
-                {t(`aiChat.suggestedPrompts.titles.${key}`)}
-              </span>
-              <span className="text-xs text-muted-foreground">{prompt}</span>
+              {compact ? (
+                <>
+                  <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-sm font-medium text-foreground">
+                      {t(`aiChat.suggestedPrompts.titles.${key}`)}
+                    </span>
+                    <span className="line-clamp-2 text-xs text-muted-foreground">
+                      {prompt}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                    <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+                    {t(`aiChat.suggestedPrompts.titles.${key}`)}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {prompt}
+                  </span>
+                </>
+              )}
             </button>
           </ThreadPrimitive.Suggestion>
         ))}
